@@ -1,70 +1,70 @@
-# 盲盒午餐 MVP（讨论稿）
+# Blind Box Lunch MVP (Working Draft)
 
-## 产品定义
+## Product definition
 
-面向马来西亚用户的手机端 PWA。用户提供位置、预算及饮食限制，系统从已接入餐厅的菜单中随机选出一餐，并将选中的餐点带到餐厅官网购物车。用户在餐厅官网核对订单、填写配送资料并付款。
+A mobile-first PWA for users in Malaysia. Users provide their location, budget, and dietary restrictions. The app randomly selects a meal from an integrated restaurant's menu and opens the restaurant's own cart with that meal already added. Users review the order, enter delivery details, and pay on the restaurant's website.
 
-**核心承诺：**从本产品点击「去付款」后，餐厅官网购物车里已有正确的餐点。仅打开餐厅首页或空购物车不算完成。
+**Core promise:** After a user taps "Continue to restaurant checkout," the correct meal is already in the restaurant's cart. Opening the restaurant's home page or an empty cart does not meet this promise.
 
-## 第一版范围
+## First release scope
 
-- 先接入 **1 家**位于马来西亚、可在测试地区配送或自取的餐厅；验证成功后才增加其他菜系或店铺。
-- 收录约 **10 道**真实餐点，并记录价格、规格、供应状态和已核实的食材资料。
-- 先支持 **1 个测试地区**和 **1 种已实测的购物车跳转方式**。
-- 做手机网页并配置为 PWA；比赛提交可访问的 live link，用户也可从 Android Chrome 添加到主屏幕。
-- 由队员或家人完成至少一次真实使用测试，保存反馈及使用证据。
+- Integrate **one** Malaysian restaurant that delivers to, or offers pickup in, the test area. Add more cuisines or restaurants only after the first integration works.
+- Include about **10 real menu items**, with prices, variants, availability, and verified ingredient information.
+- Support **one test area** and **one tested cart handoff method**.
+- Build a mobile website configured as a PWA. Submit a working live link; Android Chrome users can also add it to their home screen.
+- Have at least one team member or family member use the product in a real test. Keep their feedback and evidence of use.
 
-## 用户流程
+## User flow
 
-1. 打开网页，允许读取当前位置，或手动输入地区。位置只用于判断餐厅是否服务该地区；不公开用户的实时位置。
-2. 设置预算、菜系偏好、不要的食材及过敏原。
-3. 系统从符合条件且当前可购买的餐点中随机选出一份。用户可揭晓餐点，并看到餐厅、餐点、价格和选择原因。
-4. 用户点击「去官网付款」；系统打开**已装入该餐点**的餐厅官网购物车。
-5. 用户在官网确认最终价格、配送或自取方式、地址和付款。没有餐厅的订单回传时，本产品只能显示「已跳转官网」，不能显示「已付款／下单成功」。
+1. Open the app and allow location access, or enter an area manually. Location is used to check whether the restaurant serves that area; the user's live location is not shared publicly.
+2. Set a budget, cuisine preference, ingredients to avoid, and food allergies.
+3. The app randomly selects an available meal that meets the confirmed conditions. The user can reveal the meal and see the restaurant, item, price, and reason it was selected.
+4. The user taps "Continue to restaurant checkout." The app opens the restaurant's official cart **with the selected item already added**.
+5. On the restaurant's site, the user confirms the final price, delivery or pickup method, address, and payment. Without an order confirmation from the restaurant, our app may say only "Opened restaurant website," not "Paid" or "Order placed."
 
-## 过敏原规则
+## Food allergy rules
 
-- 不从餐点名称、图片或 AI 推测过敏原。
-- 只有餐厅提供可靠的配料信息，并确认相关制作及交叉接触情况时，才把餐点纳入有食物过敏用户的候选范围。
-- 信息不足时，显示「无法安全推荐」，不自动选餐；在官网付款前提醒用户再次核对并向餐厅确认。
+- Never infer allergens from a meal's name, photo, or AI output.
+- Recommend an item to a user with a food allergy only if the restaurant has supplied reliable ingredient information and confirmed the relevant preparation and cross-contact details.
+- If information is incomplete, show "Unable to make a safe recommendation" and do not select a meal automatically. Remind the user to verify the details with the restaurant before paying.
 
-## 技术与界面定义
+## Technical and interface definitions
 
-- 形式：**PWA，手机优先**，不要求先开发原生 Android App。
-- 设计基准：**390 × 844 px**；适配约 **360–430 px** 宽的手机。
-- 页面采用单栏布局；主要操作按钮便于单手点击。桌面预览时，主界面最大宽度约 **430 px** 并居中。
-- 定位需用户授权；拒绝授权时仍可手动选择地区。
-- 菜单、价格、库存和配送范围可能变化，跳转官网后以官网显示的最终信息为准。
+- Format: **mobile-first PWA**. A native Android app is not required for the first release.
+- Design reference: **390 × 844 px**; support phone widths of roughly **360–430 px**.
+- Use a single-column layout with primary actions easy to tap with one hand. On desktop, center the app within a maximum width of about **430 px**.
+- Request permission before accessing location; manual area selection must remain available.
+- Menus, prices, stock, and delivery areas can change. The restaurant's website is the source of truth for the final order details.
 
-## 暂不纳入第一版
+## Out of scope for the first release
 
-- 同时接入中餐、西餐、日本餐、韩国餐、台湾餐五家店。
-- 在本产品内收款、保存银行卡资料或代用户完成官网付款。
-- 假设任意餐厅网站都支持外部预填购物车；每家都必须单独验证。
-- 未经核实的「绝对无过敏原」承诺。
+- Integrating five restaurants across Chinese, Western, Japanese, Korean, and Taiwanese cuisines at once.
+- Collecting payments, storing card details, or completing the restaurant's payment step on behalf of the user.
+- Assuming every restaurant supports a prefilled cart link. Test each integration separately.
+- Making an unverified "allergen-free" guarantee.
 
-## 最先验证的事项
+## First validation milestones
 
-**里程碑 1：**找一家可供队员或家人实际测试的马来西亚餐厅，从外部链接打开其官网时，购物车里已有指定餐点、正确规格和数量。若此步骤不能稳定完成，应更换餐厅或调整产品承诺。
+**Milestone 1:** Find a Malaysian restaurant that a team member or family member can test. Verify that an external link opens its official cart with the intended meal, correct variant, and quantity. If this is not reliable, change restaurants or revise the product promise.
 
-**里程碑 2：**完成一次真实小额测试，记录从抽餐到官网购物车的过程、最终价格是否一致，以及测试者的反馈。提交演示时说明哪些环节已实测、哪些依赖餐厅官网。
+**Milestone 2:** Complete a real low-cost test. Record the flow from meal selection to the restaurant cart, whether the final price matches, and the tester's feedback. In the submission demo, distinguish tested behavior from steps handled by the restaurant's site.
 
-## 待确定
+## Decisions still needed
 
-- 测试城市／邮编及实际可购买的餐厅。
-- 餐厅采用的建站平台、是否支持购物车链接或授权接口。
-- 是否能取得可信的配料及过敏原资料；若不能，首版需进一步收窄饮食筛选功能。
+- Test city or postcode and a restaurant that can actually serve the tester.
+- The restaurant's website platform and whether it supports cart links or an authorized integration.
+- Whether trustworthy ingredient and allergen information is available. If not, narrow the dietary filtering feature further.
 
-## GitHub 参考项目与用途
+## GitHub references and intended uses
 
-这些项目用于减少重复开发。先核对许可证，再决定是否复制代码；功能相似不代表能直接接入真实餐厅的购物车。
+These projects may reduce duplicate work. Check each license before copying code. A similar feature does not mean a project can connect to a real restaurant's cart.
 
-| 项目 | 对本 MVP 的具体用途 | 复用建议与限制 |
+| Project | Use in this MVP | Reuse recommendation and limits |
 | --- | --- | --- |
-| [vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa) | 为 Vite 手机网页生成 PWA 所需的 manifest、安装体验和离线缓存基础。 | **直接作为依赖使用。** 仓库标示 MIT 许可证。 |
-| [Food Roulette](https://github.com/Buraktalhaa/food-roulette) | 参考随机选择餐厅的交互、动画和抽选体验。 | **参考思路，按网页重新实现。** 原项目使用 Expo；README 标示 MIT。其地图及后端功能不属于第一版必需功能。 |
-| [TasteMatch](https://github.com/1MansiS/tastematch) | 参考菜单项目的数据结构、从网页／PDF／图片取得菜单的流程，以及偏好匹配方式。 | **先参考设计。** 仓库标示 MIT，但仍在开发；自动抓取与解析不应代替首版的人工核实菜单及过敏原信息。 |
-| [Meal Buddy](https://github.com/Adityaparida123/mealbuddy) | 参考先按过敏原、供应状态和预算排除不合格餐点，再在剩余餐点中推荐的顺序。 | **参考逻辑，自己实现。** 查看仓库时未找到明确许可证，不直接复制代码；其完整 AI 聊天和管理后台超出 MVP 范围。 |
-| [SafeEats](https://github.com/JoeShans21/Safe-Eats-Parsing) | 参考餐厅、菜品、价格、食材及过敏原等资料字段的组织方式。 | **参考数据模型，自己实现。** 查看仓库时未找到明确许可证；自动解析食材不能当作过敏安全保证。 |
+| [vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa) | Generate the web app manifest, install experience, and offline caching foundation for a Vite app. | **Use as a dependency.** The repository lists an MIT license. |
+| [Food Roulette](https://github.com/Buraktalhaa/food-roulette) | Study the random restaurant selection flow, animations, and reveal experience. | **Use as inspiration and implement the web version ourselves.** It is an Expo app; its README states MIT. Its maps and backend are not required for the first release. |
+| [TasteMatch](https://github.com/1MansiS/tastematch) | Study menu data structures, menu retrieval from web pages/PDFs/images, and preference matching. | **Study the design first.** It lists an MIT license but remains in development. Automated retrieval must not replace manual verification of menu and allergen data in the first release. |
+| [Meal Buddy](https://github.com/Adityaparida123/mealbuddy) | Study the order of filtering: exclude allergen conflicts and unavailable or over-budget meals before making a recommendation. | **Study the logic and implement it ourselves.** No clear repository license was found during review, so do not copy its code. Its full AI chat and admin dashboard are beyond MVP scope. |
+| [SafeEats](https://github.com/JoeShans21/Safe-Eats-Parsing) | Study how restaurant, meal, price, ingredient, and allergen fields are organized. | **Study the data model and implement it ourselves.** No clear license was found during review. Automated ingredient parsing is not proof of allergy safety. |
 
-**建议组合：**React + Vite + vite-plugin-pwa；手工核实并录入约 10 道餐。筛选时先排除过敏资料不明或冲突、超预算、当前不可购买的餐点，再随机抽选。购物车跳转按最终选定的餐厅单独开发和实测，可先参考 [Shopify 购物车链接](https://help.shopify.com/en/manual/checkout-settings/cart-permalink) 或 [WooCommerce 加入购物车 URL](https://woocommerce.com/document/quick-guide-to-woocommerce-add-to-cart-urls/) 的官方文档。
+**Suggested stack:** React + Vite + vite-plugin-pwa. Manually verify and enter about 10 meals. First exclude items with unknown or conflicting allergen information, items over budget, and unavailable items; then select randomly. Build and test the cart handoff for the chosen restaurant. The official [Shopify cart permalink](https://help.shopify.com/en/manual/checkout-settings/cart-permalink) and [WooCommerce add-to-cart URL](https://woocommerce.com/document/quick-guide-to-woocommerce-add-to-cart-urls/) guides are possible starting points, depending on the restaurant's platform.
