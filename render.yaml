@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: threadline
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ILMU_API_KEY
+        sync: false
+      - key: THREADLINE_SECURE_COOKIE
+        value: "1"

@@ -47,7 +47,7 @@ On 2 Dec 2026, the team ran the full suite against its Supabase Session pooler: 
 
 ## Deployment notes
 
-The `Dockerfile` packages the app. For Render's free web service, use Supabase PostgreSQL rather than local SQLite because Render's free filesystem is ephemeral. Set `DATABASE_URL`, `THREADLINE_SECURE_COOKIE=1`, and `ILMU_API_KEY` in the host's secret settings. Configure the host to send traffic to port `8000` or set `PORT` to the assigned port. A host with a persistent writable directory can instead keep SQLite by setting `THREADLINE_DATA_DIR` to that directory.
+The `render.yaml` Blueprint creates one free Docker web service. In Render, choose **New → Blueprint**, connect this GitHub repository, and select the `main` branch. Render will prompt privately for `DATABASE_URL` (Supabase Session pooler URI, port 5432) and `ILMU_API_KEY`; the Blueprint sets `THREADLINE_SECURE_COOKIE=1` and checks `/api/health`. Never put the secret values into `render.yaml`, code, chat, or Git. The `Dockerfile` packages the app; no local Docker installation is needed because Render builds it remotely. Render's free filesystem is ephemeral, so `DATABASE_URL` must be present for persistent project data. A host with a persistent writable directory can instead keep SQLite by setting `THREADLINE_DATA_DIR` to that directory.
 
 The application is not deployed by this repository change. The project must be deployed and tested with real teammates before competition submission.
 
