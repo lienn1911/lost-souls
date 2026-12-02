@@ -843,7 +843,11 @@ async def run_check(project_id: int, request: Request, kind: str = Form(...), ta
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "ilmu_configured": bool(os.environ.get("ILMU_API_KEY"))}
+    return {
+        "ok": True,
+        "ilmu_configured": bool(os.environ.get("ILMU_API_KEY")),
+        "database_backend": "postgresql" if DATABASE_URL else "sqlite",
+    }
 
 
 @app.get("/")
