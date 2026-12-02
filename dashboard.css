@@ -12,7 +12,7 @@
 .app-shell #view-overview{display:none;grid-template-columns:minmax(0,1.25fr) minmax(340px,.75fr);column-gap:22px;row-gap:20px;align-items:start}.app-shell #view-overview.active{display:grid}
 .app-shell #view-overview .page-head{grid-column:1;grid-row:1;margin:0;min-height:102px;align-items:center}.app-shell #view-overview .page-head h1{font-size:clamp(25px,2.55vw,37px);margin-bottom:7px}.app-shell #view-overview .page-head .eyebrow{margin-bottom:7px}.app-shell #view-overview .page-head>.primary-button{display:none}
 .app-shell #view-overview .stat-grid{grid-column:2;grid-row:1;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-self:center}.app-shell .stat-card{min-height:87px;padding:11px 10px;border:1px solid #27262d;border-radius:12px;box-shadow:none;position:relative;overflow:hidden}.app-shell .stat-card:nth-child(1){background:#fff7e3}.app-shell .stat-card:nth-child(2){background:#ece8ff}.app-shell .stat-card:nth-child(3){background:#e8f8fa}.app-shell .stat-card:nth-child(4){background:#efffc9}.app-shell .stat-card .stat-icon{position:absolute;right:8px;top:9px;width:23px;height:23px;background:transparent;color:#7552d5;font-size:19px}.app-shell .stat-card:nth-child(1) .stat-icon{color:#e0a820}.app-shell .stat-card:nth-child(3) .stat-icon{color:#3a9ca6}.app-shell .stat-card:nth-child(4) .stat-icon{color:#6f9e10}.app-shell .stat-card strong{font-size:23px;line-height:1.1;margin:3px 0 2px}.app-shell .stat-card span{font-size:9px;color:#34333b;margin-top:29px}.app-shell .stat-card small{display:none}
-.app-shell #view-overview .hero-card{grid-column:1;grid-row:2;min-height:270px;border:1.5px solid #18181d;border-radius:18px;background:#f7f6fc;color:#18181d}.app-shell .hero-copy{padding:31px 29px}.app-shell .hero-kicker{color:#7357c3}.app-shell .live-dot{background:#dfff54;box-shadow:0 0 0 4px #edffd2}.app-shell .hero-copy h2{color:#18181d;font-size:clamp(24px,2.4vw,33px);max-width:440px}.app-shell .hero-copy p{color:#6e6c7e}.app-shell .hero-meta{color:#696677}.app-shell .light-button{background:#17171c;color:#fff;border-radius:24px;padding:12px 17px;display:inline-flex;gap:24px;margin-top:24px}.app-shell .hero-art{background:radial-gradient(circle at 54% 50%,#e8e0ff 0,#e8e0ff 54%,transparent 55%);min-width:210px}.app-shell .orbit{border-color:#b9a7ee}.app-shell .art-star{color:#dfff54;text-shadow:2px 2px 0 #17171c;font-size:143px}.app-shell .art-card{background:#fff;border:1px solid #17171c;box-shadow:7px 7px 0 #d9ccff}.app-shell .art-card>span{background:#dfff54;color:#292037}
+.app-shell #view-overview .hero-card{grid-column:1;grid-row:2;min-height:270px;border:1.5px solid #18181d;border-radius:18px;background:#f7f6fc;color:#18181d}.app-shell .hero-copy{padding:31px 29px}.app-shell .hero-kicker{color:#7357c3}.app-shell .live-dot{background:#dfff54;box-shadow:0 0 0 4px #edffd2}.app-shell .hero-copy h2{color:#18181d;font-size:clamp(24px,2.4vw,33px);max-width:440px}.app-shell .hero-copy p{color:#6e6c7e}.app-shell .hero-meta{color:#696677}.app-shell .light-button{background:#17171c;color:#fff;border-radius:24px;padding:12px 17px;display:inline-flex;gap:24px;margin-top:24px}.app-shell .hero-art{background:#eceafd;min-width:210px}.app-shell .orbit{border-color:#b9a7ee}.app-shell .art-star{color:#dfff54;text-shadow:2px 2px 0 #17171c;font-size:143px}.app-shell .art-card{background:#fff;border:1px solid #17171c;box-shadow:7px 7px 0 #d9ccff}.app-shell .art-card>span{background:#dfff54;color:#292037}
 .app-shell #view-overview .share-strip{grid-column:2;grid-row:2;min-height:270px;margin:0;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;background:#dfff54;border:1.5px solid #18181d;border-radius:18px;padding:24px}.app-shell #view-overview .share-strip[hidden]{display:none}.app-shell .share-strip strong{font-family:Manrope,sans-serif;font-size:22px;letter-spacing:-.05em;line-height:1.2}.app-shell .share-strip p{color:#4f573a;font-size:12px;line-height:1.55;margin-top:9px}.app-shell .share-actions{display:flex;flex-wrap:wrap;gap:8px}.app-shell .share-actions button{background:#fff;color:#19191c;border:1px solid #18181d;font-size:10px}
 .app-shell #view-overview .section-heading{grid-column:1/-1;grid-row:3;margin:12px 0 -4px}.app-shell .section-heading h2{font-size:22px}.app-shell #view-overview .lower-grid{grid-column:1/-1;grid-row:4;margin:0;grid-template-columns:1fr 1fr}.app-shell .panel{border:1.5px solid #222128;border-radius:17px;box-shadow:none}.app-shell .panel-heading h3{font-size:18px}.app-shell .next-item>span:first-child,.app-shell .step-no{background:#e8e0ff;color:#6541ba}.app-shell .journey-list button{background:transparent}.app-shell .journey-list b{color:#6b45c5}.app-shell .status-pill{background:#eee8ff;color:#6748b0}
 .app-shell .page-head.compact{margin-top:12px}.app-shell .task-card{border-color:#292830;border-radius:15px}.app-shell .check-banner{background:#f1edff;border-color:#d8cafa}.app-shell .check-banner>span{color:#7958dd}.app-shell .resource-item a,.app-shell .task-card summary{color:#6040b2}
@@ -90,3 +90,68 @@
 .app-shell #view-overview:not(.has-project) .journey-list button:first-child{border:1px solid #e4e9f0}
 @media(max-width:780px){.app-shell #view-overview:not(.has-project) .lower-grid{grid-row:4}}
 @media(max-width:540px){.app-shell #view-overview:not(.has-project) .journey-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Blue-white alignment pass: light chrome, one blue accent, quiet labels. */
+.app-shell .sidebar{background:#f5f8ff;border-bottom:1px solid #e3eaf6;color:#1d2b49}
+.app-shell .brand-mark{background:#2863c8;color:#fff}
+.app-shell .brand-mark span{color:#a9d0ff}
+.app-shell .brand strong{color:#1d2b49}
+.app-shell .brand small{color:#7b8aa8}
+.app-shell #project-switcher{background:#fff;border-color:#d9e4f5;color:#1d2b49}
+.app-shell .nav-item{color:#5c6c8c}
+.app-shell .nav-item:hover{background:#e7effc;color:#1d4fa5}
+.app-shell .nav-item.active{background:#2863c8;color:#fff}
+.app-shell .user-chip strong{color:#1d2b49}
+.app-shell .user-chip small{color:#7b8aa8}
+.app-shell .user-avatar{background:#dceaff;color:#2859ad}
+.app-shell .logout-button{color:#5c77a9}
+.app-shell .main-wrap{background:#fbfcff;border:0;border-radius:0}
+.app-shell .breadcrumb{color:#8291ab}
+.app-shell .breadcrumb strong{color:#3c4c6b}
+.app-shell .preview-pill{background:#e7effc;color:#2863c8}
+.app-shell .avatar-button{background:#dceaff;color:#2859ad}
+.app-shell h1,.app-shell h2,.app-shell h3{color:#1d2b49}
+.app-shell .period{color:#2863c8}
+.app-shell .eyebrow{color:#5c7fb8;letter-spacing:.6px;text-transform:none;font-weight:600}
+.app-shell .intro{color:#64748f}
+.app-shell .primary-button{background:#2863c8}
+.app-shell .primary-button:hover{background:#1d4fa5}
+.app-shell .secondary-button{background:#e7effc;color:#2863c8}
+.app-shell .text-button,.app-shell .subtle-button{color:#2863c8}
+.app-shell .stat-card:nth-child(1){background:#f6f7f9;border-color:#e3e5ea}
+.app-shell .stat-card:nth-child(3){background:#f6f7f9;border-color:#e3e5ea}
+.app-shell .stat-card:nth-child(4){background:#f6f7f9;border-color:#e3e5ea}
+.app-shell .stat-card .stat-icon{color:#86909c!important}
+.app-shell .hero-card{background:#fff}
+.app-shell .hero-kicker{color:#5a6c83}
+.app-shell .hero-copy h2{color:#1d2b49}
+.app-shell .light-button{background:#2863c8}
+.app-shell #view-overview .share-strip{background:#fff}
+.app-shell .share-actions button{background:#f5f8ff;color:#2f5b9e;border-color:#dce6f5}
+.app-shell .next-item>span:first-child,.app-shell .step-no{background:#e7effc;color:#2863c8}
+.app-shell .journey-list b{color:#2863c8}
+.app-shell .status-pill{background:#edf3ff;color:#587ab5}
+.app-shell .check-banner{background:#f2f7ff;border-color:#dbe7f8}
+.app-shell .check-banner>span{color:#2863c8}
+.app-shell .resource-item a,.app-shell .task-card summary{color:#2863c8}
+.app-shell .empty-state span{color:#8fb4e8}
+.app-shell .legend-dot.yellow{background:#e1bd77}
+.stat-card strong{font-variant-numeric:tabular-nums}
+.upload-label{letter-spacing:.2px}
+.task-summary>span{font-variant-numeric:tabular-nums}
+.landing-eyebrow,.landing-kicker{letter-spacing:1.2px;text-transform:none}
+.step-index{letter-spacing:1px;text-transform:none}
+.landing-proof{letter-spacing:0}
+/* Detector round 3 */
+.app-shell .share-actions button{font-size:12px}
+.app-shell .stat-card span{font-size:11px!important;color:#66737f}
+/* Detector final: kill purple hero-art halo (art hidden on compact dashboard) */
+.app-shell .hero-art{background:transparent}
+/* Task cards: match panel hairline, tighter interior */
+.app-shell .task-card{border-color:#e2e5eb!important;border-radius:10px;padding:12px 16px}
+.app-shell .task-card-body{margin-top:8px}
+.app-shell .task-card-body select{padding:6px 8px;font-size:12px;min-width:110px}
+.app-shell .task-card details{margin-top:8px;padding-top:8px}
+.app-shell .task-card textarea{margin-top:8px;min-height:56px}
+.app-shell .task-card .button-row{margin-top:6px}
+.app-shell .task-card .evidence-upload{margin-top:6px}
+.app-shell .task-card .add-line{margin-top:6px}
