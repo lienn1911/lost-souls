@@ -22,8 +22,16 @@ async def fake_ilmu(messages, model=server.TEXT_MODEL, json_mode=True):
     prompt = messages[0]["content"]
     if "Extract explicit requirements" in prompt:
         return {"requirements": [{"text": "Include a clear research question.", "source_quote": "Include a clear research question."}]}
-    requirement_id = json.loads(messages[1]["content"])["requirements"][0]["id"]
-    return {"items": [{"requirement_id": requirement_id, "status": "evidence_found", "evidence_quote": "research question", "reason": "The draft names it.", "question": "Is it sufficiently clear?"}]}
+    payload = json.loads(messages[1]["content"])
+    requirement_id = payload["requirements"][0]["id"]
+    return {"items": [{"requirement_id": requirement_id, "status": "evidence_found", "source_id": payload["materials"][0]["id"], "evidence_quote": "research question", "reason": "The draft names it.", "question": "Is it sufficiently clear?"}]}
+
+
+def final_check_args(client, project_id, report_id=None):
+    state = client.get(f"/api/projects/{project_id}").json()
+    latest = next(source["id"] for source in state["sources"] if source["kind"] == "report")
+    return {"kind": "final", "expected_source_id": latest if report_id is None else report_id,
+            "expected_input_hash": state["final_input_hash"]}
 
 
 class ApiFlow(unittest.TestCase):
@@ -35,6 +43,128 @@ class ApiFlow(unittest.TestCase):
         self.client.post("/api/auth/register", json={"name": "Aisha", "email": f"a{suffix}@example.com", "password": "long-password-1"}).raise_for_status()
         self.member.post("/api/auth/register", json={"name": "Daniel", "email": f"d{suffix}@example.com", "password": "long-password-2"}).raise_for_status()
         self.other.post("/api/auth/register", json={"name": "Outsider", "email": f"o{suffix}@example.com", "password": "long-password-3"}).raise_for_status()
+
+    def test_final_requires_pins_and_marks_truncated_coverage(self):
+        project_id = self.client.post("/api/projects", json={"name": "Check coverage"}).json()["id"]
+        path = f"/api/projects/{project_id}"
+        req = self.client.post(path + "/requirements", json={"text": "Explain research question"}).json()["id"]
+        self.client.post(path + "/sources", data={"kind": "report", "text": "A" * 50010 + " research question"}).raise_for_status()
+        self.assertEqual(self.client.post(path + "/checks", data={"kind": "final"}).status_code, 400)
+        stale_args = final_check_args(self.client, project_id)
+        self.client.patch(path + f"/requirements/{req}", json={"text": "Explain the research question", "confirmed": True}).raise_for_status()
+        self.assertEqual(self.client.post(path + "/checks", data=stale_args).status_code, 409)
+        with patch.object(server, "ilmu", fake_ilmu):
+            checked = self.client.post(path + "/checks", data=final_check_args(self.client, project_id))
+        checked.raise_for_status()
+        self.assertEqual(checked.json()["coverage"]["status"], "partial")
+        self.assertEqual(checked.json()["items"][0]["status"], "unable_to_determine")
+
+    def test_final_materials_require_verified_citation_and_recheck_after_upload(self):
+        project_id = self.client.post("/api/projects", json={"name": "Appendix check"}).json()["id"]
+        path = f"/api/projects/{project_id}"
+        rid = self.client.post(path + "/requirements", json={"text": "Include participant consent in the appendix"}).json()["id"]
+        report = self.client.post(path + "/sources", data={"kind": "report", "text": "Methods and results"}).json()["id"]
+        appendix = self.client.post(path + "/deliverables", json={"title": "Consent appendix"}).json()["id"]
+
+        async def no_appendix(*args, **kwargs):
+            return {"items": [{"requirement_id": rid, "status": "possible_gap"}]}
+
+        with patch.object(server, "ilmu", no_appendix):
+            response = self.client.post(path + "/checks", data=final_check_args(self.client, project_id))
+        response.raise_for_status()
+        self.assertEqual(response.json()["items"][0]["status"], "unable_to_determine")
+        self.assertEqual(response.json()["coverage"]["materials"][1]["status"], "missing")
+        before = final_check_args(self.client, project_id)
+        file_path = path + f"/deliverables/{appendix}/file"
+        self.client.post(file_path, files={"file": ("appendix.txt", b"1. Participant consent obtained.", "text/plain")}).raise_for_status()
+        self.assertEqual(self.client.post(path + "/checks", data=before).status_code, 409)
+
+        for source_id, quote, status in [
+            (f"report:{report}", "Participant consent obtained", "unable_to_determine"),
+            (f"deliverable:{appendix}", "No participant consent required", "unable_to_determine"),
+            (f"deliverable:{appendix}", "Participant consent obtained", "evidence_found"),
+        ]:
+            async def citation(*args, **kwargs):
+                return {"items": [{"requirement_id": rid, "status": "evidence_found", "source_id": source_id,
+                                   "evidence_quote": quote}]}
+            with patch.object(server, "ilmu", citation):
+                response = self.client.post(path + "/checks", data=final_check_args(self.client, project_id))
+            response.raise_for_status()
+            item = response.json()["items"][0]
+            self.assertEqual(item["status"], status)
+            if status == "evidence_found":
+                self.assertEqual(item["evidence_source"]["id"], f"deliverable:{appendix}")
+                self.assertEqual(item["evidence_source"]["offset"], 3)
+                self.assertEqual(item["evidence_source"]["version"], response.json()["coverage"]["materials"][1]["version"])
+            else:
+                self.assertIsNone(item["evidence_source"])
+        self.assertFalse(self.client.get(path).json()["checks"][0]["stale"])
+        self.client.post(file_path, files={"file": ("appendix.txt", b"2. Revised copy", "text/plain")}).raise_for_status()
+        self.assertTrue(self.client.get(path).json()["checks"][0]["stale"])
+
+    def test_ocr_failure_retains_original_and_blocks_analysis(self):
+        project_id = self.client.post("/api/projects", json={"name": "Scan"}).json()["id"]
+        path = f"/api/projects/{project_id}"
+        with patch.object(server, "extract_file", side_effect=server.HTTPException(503, "Synthetic OCR failure")):
+            upload = self.client.post(path + "/sources", data={"kind": "brief"}, files={"file": ("brief.png", b"synthetic-file", "image/png")})
+        upload.raise_for_status()
+        self.assertEqual(upload.json()["extraction_status"], "unavailable")
+        source_id = upload.json()["id"]
+        self.assertEqual(self.client.get(path + f"/sources/{source_id}/file").content, b"synthetic-file")
+        self.assertEqual(self.client.post(path + f"/requirements/suggest?source_id={source_id}").status_code, 409)
+
+    def test_package_and_archive_keep_version_and_privacy(self):
+        project_id = self.client.post("/api/projects", json={"name": "Package"}).json()["id"]
+        path = f"/api/projects/{project_id}"
+        report = self.client.post(path + "/sources", data={"kind": "report", "text": "Frozen report"}).json()["id"]
+        self.client.post(path + "/deliverables", json={"title": "Slides", "file_ref": "https://example.com/slides"}).raise_for_status()
+        auxiliary = self.client.post(path + "/deliverables", json={"title": "Appendix"}).json()["id"]
+        self.client.post(path + f"/deliverables/{auxiliary}/file", files={"file": ("appendix.pdf", b"old synthetic bytes", "application/pdf")}).raise_for_status()
+        edition = self.client.post(path + "/editions", json={"expected_source_id": report})
+        edition.raise_for_status()
+        edition_id = edition.json()["id"]
+        self.client.post(path + f"/deliverables/{auxiliary}/file", files={"file": ("appendix.pdf", b"new synthetic bytes", "application/pdf")}).raise_for_status()
+        self.client.post(path + "/sources", data={"kind": "report", "text": "Newer draft"}).raise_for_status()
+        self.client.post(path + "/archive", json={"enabled": True}).raise_for_status()
+        self.assertEqual(self.client.post(path + "/sources", data={"kind": "report", "text": "Cannot edit"}).status_code, 409)
+        download = self.client.get(path + f"/editions/{edition_id}/file")
+        download.raise_for_status()
+        with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
+            self.assertEqual(archive.read("report.txt"), b"Frozen report")
+            manifest = json.loads(archive.read("manifest.json"))
+            self.assertFalse(manifest["other_deliverables"][0]["included"])
+            self.assertTrue(manifest["other_deliverables"][1]["included"])
+            self.assertEqual(archive.read(manifest["other_deliverables"][1]["path"]), b"old synthetic bytes")
+            self.assertFalse(manifest["external_submission_verified"])
+        shared = self.client.get(path + "/export?audience=shared").json()
+        self.assertNotIn("hand_ins", shared)
+        self.assertNotIn("invite_code", shared)
+        self.assertEqual(shared["sources"], [])
+        self.client.post(path + "/archive", json={"enabled": False}).raise_for_status()
+        self.client.post(path + "/submission", json={"status": "Submitted", "submitted_by": "Aisha", "submitted_where": "Portal", "submitted_at": "2026-12-05T19:30:00+08:00", "edition_id": edition_id}).raise_for_status()
+        self.assertEqual(self.client.get(path).json()["hand_ins"][0]["report_id"], report)
+
+    def test_multilink_task_owner_and_timezone(self):
+        project = self.client.post("/api/projects", json={"name": "Report", "timezone": "Asia/Kuala_Lumpur"})
+        project.raise_for_status()
+        path = f"/api/projects/{project.json()['id']}"
+        state = self.client.get(path).json()
+        self.assertEqual(state["timezone"], "Asia/Kuala_Lumpur")
+        self.member.post(f"/api/join/{state['invite_code']}").raise_for_status()
+        owner = self.member.get("/api/auth/me").json()["id"]
+        ids = [self.client.post(path + "/requirements", json={"text": line}).json()["id"] for line in ("Question", "Evidence")]
+        task = self.client.post(path + "/tasks", json={"title": "Write both", "owner_id": owner, "requirement_ids": ids})
+        task.raise_for_status()
+        task_path = path + f"/tasks/{task.json()['id']}"
+        self.assertEqual(self.client.patch(task_path, json={"status": "Submitted"}).status_code, 403)
+        self.assertEqual(self.member.patch(task_path, json={"status": "Submitted", "evidence": "Unsaved output"}).status_code, 409)
+        self.member.patch(task_path, json={"evidence": "Saved output"}).raise_for_status()
+        self.member.patch(task_path, json={"status": "Submitted"}).raise_for_status()
+        state = self.client.get(path).json()
+        self.assertEqual(state["tasks"][0]["requirement_ids"], ids)
+        self.assertEqual(state["tasks"][0]["status"], "Submitted")
+        self.member.patch(task_path, json={"evidence": "New version"}).raise_for_status()
+        self.assertEqual(self.client.get(path).json()["tasks"][0]["status"], "In progress")
 
     def test_shared_project_permissions_and_ai_checks(self):
         project_id = self.client.post("/api/projects", json={"name": "Research report", "course": "SOC 2104", "deadline": "2026-12-08"}).json()["id"]
@@ -54,12 +184,13 @@ class ApiFlow(unittest.TestCase):
             task = self.client.post(f"/api/projects/{project_id}/tasks", json={"title": "Draft introduction", "owner_id": member_id, "participant_ids": [member_id], "requirement_id": requirement_id, "due": "2026-12-04"})
             self.assertEqual(task.status_code, 200)
             task_id = task.json()["id"]
-            self.member.patch(f"/api/projects/{project_id}/tasks/{task_id}", json={"status": "Submitted", "evidence": "Our research question is clear."}).raise_for_status()
+            self.member.patch(f"/api/projects/{project_id}/tasks/{task_id}", json={"evidence": "Our research question is clear."}).raise_for_status()
+            self.member.patch(f"/api/projects/{project_id}/tasks/{task_id}", json={"status": "Submitted"}).raise_for_status()
             self.client.post(f"/api/projects/{project_id}/tasks/{task_id}/comments", json={"content": "Please add the reason it matters."}).raise_for_status()
             issue_id = self.member.post(f"/api/projects/{project_id}/tasks/{task_id}/issues", json={"content": "The method needs a citation."}).json()["id"]
             self.client.patch(f"/api/projects/{project_id}/issues/{issue_id}", json={"resolved": True}).raise_for_status()
             self.client.post(f"/api/projects/{project_id}/sources", data={"kind": "report", "text": "The research question is clear."}).raise_for_status()
-            check = self.member.post(f"/api/projects/{project_id}/checks", data={"kind": "final"})
+            check = self.member.post(f"/api/projects/{project_id}/checks", data=final_check_args(self.member, project_id))
             self.assertEqual(check.status_code, 200)
             self.assertEqual(check.json()["items"][0]["status"], "evidence_found")
         shared = self.member.get(f"/api/projects/{project_id}").json()
@@ -75,11 +206,87 @@ class ApiFlow(unittest.TestCase):
         teacher.post("/api/auth/register", json={"name": "Teacher", "email": "teacher@example.com", "password": "long-password-4"}).raise_for_status()
         project_id = self.client.post("/api/projects", json={"name": "Group work"}).json()["id"]
         self.client.post(f"/api/projects/{project_id}/sources", data={"kind": "brief", "text": "Private assignment draft"}).raise_for_status()
+        original = b"Private file version one"
+        source_id = self.client.post(f"/api/projects/{project_id}/sources", data={"kind": "report"}, files={"file": ("draft.txt", original, "text/plain")}).json()["id"]
         self.client.post(f"/api/projects/{project_id}/teacher-invite", json={"email": "teacher@example.com"}).raise_for_status()
+        preview = self.client.get(f"/api/projects/{project_id}/teacher-share").json()
+        self.client.post(f"/api/projects/{project_id}/teacher-share", json={"enabled": True, "expected_snapshot_hash": preview["snapshot_hash"]}).raise_for_status()
         view = teacher.get(f"/api/projects/{project_id}").json()
         self.assertEqual(view["sources"], [])
         self.assertEqual(view["requirements"], [])
+        self.assertEqual(self.client.get(f"/api/projects/{project_id}/sources/{source_id}/file").content, original)
+        self.assertEqual(teacher.get(f"/api/projects/{project_id}/sources/{source_id}/file").status_code, 403)
         self.assertEqual(teacher.post(f"/api/projects/{project_id}/tasks", json={"title": "Cannot edit"}).status_code, 403)
+
+    def test_project_list_summarizes_each_project_and_teacher_visibility(self):
+        teacher = TestClient(server.app)
+        teacher.post("/api/auth/register", json={"name": "Teacher", "email": f"summary-teacher-{server.now()}-{id(self)}@example.com", "password": "long-password-4"}).raise_for_status()
+        first = self.client.post("/api/projects", json={"name": "First project"}).json()["id"]
+        second = self.client.post("/api/projects", json={"name": "Second project"}).json()["id"]
+        self.client.post(f"/api/projects/{first}/tasks", json={"title": "Private task", "due": "2026-12-05"}).raise_for_status()
+        shared = self.client.post(f"/api/projects/{first}/tasks", json={"title": "Shared task", "due": "2026-12-06", "teacher_visible": True}).json()["id"]
+        submitted = self.client.post(f"/api/projects/{second}/tasks", json={"title": "Submitted task", "due": "2026-12-07", "owner_id": self.client.get("/api/auth/me").json()["id"], "evidence": "The group saved its result."}).json()["id"]
+        self.client.patch(f"/api/projects/{second}/tasks/{submitted}", json={"status": "Submitted"}).raise_for_status()
+        self.client.post(f"/api/projects/{first}/teacher-invite", json={"email": teacher.get("/api/auth/me").json()["email"]}).raise_for_status()
+        preview = self.client.get(f"/api/projects/{first}/teacher-share").json()
+        self.client.post(f"/api/projects/{first}/teacher-share", json={"enabled": True, "expected_snapshot_hash": preview["snapshot_hash"]}).raise_for_status()
+        owner_projects = {project["id"]: project for project in self.client.get("/api/projects").json()}
+        self.assertEqual(owner_projects[first]["task_total"], 2)
+        self.assertEqual(len(owner_projects[first]["upcoming_tasks"]), 2)
+        self.assertEqual(owner_projects[second]["task_submitted"], 1)
+        self.assertEqual(owner_projects[second]["upcoming_tasks"], [])
+        teacher_projects = teacher.get("/api/projects").json()
+        self.assertEqual(len(teacher_projects), 1)
+        self.assertEqual(teacher_projects[0]["task_total"], 1)
+        self.assertEqual([task["id"] for task in teacher_projects[0]["upcoming_tasks"]], [shared])
+
+    def test_readiness_and_immutable_hand_in_are_separate(self):
+        project_id = self.client.post("/api/projects", json={"name": "Final report"}).json()["id"]
+        self.client.post(f"/api/projects/{project_id}/requirements", json={"text": "Include a clear research question."}).raise_for_status()
+        task_id = self.client.post(f"/api/projects/{project_id}/tasks", json={"title": "Draft main section", "owner_id": self.client.get("/api/auth/me").json()["id"], "evidence": "research question"}).json()["id"]
+        self.client.patch(f"/api/projects/{project_id}/tasks/{task_id}", json={"status": "Submitted"}).raise_for_status()
+        report_id = self.client.post(f"/api/projects/{project_id}/sources", data={"kind": "report", "text": "The research question is clear.", "expected_source_id": 0}).json()["id"]
+        self.client.patch(f"/api/projects/{project_id}/tasks/{task_id}", json={"merged_to_report": True}).raise_for_status()
+        issue_id = self.client.post(f"/api/projects/{project_id}/tasks/{task_id}/issues", json={"content": "Check the citation"}).json()["id"]
+        deliverable_id = self.client.post(f"/api/projects/{project_id}/deliverables", json={"title": "Slides"}).json()["id"]
+        slides = b"sample slide bytes"
+        self.client.post(f"/api/projects/{project_id}/deliverables/{deliverable_id}/file", files={"file": ("slides.pptx", slides, "application/octet-stream")}).raise_for_status()
+        self.assertEqual(self.client.get(f"/api/projects/{project_id}/deliverables/{deliverable_id}/file").content, slides)
+        with patch.object(server, "ilmu", fake_ilmu):
+            checked = self.client.post(f"/api/projects/{project_id}/checks", data=final_check_args(self.client, project_id, report_id))
+        self.assertEqual(checked.status_code, 200)
+        self.assertEqual(self.client.post(f"/api/projects/{project_id}/submission", json={"status": "Ready"}).status_code, 409)
+        self.client.patch(f"/api/projects/{project_id}/issues/{issue_id}", json={"resolved": True}).raise_for_status()
+        self.client.patch(f"/api/projects/{project_id}/deliverables/{deliverable_id}", json={"title": "Slides", "file_ref": "Uploaded: slides.pptx", "status": "Ready"}).raise_for_status()
+        self.client.post(f"/api/projects/{project_id}/submission", json={"status": "Ready"}).raise_for_status()
+        self.client.patch(f"/api/projects/{project_id}/deliverables/{deliverable_id}", json={"title": "Slides", "file_ref": "Uploaded: slides.pptx", "status": "Submitted"}).raise_for_status()
+        self.client.post(f"/api/projects/{project_id}/submission", json={"status": "Submitted", "submitted_by": "Aisha", "submitted_where": "Moodle"}).raise_for_status()
+        self.assertEqual(self.client.get("/api/projects").json()[0]["submission_status"], "Submitted")
+        changed = self.client.post(f"/api/projects/{project_id}/sources", data={"kind": "report", "text": "A newer report.", "expected_source_id": report_id})
+        self.assertEqual(changed.status_code, 200)
+        state = self.client.get(f"/api/projects/{project_id}").json()
+        self.assertEqual(state["submission_status"], "Submitted")
+        self.assertEqual(state["hand_ins"][0]["report_id"], report_id)
+        self.assertEqual(state["tasks"][0]["merged_to_report"], 0)
+        self.assertTrue(state["checks"][0]["stale"])
+        self.assertEqual(self.client.post(f"/api/projects/{project_id}/checks", data=final_check_args(self.client, project_id, report_id)).status_code, 409)
+
+    def test_requirement_supersession_conflict_and_owner_handoff(self):
+        project_id = self.client.post("/api/projects", json={"name": "Changing brief"}).json()["id"]
+        invite = self.client.get(f"/api/projects/{project_id}").json()["invite_code"]
+        self.member.post(f"/api/join/{invite}").raise_for_status()
+        old_id = self.client.post(f"/api/projects/{project_id}/requirements", json={"text": "Write 1500 words"}).json()["id"]
+        announcement_id = self.client.post(f"/api/projects/{project_id}/sources", data={"kind": "announcement", "text": "The word limit is now 1800."}).json()["id"]
+        new_id = self.client.post(f"/api/projects/{project_id}/requirements", json={"text": "Write 1800 words", "source_id": announcement_id, "supersedes_id": old_id}).json()["id"]
+        requirements = self.client.get(f"/api/projects/{project_id}").json()["requirements"]
+        self.assertEqual([(r["id"], r["active"]) for r in requirements], [(old_id, 0), (new_id, 1)])
+        task_id = self.client.post(f"/api/projects/{project_id}/tasks", json={"title": "Draft report"}).json()["id"]
+        self.assertEqual(self.client.patch(f"/api/projects/{project_id}/tasks/{task_id}", json={"status": "In progress", "expected_updated_at": 0}).status_code, 409)
+        member_id = self.member.get("/api/auth/me").json()["id"]
+        self.assertEqual(self.client.post(f"/api/projects/{project_id}/leave").status_code, 409)
+        self.client.post(f"/api/projects/{project_id}/owner", json={"user_id": member_id}).raise_for_status()
+        self.client.post(f"/api/projects/{project_id}/leave").raise_for_status()
+        self.assertEqual(self.member.get(f"/api/projects/{project_id}").json()["role"], "owner")
 
     def test_document_extraction(self):
         docx = io.BytesIO()
@@ -91,6 +298,49 @@ class ApiFlow(unittest.TestCase):
         page.insert_text((72, 72), "Methodology and evidence are explained in this report.")
         self.assertIn("Methodology", asyncio.run(server.extract_file("report.pdf", pdf.tobytes())))
 
+    def test_mixed_pdf_keeps_readable_pages_and_reports_partial_coverage(self):
+        project_id = self.client.post("/api/projects", json={"name": "Mixed PDF"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        rid = self.client.post(base + "/requirements", json={"text": "Explain the finding"}).json()["id"]
+        marker = "Known facts remain visible on the first page of this test."
+        with server.fitz.open() as document:
+            document.new_page().insert_text((72, 72), marker)
+            document.new_page()
+            raw = document.tobytes()
+        with patch.object(server, "vision_text", return_value=""):
+            source = self.client.post(base + "/sources", data={"kind": "report"},
+                                      files={"file": ("mixed.pdf", raw, "application/pdf")})
+        source.raise_for_status()
+        saved = source.json()
+        self.assertEqual(saved["extraction_status"], "partial")
+        self.assertIn(marker, saved["content"])
+        self.assertNotIn("[Page 2]", saved["content"])
+        self.assertEqual(self.client.get(f"{base}/sources/{saved['id']}/file").content, raw)
+        project = self.client.get(base).json()
+        with patch.object(server, "ilmu", return_value={"items": [{"requirement_id": rid, "status": "possible_gap"}]}):
+            checked = self.client.post(base + "/checks", data={"kind": "final", "expected_source_id": saved["id"],
+                                       "expected_input_hash": project["final_input_hash"]})
+        checked.raise_for_status()
+        self.assertEqual(checked.json()["coverage"]["materials"][0]["status"], "partial")
+        self.assertEqual(checked.json()["items"][0]["status"], "unable_to_determine")
+
+    def test_attachment_discussion_pins_version_after_new_upload(self):
+        project_id = self.client.post("/api/projects", json={"name": "Versioned discussion"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        task_id = self.client.post(base + "/tasks", json={"title": "Draft method"}).json()["id"]
+        other_id = self.client.post(base + "/tasks", json={"title": "Draft elsewhere"}).json()["id"]
+        route = f"{base}/tasks/{task_id}"
+        first = self.client.post(route + "/evidence-file", files={"file": ("method.txt", b"Version one.", "text/plain")}).json()["id"]
+        self.client.post(route + "/comments", json={"content": "Check this version", "attachment_id": first}).raise_for_status()
+        self.client.post(route + "/issues", json={"content": "Needs sources", "attachment_id": first}).raise_for_status()
+        second = self.client.post(route + "/evidence-file", files={"file": ("method.txt", b"Version two.", "text/plain")}).json()["id"]
+        self.assertNotEqual(first, second)
+        project = self.client.get(base).json()
+        self.assertEqual(project["comments"][0]["attachment_id"], first)
+        self.assertEqual(project["issues"][0]["attachment_name"], "method.txt")
+        self.assertEqual(self.client.post(f"{base}/tasks/{other_id}/comments",
+            json={"content": "Not this task's file", "attachment_id": first}).status_code, 400)
+
     def test_teacher_only_sees_explicitly_shared_progress_and_links(self):
         teacher = TestClient(server.app)
         teacher.post("/api/auth/register", json={"name": "Teacher", "email": f"teacher-{server.now()}-{id(self)}@example.com", "password": "long-password-4"}).raise_for_status()
@@ -101,14 +351,56 @@ class ApiFlow(unittest.TestCase):
         self.client.post(f"/api/projects/{project_id}/resources", json={"name": "Shared report", "url": "https://example.com/report", "teacher_visible": True}).raise_for_status()
         email = teacher.get("/api/auth/me").json()["email"]
         self.client.post(f"/api/projects/{project_id}/teacher-invite", json={"email": email}).raise_for_status()
+        preview = self.client.get(f"/api/projects/{project_id}/teacher-share").json()
+        self.client.post(f"/api/projects/{project_id}/teacher-share", json={"enabled": True, "expected_snapshot_hash": preview["snapshot_hash"]}).raise_for_status()
         view = teacher.get(f"/api/projects/{project_id}").json()
         self.assertEqual([t["title"] for t in view["tasks"]], ["Shared milestone"])
         self.assertEqual([r["name"] for r in view["resources"]], ["Shared report"])
+        self.client.patch(f"/api/projects/{project_id}", json={"name": "Changed privately"}).raise_for_status()
+        self.assertEqual(teacher.get(f"/api/projects/{project_id}").json()["name"], "Group work")
         self.assertEqual(view["sources"], [])
         self.assertEqual(view["requirements"], [])
         self.assertEqual(teacher.patch(f"/api/projects/{project_id}/tasks/{shared}", json={"status": "Submitted"}).status_code, 403)
         self.client.patch(f"/api/projects/{project_id}/tasks/{hidden}", json={"teacher_visible": True}).raise_for_status()
+        self.assertEqual(len(teacher.get(f"/api/projects/{project_id}").json()["tasks"]), 1)
+        preview = self.client.get(f"/api/projects/{project_id}/teacher-share").json()
+        self.client.post(f"/api/projects/{project_id}/teacher-share", json={"enabled": True, "expected_snapshot_hash": preview["snapshot_hash"]}).raise_for_status()
         self.assertEqual(len(teacher.get(f"/api/projects/{project_id}").json()["tasks"]), 2)
+        self.client.post(f"/api/projects/{project_id}/teacher-share", json={"enabled": False}).raise_for_status()
+        self.assertEqual(teacher.get(f"/api/projects/{project_id}").json()["tasks"], [])
+        self.assertNotIn("submission_where", view)
+        self.assertNotIn("hand_ins", view)
+
+    def test_assistant_uses_selected_project_and_teacher_visibility(self):
+        teacher = TestClient(server.app)
+        teacher.post("/api/auth/register", json={"name": "Teacher", "email": f"assistant-teacher-{server.now()}-{id(self)}@example.com", "password": "long-password-4"}).raise_for_status()
+        project_id = self.client.post("/api/projects", json={"name": "Research report", "deadline": "2026-12-08"}).json()["id"]
+        other_id = self.client.post("/api/projects", json={"name": "Different assignment"}).json()["id"]
+        hidden_id = self.client.post(f"/api/projects/{project_id}/tasks", json={"title": "Private methodology", "blocker_note": "Confidential blocker"}).json()["id"]
+        shared_id = self.client.post(f"/api/projects/{project_id}/tasks", json={"title": "Shared milestone", "teacher_visible": True}).json()["id"]
+        self.client.post(f"/api/projects/{project_id}/tasks/{hidden_id}/issues", json={"content": "Private question"}).raise_for_status()
+        email = teacher.get("/api/auth/me").json()["email"]
+        self.client.post(f"/api/projects/{project_id}/teacher-invite", json={"email": email}).raise_for_status()
+        preview = self.client.get(f"/api/projects/{project_id}/teacher-share").json()
+        self.client.post(f"/api/projects/{project_id}/teacher-share", json={"enabled": True, "expected_snapshot_hash": preview["snapshot_hash"]}).raise_for_status()
+        captured = []
+
+        async def assistant_reply(messages, model=server.TEXT_MODEL, json_mode=True):
+            facts = json.loads(messages[1]["content"])["facts"]
+            captured.append(facts)
+            return {"answer": "The shared milestone is recorded.", "references": [{"type": "task", "id": shared_id}, {"type": "task", "id": hidden_id}]}
+
+        with patch.object(server, "ilmu", assistant_reply):
+            self.assertEqual(self.other.post(f"/api/projects/{project_id}/assistant", json={"question": "How is it going?"}).status_code, 403)
+            response = teacher.post(f"/api/projects/{project_id}/assistant", json={"question": "How is it going?"})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual([ref["id"] for ref in response.json()["references"]], [shared_id])
+            self.assertEqual([task["title"] for task in captured[-1]["tasks"]], ["Shared milestone"])
+            self.assertEqual(captured[-1]["open_issues"], [])
+            self.assertNotIn("Confidential blocker", json.dumps(captured[-1]))
+            self.client.post(f"/api/projects/{other_id}/assistant", json={"question": "How is it going?"}).raise_for_status()
+            self.assertEqual(captured[-1]["project"]["name"], "Different assignment")
+            self.assertEqual(captured[-1]["tasks"], [])
 
     def test_evidence_upload_and_stale_checks(self):
         project_id = self.client.post("/api/projects", json={"name": "Report project"}).json()["id"]
@@ -116,11 +408,16 @@ class ApiFlow(unittest.TestCase):
         task_id = self.client.post(f"/api/projects/{project_id}/tasks", json={"title": "Write method", "requirement_id": requirement_id}).json()["id"]
         upload = self.client.post(f"/api/projects/{project_id}/tasks/{task_id}/evidence-file", files={"file": ("notes.txt", b"The research question explains the method.", "text/plain")})
         self.assertEqual(upload.status_code, 200)
+        self.assertEqual(self.client.get(f"/api/projects/{project_id}/tasks/{task_id}/attachments/{upload.json()['id']}/file").content, b"The research question explains the method.")
+        retry = self.client.post(f"/api/projects/{project_id}/tasks/{task_id}/evidence-file", files={"file": ("notes.txt", b"The research question explains the method.", "text/plain")})
+        retry.raise_for_status()
+        self.assertEqual(retry.json()["id"], upload.json()["id"])
+        self.assertTrue(retry.json()["deduplicated"])
         self.assertIn("notes.txt", self.client.get(f"/api/projects/{project_id}").json()["tasks"][0]["evidence"])
         with patch.object(server, "ilmu", fake_ilmu):
             self.client.post(f"/api/projects/{project_id}/checks", data={"kind": "task", "task_id": task_id}).raise_for_status()
             self.client.post(f"/api/projects/{project_id}/sources", data={"kind": "report", "text": "The research question explains the method."}).raise_for_status()
-            self.client.post(f"/api/projects/{project_id}/checks", data={"kind": "final"}).raise_for_status()
+            self.client.post(f"/api/projects/{project_id}/checks", data=final_check_args(self.client, project_id)).raise_for_status()
         before = self.client.get(f"/api/projects/{project_id}").json()
         self.assertTrue(all(not check["stale"] for check in before["checks"]))
         self.client.patch(f"/api/projects/{project_id}/requirements/{requirement_id}", json={"text": "Explain the method and limitations", "confirmed": True}).raise_for_status()
@@ -210,7 +507,11 @@ class ApiFlow(unittest.TestCase):
         self.assertIsNone(task["owner_id"])
         self.assertEqual(task["participants"], [])
         self.assertEqual(self.member.get(f"/api/projects/{project_id}").status_code, 403)
-        self.other.post(f"/api/join/{new_code}").raise_for_status()
+        self.assertEqual(self.member.post(f"/api/join/{new_code}").status_code, 404)
+        replacement = self.client.get(f"/api/projects/{project_id}").json()["invite_code"]
+        self.other.post(f"/api/join/{replacement}").raise_for_status()
+        email = self.other.get("/api/auth/me").json()["email"]
+        self.assertEqual(self.client.post(f"/api/projects/{project_id}/teacher-invite", json={"email": email}).status_code, 409)
 
 
     def test_postgres_duplicate_email_returns_409(self):
@@ -218,6 +519,34 @@ class ApiFlow(unittest.TestCase):
         email = self.client.get("/api/auth/me").json()["email"]
         response = self.client.post("/api/auth/register", json={"name": "Dup", "email": email, "password": "long-password-9"})
         self.assertEqual(response.status_code, 409)
+
+
+class AssistantResponse(unittest.TestCase):
+    def test_teacher_payload_excludes_private_fields_and_rejects_bad_references(self):
+        project = {"name": "Shared project", "course": "BIO 101", "deadline": "2026-12-08", "role": "teacher", "tasks": [{"id": 7, "title": "Shared milestone", "status": "In progress", "due": "2026-12-06", "owner_name": "Aisha", "blocker_note": "Private note"}], "issues": [{"id": 9, "content": "Private issue"}], "requirements": [{"id": 11, "text": "Private requirement"}], "checks": [{"kind": "final", "result_json": "[]", "stale": False}]}
+        captured = []
+
+        async def reply(messages, model=server.TEXT_MODEL, json_mode=True):
+            captured.append(json.loads(messages[1]["content"]))
+            return {"answer": "The shared milestone is in progress.", "references": [{"type": "task", "id": 7}, {"type": "issue", "id": 9}, {"type": "requirement", "id": 11}]}
+
+        request = server.Request({"type": "http", "headers": [], "method": "POST", "path": "/api/projects/1/assistant"})
+        with patch.object(server, "get_project", return_value=project), patch.object(server, "ilmu", reply):
+            with self.assertRaises(StopIteration) as completed:
+                server.ask_project_assistant(1, server.AssistantQuestion(question="What is the progress?"), request, "test-session").send(None)
+            result = completed.exception.value
+        self.assertEqual(result["references"], [{"type": "task", "id": 7, "label": "Shared milestone"}])
+        self.assertEqual(captured[0]["facts"]["requirements"], [])
+        self.assertEqual(captured[0]["facts"]["open_issues"], [])
+        self.assertNotIn("Private note", json.dumps(captured[0]))
+
+        async def no_references(messages, model=server.TEXT_MODEL, json_mode=True):
+            return {"answer": "No problem is recorded.", "references": []}
+
+        with patch.object(server, "get_project", return_value=project), patch.object(server, "ilmu", no_references):
+            with self.assertRaises(StopIteration) as completed:
+                server.ask_project_assistant(1, server.AssistantQuestion(question="Any problems?"), request, "test-session").send(None)
+        self.assertEqual(completed.exception.value["references"], [{"type": "tasks", "id": 0, "label": "Team progress"}])
 
 
 @unittest.skipUnless(LIVE_TEST_DATABASE_URL, "THREADLINE_TEST_DATABASE_URL not set; live PostgreSQL validation pending")
@@ -271,11 +600,12 @@ class PostgresEndToEnd(unittest.TestCase):
             member.patch(f"/api/projects/{project_id}/requirements/{requirement_id}", json={"text": "Include a clear research question.", "confirmed": True}).raise_for_status()
             member_id = member.get("/api/auth/me").json()["id"]
             task_id = owner.post(f"/api/projects/{project_id}/tasks", json={"title": "Draft intro", "owner_id": member_id, "participant_ids": [member_id], "requirement_id": requirement_id, "due": "2026-12-18"}).json()["id"]
-            member.patch(f"/api/projects/{project_id}/tasks/{task_id}", json={"status": "Submitted", "evidence": "Our research question is clear."}).raise_for_status()
+            member.patch(f"/api/projects/{project_id}/tasks/{task_id}", json={"evidence": "Our research question is clear."}).raise_for_status()
+            member.patch(f"/api/projects/{project_id}/tasks/{task_id}", json={"status": "Submitted"}).raise_for_status()
             owner.post(f"/api/projects/{project_id}/tasks/{task_id}/comments", json={"content": "Looks good."}).raise_for_status()
             member.post(f"/api/projects/{project_id}/tasks/{task_id}/issues", json={"content": "Add a citation."}).raise_for_status()
             owner.post(f"/api/projects/{project_id}/sources", data={"kind": "report", "text": "The research question is clear."}).raise_for_status()
-            check = owner.post(f"/api/projects/{project_id}/checks", data={"kind": "final"})
+            check = owner.post(f"/api/projects/{project_id}/checks", data=final_check_args(owner, project_id))
             self.assertEqual(check.status_code, 200)
             view = owner.get(f"/api/projects/{project_id}").json()
             self.assertEqual(view["tasks"][0]["status"], "Submitted")
