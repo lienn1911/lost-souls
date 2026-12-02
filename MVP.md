@@ -1,70 +1,140 @@
-# Blind Box Lunch MVP (Working Draft)
+# Group Project Workspace — Product Plan
 
-## Product definition
+## 1. Summary
 
-A mobile-first PWA for users in Malaysia. Users provide their location, budget, and dietary restrictions. The app randomly selects a meal from an integrated restaurant's menu and opens the restaurant's own cart with that meal already added. Users review the order, enter delivery details, and pay on the restaurant's website.
+**Team:** The Lost Souls
 
-**Core promise:** After a user taps "Continue to restaurant checkout," the correct meal is already in the restaurant's cart. Opening the restaurant's home page or an empty cart does not meet this promise.
+**Competition:** ILMUcode: Jom Bina
 
-## First release scope
+**Platform:** One responsive web app for phones and computers
+**Users:** University students working on a group project; an invited teacher is optional
 
-- Integrate **one** Malaysian restaurant that delivers to, or offers pickup in, the test area. Add more cuisines or restaurants only after the first integration works.
-- Include about **10 real menu items**, with prices, variants, availability, and verified ingredient information.
-- Support **one test area** and **one tested cart handoff method**.
-- Build a mobile website configured as a PWA. Submit a working live link; Android Chrome users can also add it to their home screen.
-- Have at least one team member or family member use the product in a real test. Keep their feedback and evidence of use.
+**Pitch:** Keep the assignment brief, team progress, working files, and final report check in one shared workspace.
 
-## User flow
+Students should be able to use the product from the day they receive an assignment until submission. The app does not replace Word or Google Docs as a report editor. It connects the original requirements to the work being done and checks whether the final version covers them.
 
-1. Open the app and allow location access, or enter an area manually. Location is used to check whether the restaurant serves that area; the user's live location is not shared publicly.
-2. Set a budget, cuisine preference, ingredients to avoid, and food allergies.
-3. The app randomly selects an available meal that meets the confirmed conditions. The user can reveal the meal and see the restaurant, item, price, and reason it was selected.
-4. The user taps "Continue to restaurant checkout." The app opens the restaurant's official cart **with the selected item already added**.
-5. On the restaurant's site, the user confirms the final price, delivery or pickup method, address, and payment. Without an order confirmation from the restaurant, our app may say only "Opened restaurant website," not "Paid" or "Order placed."
+## 2. Problem
 
-## Food allergy rules
+Group work is scattered across chat, documents, and individual notes. Members may not know which original requirements remain, who is working on them, where the latest work is, or whether the final report covers them. The team lead often has to ask for updates and inspect every part.
 
-- Never infer allergens from a meal's name, photo, or AI output.
-- Recommend an item to a user with a food allergy only if the restaurant has supplied reliable ingredient information and confirmed the relevant preparation and cross-contact details.
-- If information is incomplete, show "Unable to make a safe recommendation" and do not select a meal automatically. Remind the user to verify the details with the restaurant before paying.
+The app should let any member answer three questions without asking in chat: **What remains? Where is the current work? What should we check before submission?**
 
-## Technical and interface definitions
+## 3. Four-stage user flow
 
-- Format: **mobile-first PWA**. A native Android app is not required for the first release.
-- Design reference: **390 × 844 px**; support phone widths of roughly **360–430 px**.
-- Use a single-column layout with primary actions easy to tap with one hand. On desktop, center the app within a maximum width of about **430 px**.
-- Request permission before accessing location; manual area selection must remain available.
-- Menus, prices, stock, and delivery areas can change. The restaurant's website is the source of truth for the final order details.
+### Stage 1 — Start and understand the project
 
-## Out of scope for the first release
+1. Create a project with a title, course, and submission deadline. The home page lists multiple projects.
+2. Add the original assignment brief or rubric by pasting text or uploading PDF, image, or DOCX. Images and scanned PDFs need OCR or a vision-capable model.
+3. ILMUcode proposes requirement statements. Each one points to an original page, section, or excerpt where possible. Members correct and confirm the list before using it.
+4. Invite team members. A teacher may be invited to view one specific group; there is no teacher dashboard across groups.
 
-- Integrating five restaurants across Chinese, Western, Japanese, Korean, and Taiwanese cuisines at once.
-- Collecting payments, storing card details, or completing the restaurant's payment step on behalf of the user.
-- Assuming every restaurant supports a prefilled cart link. Test each integration separately.
-- Making an unverified "allergen-free" guarantee.
+The original brief, AI-extracted requirements, work tasks, and final deliverables are separate records. AI suggestions never overwrite the original brief.
 
-## First validation milestones
+### Stage 2 — Collaborate and track progress
 
-**Milestone 1:** Find a Malaysian restaurant that a team member or family member can test. Verify that an external link opens its official cart with the intended meal, correct variant, and quantity. If this is not reliable, change restaurants or revise the product promise.
+1. Create tasks linked to confirmed requirements. Each task has a title, one owner if assigned, optional participants, a due date, and a status: **Not started, In progress, Blocked, or Submitted**. Unowned work remains visible.
+2. Add an update, evidence text, an uploaded file, or a link to an existing Word, OneDrive, Google Docs, or Drive document. A shared resource area makes current links easy to find.
+3. Members can comment and raise a specific issue on submitted work. The owner can respond or update the evidence. "Submitted" means work was provided; it does not mean the final report is ready.
+4. A timeline records meaningful updates. The dashboard highlights unowned, blocked, overdue, and soon-due work. Members can search within a project.
+5. A calendar shows deadlines and can export `.ics`. In-app reminders are planned; browser or email notifications follow only if the core flow is stable.
 
-**Milestone 2:** Complete a real low-cost test. Record the flow from meal selection to the restaurant cart, whether the final price matches, and the tester's feedback. In the submission demo, distinguish tested behavior from steps handled by the restaurant's site.
+Pasting a private document link stores the link for people who already have access. It does not give our app permission to read that document. AI checks require content a member uploads, pastes, or explicitly authorizes the app to access.
 
-## Decisions still needed
+### Stage 3 — Find gaps while work is in progress
 
-- Test city or postcode and a restaurant that can actually serve the tester.
-- The restaurant's website platform and whether it supports cart links or an authorized integration.
-- Whether trustworthy ingredient and allergen information is available. If not, narrow the dietary filtering feature further.
+ILMUcode compares a confirmed requirement with evidence it can actually read. It reports **Evidence found**, **Possible gap**, or **Unable to determine**, with a source pointer and a short reason. It may ask a concrete question for the task owner. Any member can discuss the question; no team lead approval is required for every task.
 
-## GitHub references and intended uses
+The app does not claim to verify an unopened private link, a person's effort, source correctness, or a future grade.
 
-These projects may reduce duplicate work. Check each license before copying code. A similar feature does not mean a project can connect to a real restaurant's cart.
+### Stage 4 — Check the final submission
 
-| Project | Use in this MVP | Reuse recommendation and limits |
+1. Upload the current report as DOCX or PDF, or paste its text. The team can continue editing the live report in Word or Google Docs; the uploaded version is the one being checked.
+2. ILMUcode checks each confirmed requirement against that version and shows a report location when evidence is found, a possible omission, or uncertainty. Members can inspect the original requirement and cited report content.
+3. After editing, upload a newer report version and rerun the check. Display the version and check time so an old result is not mistaken for a check of the latest draft.
+4. The group decides when to submit. The app does not predict marks or submit work to the university.
+
+## 4. Roles and access
+
+| Role | First-release access |
+| --- | --- |
+| Member | View the group's project, requirements, tasks, resources, comments, and checks; update work and raise issues. |
+| Project creator | Manage project details, membership, and invitations; also acts as a member. Not a mandatory approver. |
+| Invited teacher | View only a team-approved progress summary and shared deliverable links for one group. Internal discussion and AI questions are private by default. |
+
+Backend or database rules must enforce access. The student flow works without a teacher account.
+
+## 5. Input and AI rules
+
+| Input | Behavior |
+| --- | --- |
+| Pasted text | Parse as a brief, evidence, or report. |
+| Text-based PDF | Extract text and page references where possible. |
+| Scanned PDF or image | Use OCR or a vision-capable model; allow correction of recognition errors. |
+| DOCX | Extract report text and headings for checking. |
+| Word/OneDrive or Google Docs/Drive link | Save and open the link; no automatic reading or synchronization without authorized integration. |
+
+ILMUcode must power a real, visible feature: requirement extraction and evidence-based questions or checks. For each check, show the **source requirement**, **content considered**, and **AI conclusion**. Unreadable or missing input produces **Unable to determine**, never **Complete**. The team confirms both the requirements and the final interpretation.
+
+## 6. Scope and build order
+
+**Core working flow:** create a project; invite members; import text/PDF/image/DOCX instructions; confirm source-linked requirements; create tasks and track status; attach evidence and comments; raise AI questions during work; upload or paste the final report; run a requirement-by-requirement final check; deploy a responsive app.
+
+**Add after the core flow works:** multiple-project dashboard, activity timeline, calendar and `.ics` export, in-app due-date reminders, project search, and manual backup/export. These are planned features, but should not delay an end-to-end real-user test.
+
+**Build status (2 Dec 2026):** The local app supports accounts, team invitations, brief/report uploads, confirmed requirements, tasks, comments, issues, evidence uploads, shared links, activity, due-date alerts, `.ics` export, and AI check calls. Ten automated API tests pass with a simulated ILMU response and a PostgreSQL SQL-adapter test. The project creator can edit details, remove members, and rotate invitations in the app; members can reassign task owners. The server can use Supabase PostgreSQL when `DATABASE_URL` is set, but a real database connection and deployment still need testing. In-app reminders, calendar view, project search, and backup import are pending. The live ILMU connection, image OCR, and use with real teammates still need an end-to-end test.
+
+**Outside the first release:** editing Word or Google Docs inside the app; automatic cloud-file sync; both Google and Microsoft OAuth integrations; teacher administration across groups; a free-rider ranking; automatic grading; university submission; private-chat integration; deleted-item recovery.
+
+## 7. Minimum data model
+
+- **Users and memberships:** user, project, role, invitation state.
+- **Projects:** title, course, deadline, creator, sharing settings.
+- **Sources:** original file or text, type, upload time, extracted text, page or section references.
+- **Requirements:** editable statement, original source reference, confirmation state.
+- **Tasks:** linked requirements, owner, participants, due date, status, blocker note.
+- **Evidence and resources:** linked task/project, file/link/text, author, version, time, visibility.
+- **Comments and issues:** task, author, content, resolution state, timestamps.
+- **AI checks:** input versions, requirement, evidence pointer, result category, explanation, check time.
+- **Activity:** meaningful changes for the shared timeline.
+
+Only project members should access their project's files and work. Teacher access is limited to material the group chooses to share.
+
+## 8. Real-user validation
+
+Use one actual student project, preferably the team's ILMUcode entry, and invite teammates through the live link. Record whether the group:
+
+1. Imports a real brief and corrects extraction mistakes.
+2. Links actual work to requirements over more than one session.
+3. Notices an unowned, blocked, or missing item without relying on chat.
+4. Gets at least one useful AI question and fixes the issue or marks the suggestion mistaken.
+5. Checks a real final-report version and understands which requirements have evidence, may be missing, or cannot be determined.
+
+**Success criterion:** Members can find a requirement's current owner, evidence, and open issue without asking the lead. An invited teacher can be a second tester, but is not necessary for the student flow. A signup or sample demo alone does not count as real use.
+
+## 9. Risks and responses
+
+| Risk | Response |
+| --- | --- |
+| Updating another app feels like extra work. | Keep updates short: status, existing link, optional note. Observe whether teammates return voluntarily. |
+| AI misreads the brief. | Retain the original and source references; require member confirmation. |
+| AI cannot read a link or scanned page. | Show exactly what was read, support upload/OCR, and use an explicit unknown state. |
+| A task says done but the work is unusable. | Distinguish submitted work from final readiness; let any member raise a specific issue. |
+| Teacher visibility discourages honest updates. | Make it optional and limited to a team-approved summary. |
+| The build grows beyond one week. | Finish and test the four-stage flow before convenience features. |
+
+## 10. Open-source references
+
+These are research references. Check the license before copying code.
+
+| Project | Relevant features | Lesson |
 | --- | --- | --- |
-| [vite-plugin-pwa](https://github.com/vite-pwa/vite-plugin-pwa) | Generate the web app manifest, install experience, and offline caching foundation for a Vite app. | **Use as a dependency.** The repository lists an MIT license. |
-| [Food Roulette](https://github.com/Buraktalhaa/food-roulette) | Study the random restaurant selection flow, animations, and reveal experience. | **Use as inspiration and implement the web version ourselves.** It is an Expo app; its README states MIT. Its maps and backend are not required for the first release. |
-| [TasteMatch](https://github.com/1MansiS/tastematch) | Study menu data structures, menu retrieval from web pages/PDFs/images, and preference matching. | **Study the design first.** It lists an MIT license but remains in development. Automated retrieval must not replace manual verification of menu and allergen data in the first release. |
-| [Meal Buddy](https://github.com/Adityaparida123/mealbuddy) | Study the order of filtering: exclude allergen conflicts and unavailable or over-budget meals before making a recommendation. | **Study the logic and implement it ourselves.** No clear repository license was found during review, so do not copy its code. Its full AI chat and admin dashboard are beyond MVP scope. |
-| [SafeEats](https://github.com/JoeShans21/Safe-Eats-Parsing) | Study how restaurant, meal, price, ingredient, and allergen fields are organized. | **Study the data model and implement it ourselves.** No clear license was found during review. Automated ingredient parsing is not proof of allergy safety. |
+| [RubricTrail](https://github.com/Sion612/rubrictrail) | Source-linked requirements, plan, evidence, checks; local-first with no real-time team collaboration. | Keep derived requirements traceable to the brief. |
+| [Switchback](https://github.com/Avenues-Robotics/switchback) | Student team tasks, timeline, comments, roles, coach views. | Keep group permissions and progress views simple. |
+| [UniTask](https://github.com/ahmad-maqsood/unitask) | Shared student tasks, attachments, reminders, search, backup in an Android app. | Make everyday updates and retrieval fast. |
+| [RubriCheck](https://github.com/keunyop/rubricheck) | PDF/DOCX/text/image intake and rubric-based draft feedback. | Structure multi-format intake and criterion-level feedback. |
 
-**Suggested stack:** React + Vite + vite-plugin-pwa. Manually verify and enter about 10 meals. First exclude items with unknown or conflicting allergen information, items over budget, and unavailable items; then select randomly. Build and test the cart handoff for the chosen restaurant. The official [Shopify cart permalink](https://help.shopify.com/en/manual/checkout-settings/cart-permalink) and [WooCommerce add-to-cart URL](https://woocommerce.com/document/quick-guide-to-woocommerce-add-to-cart-urls/) guides are possible starting points, depending on the restaurant's platform.
+**Differentiator to validate:** A shared group project that connects the original brief to continuing work and the final report. Individual features already exist elsewhere; real sustained use and a complete flow are what the team must demonstrate.
+
+## 11. Competition delivery
+
+The submitted product needs a live usable link. Demonstrate a real user's path from brief intake to team updates and a final check, including a concrete AI question or omission the group acted on. ILMUcode use should be visible in the running product. Keep evidence of user feedback and distinguish tested behavior from planned features.

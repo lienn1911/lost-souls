@@ -1,13 +1,60 @@
-# Lost Souls — Blind Box Lunch
+# The Lost Souls — Threadline
 
-A mobile-first PWA for discovering a surprise lunch in Malaysia based on location, budget and dietary needs, then continuing to the restaurant's own checkout.
+A blue-and-white web app for university group projects, from assignment brief to final report check. Visitors first see a public introduction page, then choose to create an account or sign in. The workspace works on phone and desktop browsers. Team members share projects, tasks, evidence, comments, and document links; ILMUcode extracts requirements and reviews readable work against them.
 
-## Status
+The full product plan and validation criteria are in [MVP.md](MVP.md).
 
-Planning and development in progress for ILMUcode: Jom Bina. The first milestone is to verify that a selected meal can be placed in a real restaurant's cart before checkout.
+## Run locally
 
-See [MVP.md](MVP.md) for the agreed product scope, user flow and validation criteria.
+Python 3.12 or newer is recommended.
+
+```powershell
+python -m pip install -r requirements.txt
+python server.py
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). **Start with the Python server; opening `index.html` directly will not connect to the shared database.**
+
+For AI features, set `ILMU_API_KEY` as an environment variable on the server before starting it. The key never belongs in browser code or Git. The default API endpoint is `https://api.ilmu.ai/v1`; text and vision model IDs can be changed with `ILMU_TEXT_MODEL` and `ILMU_VISION_MODEL`. The [ILMU API documentation](https://docs.ilmu.ai/docs/models/capabilities) describes the chat-completions format. The configured vision-model ID comes from the competition materials and should be checked against the models available to your account.
+
+Without a key, the project, task, and document workflows still work. AI buttons return a clear setup error instead of a fake result.
+
+## What works in this build
+
+- Register, sign in, create multiple projects, and invite teammates through a project link.
+- Add a teacher account to one project. The teacher sees only tasks and document links explicitly shared by the group; assignment drafts, comments, requirements, and checks remain hidden.
+- Paste a brief or upload TXT, DOCX, PDF, PNG, JPG, or WEBP. Text PDFs and DOCX are parsed on the server; scanned pages and images use the configured ILMU vision model.
+- Ask ILMUcode to propose source-linked requirements, then confirm, edit, or add requirements manually.
+- Create tasks with an owner, optional participants, due date, blocker note, and status. Add evidence as text, a link, or an uploaded TXT/DOCX/PDF/image; discuss work in comments and resolve specific issues.
+- Save Word/OneDrive and Google Docs/Drive links in the project. Private links are **not** automatically read by AI.
+- Search tasks, see project activity and due-soon/overdue items, export task dates as `.ics`, and download a JSON snapshot of the current project view. There is no import/restore UI yet.
+- Save report versions as text or uploaded files, then ask ILMUcode for criterion-by-criterion checks with evidence, gaps, and uncertainty. Checks are marked stale when their requirement or source content changes.
+
+The project creator can edit project details, remove members, and reset the invite code from Manage project. Members can reassign task owners from each task card. In-app reminders and calendar views are not built; the dashboard shows due items and the `.ics` export can add dates to a calendar.
+
+Data is stored in `data/threadline.sqlite3`, which Git ignores. Uploaded files are converted to extracted text; the original binary is not kept. Report checks record the text version they used. AI output needs human review and is not a grade.
+
+For deployment, set `DATABASE_URL` to the Supabase PostgreSQL **Session pooler** URI (port 5432) in your host's secret environment settings. The server creates its own tables on first startup. Leave `DATABASE_URL` unset for local SQLite development. Keep the database password and the full URI out of Git and chat. Existing local SQLite data is not moved automatically into Supabase.
+
+## Tests
+
+```powershell
+python -m unittest discover -s tests -v
+node --check app.js
+```
+
+Ten API tests use a fake ILMU response, so they verify the group workflow, permissions, and PostgreSQL SQL adapter without consuming tokens. A real PostgreSQL connection, ILMU call, image OCR, live deployment, and use by actual teammates still need validation with your own secrets and deployed site.
+
+## Deployment notes
+
+The `Dockerfile` packages the app. For Render's free web service, use Supabase PostgreSQL rather than local SQLite because Render's free filesystem is ephemeral. Set `DATABASE_URL`, `THREADLINE_SECURE_COOKIE=1`, and `ILMU_API_KEY` in the host's secret settings. Configure the host to send traffic to port `8000` or set `PORT` to the assigned port. A host with a persistent writable directory can instead keep SQLite by setting `THREADLINE_DATA_DIR` to that directory.
+
+The application is not deployed by this repository change. The project must be deployed and tested with real teammates before competition submission.
 
 ## Team
 
 The Lost Souls
+
+## Previous concept
+
+The earlier lunch plan is preserved in [BLIND_BOX_LUNCH_ARCHIVE.md](BLIND_BOX_LUNCH_ARCHIVE.md). Its research remains in [RESTAURANT_RESEARCH.md](RESTAURANT_RESEARCH.md).
