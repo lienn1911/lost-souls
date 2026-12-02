@@ -1,0 +1,92 @@
+/* The signed-in workspace takes its shape from the project itself. */
+.app-shell{display:block;min-height:100vh;padding:36px;background:#eeeaff;color:#15151b}
+.app-shell .sidebar{width:auto;height:74px;position:relative;top:auto;z-index:3;display:flex;align-items:center;gap:34px;padding:0 28px;background:#111113;border:0;border-radius:26px 26px 0 0;color:#fff}
+.app-shell .brand{padding:0;flex:none}.app-shell .brand-mark{background:#dfff54;color:#111;border-radius:10px}.app-shell .brand-mark span{color:#6b42d9}.app-shell .brand strong{font-size:20px;color:#fff}.app-shell .brand small{color:#b5b2bd}
+.app-shell .workspace-label,.app-shell .nav-label,.app-shell .help-card{display:none}
+.app-shell .workspace-name{order:3;margin:0;padding:0;background:transparent;border:0;min-width:0;max-width:170px}.app-shell .workspace-avatar{display:none}.app-shell #project-switcher{background:#26262b;border-color:#37373d;color:#f5f5f8;white-space:nowrap;text-overflow:ellipsis;font-size:11px;padding:9px 12px}
+.app-shell .main-nav{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-width:0}.app-shell .nav-item{width:auto;white-space:nowrap;color:#bcbcc3;border-radius:24px;padding:10px 14px;font-size:11px;font-weight:600;gap:8px}.app-shell .nav-item:hover{background:#29292e;color:#fff}.app-shell .nav-item.active{background:#303034;color:#fff}.app-shell .nav-icon{font-size:17px;width:17px}
+.app-shell .sidebar-bottom{order:4;margin:0}.app-shell .user-chip{border:0;padding:0;gap:9px;white-space:nowrap}.app-shell .user-avatar{background:#b8a4ff;color:#211849}.app-shell .user-chip strong{color:#fff}.app-shell .user-chip small{color:#aaaab4}.app-shell .logout-button{margin-left:4px;color:#c9c9d1}
+.app-shell .main-wrap{background:#fcfcfe;border:5px solid #111113;border-top:0;border-radius:0 0 26px 26px;min-height:calc(100vh - 110px);overflow:hidden}.app-shell .topbar{height:58px;background:#fcfcfe;border:0;padding:0 35px}.app-shell .breadcrumb{color:#858491}.app-shell .breadcrumb strong{color:#242330}.app-shell .preview-pill{background:#f0eaff;color:#6b42d9}.app-shell .avatar-button{background:#e6dfff;color:#5434a8}
+.app-shell main{max-width:1450px;padding:18px 35px 65px}.app-shell .view.active{animation:dashIn .25s ease-out}@keyframes dashIn{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:none}}
+.app-shell h1,.app-shell h2,.app-shell h3{letter-spacing:-.04em;color:#17171d}.app-shell .period{color:#7958dd}.app-shell .eyebrow{color:#7657cd}.app-shell .intro{color:#777786;font-size:13px}.app-shell .primary-button{background:#17171c;border-radius:24px;padding:13px 20px;box-shadow:none}.app-shell .primary-button:hover{background:#4b31a1}.app-shell .secondary-button{background:#f1edff;color:#5e3bb8;border-radius:12px}.app-shell .text-button,.app-shell .subtle-button{color:#5b3ba8}
+.app-shell #view-overview{display:none;grid-template-columns:minmax(0,1.25fr) minmax(340px,.75fr);column-gap:22px;row-gap:20px;align-items:start}.app-shell #view-overview.active{display:grid}
+.app-shell #view-overview .page-head{grid-column:1;grid-row:1;margin:0;min-height:102px;align-items:center}.app-shell #view-overview .page-head h1{font-size:clamp(25px,2.55vw,37px);margin-bottom:7px}.app-shell #view-overview .page-head .eyebrow{margin-bottom:7px}.app-shell #view-overview .page-head>.primary-button{display:none}
+.app-shell #view-overview .stat-grid{grid-column:2;grid-row:1;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-self:center}.app-shell .stat-card{min-height:87px;padding:11px 10px;border:1px solid #27262d;border-radius:12px;box-shadow:none;position:relative;overflow:hidden}.app-shell .stat-card:nth-child(1){background:#fff7e3}.app-shell .stat-card:nth-child(2){background:#ece8ff}.app-shell .stat-card:nth-child(3){background:#e8f8fa}.app-shell .stat-card:nth-child(4){background:#efffc9}.app-shell .stat-card .stat-icon{position:absolute;right:8px;top:9px;width:23px;height:23px;background:transparent;color:#7552d5;font-size:19px}.app-shell .stat-card:nth-child(1) .stat-icon{color:#e0a820}.app-shell .stat-card:nth-child(3) .stat-icon{color:#3a9ca6}.app-shell .stat-card:nth-child(4) .stat-icon{color:#6f9e10}.app-shell .stat-card strong{font-size:23px;line-height:1.1;margin:3px 0 2px}.app-shell .stat-card span{font-size:9px;color:#34333b;margin-top:29px}.app-shell .stat-card small{display:none}
+.app-shell #view-overview .hero-card{grid-column:1;grid-row:2;min-height:270px;border:1.5px solid #18181d;border-radius:18px;background:#f7f6fc;color:#18181d}.app-shell .hero-copy{padding:31px 29px}.app-shell .hero-kicker{color:#7357c3}.app-shell .live-dot{background:#dfff54;box-shadow:0 0 0 4px #edffd2}.app-shell .hero-copy h2{color:#18181d;font-size:clamp(24px,2.4vw,33px);max-width:440px}.app-shell .hero-copy p{color:#6e6c7e}.app-shell .hero-meta{color:#696677}.app-shell .light-button{background:#17171c;color:#fff;border-radius:24px;padding:12px 17px;display:inline-flex;gap:24px;margin-top:24px}.app-shell .hero-art{background:radial-gradient(circle at 54% 50%,#e8e0ff 0,#e8e0ff 54%,transparent 55%);min-width:210px}.app-shell .orbit{border-color:#b9a7ee}.app-shell .art-star{color:#dfff54;text-shadow:2px 2px 0 #17171c;font-size:143px}.app-shell .art-card{background:#fff;border:1px solid #17171c;box-shadow:7px 7px 0 #d9ccff}.app-shell .art-card>span{background:#dfff54;color:#292037}
+.app-shell #view-overview .share-strip{grid-column:2;grid-row:2;min-height:270px;margin:0;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;background:#dfff54;border:1.5px solid #18181d;border-radius:18px;padding:24px}.app-shell #view-overview .share-strip[hidden]{display:none}.app-shell .share-strip strong{font-family:Manrope,sans-serif;font-size:22px;letter-spacing:-.05em;line-height:1.2}.app-shell .share-strip p{color:#4f573a;font-size:12px;line-height:1.55;margin-top:9px}.app-shell .share-actions{display:flex;flex-wrap:wrap;gap:8px}.app-shell .share-actions button{background:#fff;color:#19191c;border:1px solid #18181d;font-size:10px}
+.app-shell #view-overview .section-heading{grid-column:1/-1;grid-row:3;margin:12px 0 -4px}.app-shell .section-heading h2{font-size:22px}.app-shell #view-overview .lower-grid{grid-column:1/-1;grid-row:4;margin:0;grid-template-columns:1fr 1fr}.app-shell .panel{border:1.5px solid #222128;border-radius:17px;box-shadow:none}.app-shell .panel-heading h3{font-size:18px}.app-shell .next-item>span:first-child,.app-shell .step-no{background:#e8e0ff;color:#6541ba}.app-shell .journey-list button{background:transparent}.app-shell .journey-list b{color:#6b45c5}.app-shell .status-pill{background:#eee8ff;color:#6748b0}
+.app-shell .page-head.compact{margin-top:12px}.app-shell .task-card{border-color:#292830;border-radius:15px}.app-shell .check-banner{background:#f1edff;border-color:#d8cafa}.app-shell .check-banner>span{color:#7958dd}.app-shell .resource-item a,.app-shell .task-card summary{color:#6040b2}
+@media(max-width:1120px){.app-shell{padding:20px}.app-shell .sidebar{gap:16px;padding:0 18px}.app-shell .nav-item{padding:9px 10px}.app-shell .workspace-name{display:none}.app-shell #view-overview{grid-template-columns:minmax(0,1fr) minmax(300px,.8fr)}.app-shell #view-overview .page-head{grid-column:1/-1;min-height:auto}.app-shell #view-overview .stat-grid{grid-column:1/-1;grid-row:2}.app-shell #view-overview .hero-card{grid-row:3}.app-shell #view-overview .share-strip{grid-row:3}.app-shell #view-overview .section-heading{grid-row:4}.app-shell #view-overview .lower-grid{grid-row:5}}
+@media(max-width:780px){.app-shell{padding:0;background:#fcfcfe}.app-shell .sidebar{position:fixed;z-index:6;top:0;left:0;bottom:0;width:270px;height:100vh;transform:translateX(-100%);transition:transform .2s;border-radius:0;display:flex;flex-direction:column;align-items:stretch;padding:28px 18px;gap:22px}.app-shell .sidebar.open{transform:translateX(0)}.app-shell .main-nav{display:grid;flex:none;justify-content:stretch}.app-shell .nav-item{width:100%;font-size:12px}.app-shell .workspace-name{display:block;order:0;max-width:none}.app-shell .sidebar-bottom{margin-top:auto}.app-shell .main-wrap{border:0;border-radius:0;min-height:100vh}.app-shell .topbar{padding:0 20px;border-bottom:1px solid #eeeaf8}.app-shell main{padding:24px 20px 60px}.app-shell #view-overview{display:none;grid-template-columns:1fr}.app-shell #view-overview .page-head,.app-shell #view-overview .stat-grid,.app-shell #view-overview .hero-card,.app-shell #view-overview .share-strip,.app-shell #view-overview .section-heading,.app-shell #view-overview .lower-grid{grid-column:1}.app-shell #view-overview .page-head{grid-row:1}.app-shell #view-overview .stat-grid{grid-row:2}.app-shell #view-overview .hero-card{grid-row:3}.app-shell #view-overview .share-strip{grid-row:4;min-height:200px}.app-shell #view-overview .section-heading{grid-row:5}.app-shell #view-overview .lower-grid{grid-row:6}.app-shell .hero-art{min-width:190px}}
+@media(max-width:540px){.app-shell main{padding:25px 17px 60px}.app-shell #view-overview .page-head h1{font-size:28px}.app-shell #view-overview .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.app-shell .stat-card{min-height:90px}.app-shell .stat-card span{margin-top:28px}.app-shell #view-overview .hero-card{min-height:255px}.app-shell .hero-copy{padding:25px 22px}.app-shell .hero-copy h2{max-width:250px}.app-shell .hero-art{min-width:0;width:170px;right:-35px;opacity:.35}.app-shell #view-overview .lower-grid{grid-template-columns:1fr}.app-shell #view-overview .share-strip{padding:20px}}
+.app-shell .sidebar{flex-direction:row}
+.app-shell #view-overview .page-head>.primary-button{display:inline-flex;align-items:center}
+.app-shell #view-overview:has(.share-strip[hidden]) .hero-card{grid-column:1/-1}
+@media(max-width:780px){.app-shell .sidebar{flex-direction:column}}
+.app-shell{padding:10px}
+.app-shell .main-wrap{min-height:calc(100vh - 84px)}
+.app-shell .topbar{padding:0 24px}
+.app-shell main{max-width:none;padding:12px 24px 48px}
+.app-shell #view-overview{row-gap:15px;column-gap:16px}
+.app-shell #view-overview .page-head{min-height:80px}
+.app-shell #view-overview .page-head h1{margin:0}
+.app-shell #view-overview .hero-card{min-height:215px}
+.app-shell .hero-copy{padding:25px 27px}
+.app-shell .hero-copy h2{margin:15px 0 12px}
+.app-shell .light-button{margin-top:19px}
+.app-shell #view-overview .share-strip{min-height:215px}
+.app-shell #view-overview .section-heading{margin:5px 0 -4px}
+.app-shell .panel{padding:19px}
+.app-shell .panel-heading{margin-bottom:12px}
+.app-shell .journey-list button{padding:9px 0}
+@media(max-width:780px){.app-shell{padding:0}.app-shell main{padding:18px 17px 48px}.app-shell #view-overview .page-head{min-height:0}.app-shell #view-overview .hero-card{min-height:215px}.app-shell #view-overview .share-strip{min-height:160px}}
+/* Density pass, using the Unslop design principles by Damir Sokolovsky. */
+.app-shell{padding:0;background:#fff}
+.app-shell .sidebar{height:60px;border-radius:0;padding:0 24px}
+.app-shell .brand-mark{background:#2863c8;color:#fff}
+.app-shell .brand-mark span{color:#fff}
+.app-shell .main-wrap{border:0;border-radius:0;min-height:calc(100vh - 60px)}
+.app-shell .topbar{height:40px;padding:0 24px;border-bottom:1px solid #e7e9ed}
+.app-shell main{padding:8px 24px 32px}
+.app-shell #view-overview{row-gap:12px;column-gap:16px;grid-template-columns:minmax(0,1.25fr) minmax(380px,.75fr)}
+.app-shell #view-overview .page-head{min-height:68px}
+.app-shell #view-overview .page-head h1{font-size:26px;font-weight:600;letter-spacing:-.03em}
+.app-shell .primary-button,.app-shell .light-button{border-radius:8px}
+.app-shell #view-overview .stat-grid{gap:8px}
+.app-shell .stat-card{height:68px;min-height:68px;padding:8px 10px;border-color:#e3e5ea;border-radius:8px;background:#f6f7f9!important}
+.app-shell .stat-card:nth-child(2){background:#eaf2ff!important;border-color:#d3e3ff}
+.app-shell .stat-card .stat-icon{top:8px;right:8px;color:#86909c!important;font-size:15px}
+.app-shell .stat-card:nth-child(2) .stat-icon{color:#2863c8!important}
+.app-shell .stat-card span{margin-top:22px;color:#606977}
+.app-shell .stat-card strong{font-size:20px;font-weight:600;margin:0;font-variant-numeric:tabular-nums}
+.app-shell #view-overview .hero-card{min-height:116px;background:#f4f7fc;border:1px solid #dbe3f0;border-radius:10px}
+.app-shell .hero-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;align-items:center;column-gap:20px;width:100%;padding:16px 20px}
+.app-shell .hero-kicker{grid-column:1;grid-row:1;color:#5a6c83;font-size:11px;letter-spacing:0;text-transform:none;font-weight:600}
+.app-shell .hero-copy h2{grid-column:1;grid-row:2;font-size:22px;font-weight:600;line-height:1.2;margin:3px 0 5px;letter-spacing:-.03em}
+.app-shell .hero-meta{grid-column:1;grid-row:3;color:#667383;font-size:11px}
+.app-shell .light-button{grid-column:2;grid-row:1/4;margin:0;background:#2863c8;padding:11px 14px;gap:16px}
+.app-shell .hero-art{display:none}
+.app-shell #view-overview .share-strip{min-height:116px;border:1px solid #dbe3f0;border-radius:10px;background:#f7f9fc;padding:16px 20px}
+.app-shell .share-strip strong{font-size:16px;font-weight:600;letter-spacing:-.02em}
+.app-shell .share-actions button{border:1px solid #d4dce9;border-radius:7px;background:#fff;color:#2f4f84}
+.app-shell #view-overview .section-heading{margin:4px 0 -2px}
+.app-shell .section-heading h2{font-size:17px;font-weight:600}
+.app-shell #view-overview .lower-grid{align-items:start;gap:16px}
+.app-shell .panel{border-color:#e2e5eb;border-radius:10px;padding:14px 16px}
+.app-shell .panel-heading{margin-bottom:8px}
+.app-shell .panel-heading h3{font-size:15px;font-weight:600}
+.app-shell #view-overview .empty-state{padding:16px 8px;text-align:left}
+.app-shell #view-overview .empty-state p{display:none}
+.app-shell .journey-list button{padding:7px 0}
+.app-shell .step-no{height:24px;width:24px;background:#eaf2ff;color:#2863c8;border-radius:5px}
+.app-shell .journey-list strong{font-weight:600}
+@media(max-width:1120px){.app-shell #view-overview{grid-template-columns:1fr 1fr}.app-shell #view-overview .page-head,.app-shell #view-overview .stat-grid{grid-column:1/-1}.app-shell #view-overview .stat-grid{grid-row:2}.app-shell #view-overview .hero-card,.app-shell #view-overview .share-strip{grid-row:3}.app-shell #view-overview .section-heading{grid-row:4}.app-shell #view-overview .lower-grid{grid-row:5}}
+@media(max-width:780px){.app-shell .sidebar{height:100vh;padding:28px 18px}.app-shell .topbar{height:52px}.app-shell main{padding:12px 16px 32px}.app-shell #view-overview{grid-template-columns:1fr}.app-shell #view-overview .page-head,.app-shell #view-overview .stat-grid,.app-shell #view-overview .hero-card,.app-shell #view-overview .share-strip,.app-shell #view-overview .section-heading,.app-shell #view-overview .lower-grid{grid-column:1}.app-shell #view-overview .page-head{grid-row:1;min-height:52px}.app-shell #view-overview .stat-grid{grid-row:2}.app-shell #view-overview .hero-card{grid-row:3}.app-shell #view-overview .share-strip{grid-row:4}.app-shell #view-overview .section-heading{grid-row:5}.app-shell #view-overview .lower-grid{grid-row:6}}
+@media(max-width:540px){.app-shell #view-overview .page-head h1{font-size:22px}.app-shell .hero-copy{display:block;padding:15px 16px}.app-shell .hero-copy h2{font-size:19px;margin:6px 0}.app-shell .light-button{margin-top:13px}.app-shell #view-overview .hero-card{min-height:0}.app-shell #view-overview .lower-grid{grid-template-columns:1fr}}
+.app-shell #view-overview:not(.has-project) .page-head>.primary-button,.app-shell #view-overview:not(.has-project) .section-heading,.app-shell #view-overview:not(.has-project) .next-panel{display:none}
+.app-shell #view-overview:not(.has-project) .lower-grid{grid-row:3;grid-template-columns:1fr;margin-top:0}
+.app-shell #view-overview:not(.has-project) .journey-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.app-shell #view-overview:not(.has-project) .journey-list button{border:1px solid #e4e9f0;border-radius:7px;padding:10px;min-height:54px}
+.app-shell #view-overview:not(.has-project) .journey-list button:first-child{border:1px solid #e4e9f0}
+@media(max-width:780px){.app-shell #view-overview:not(.has-project) .lower-grid{grid-row:4}}
+@media(max-width:540px){.app-shell #view-overview:not(.has-project) .journey-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
