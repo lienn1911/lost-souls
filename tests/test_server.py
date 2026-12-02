@@ -288,6 +288,31 @@ class ApiFlow(unittest.TestCase):
         self.client.post(f"/api/projects/{project_id}/leave").raise_for_status()
         self.assertEqual(self.member.get(f"/api/projects/{project_id}").json()["role"], "owner")
 
+    def test_compound_requirement_needs_distinct_exact_citations(self):
+        project_id = self.client.post("/api/projects", json={"name": "Compound check"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        rid = self.client.post(base + "/requirements", json={"text": "Name the speaker; Give the timestamp"}).json()["id"]
+        source = self.client.post(base + "/sources", data={"kind": "report", "text": "The speaker was Mira Chen. Her comment begins at 08:22."}).json()["id"]
+        target = f"report:{source}"
+        pin = self.client.get(base).json()["final_input_hash"]
+        data = {"kind": "final", "expected_source_id": source, "expected_input_hash": pin}
+        first = {"part_index": 1, "source_id": target, "evidence_quote": "Mira Chen"}
+        valid = {"part_index": 2, "source_id": target, "evidence_quote": "08:22"}
+        for second, expected in ((None, "unable_to_determine"),
+                                 (dict(first, part_index=2), "unable_to_determine"),
+                                 (dict(valid, source_id="report:999"), "unable_to_determine"),
+                                 (valid, "evidence_found")):
+            with self.subTest(second=second), patch.object(server, "ilmu", return_value={"items": [
+                {"requirement_id": rid, "status": "evidence_found", "source_id": target,
+                 "evidence_quote": "Mira Chen", "evidence_parts": [first] + ([second] if second else [])}
+            ]}):
+                response = self.client.post(base + "/checks", data=data)
+                response.raise_for_status()
+                item = response.json()["items"][0]
+                self.assertEqual(item["status"], expected)
+                self.assertEqual(item["evidence_parts"][0]["evidence_quote"], "Mira Chen")
+                self.assertEqual(bool(item["evidence_parts"][1]["evidence_source"]), expected == "evidence_found")
+
     def test_document_extraction(self):
         docx = io.BytesIO()
         with zipfile.ZipFile(docx, "w") as archive:

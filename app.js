@@ -26,13 +26,27 @@ let assistantProjectId = undefined, assistantRequest = 0;
 let toastTimer;
 const draftKinds = ['brief', 'announcement', 'report'];
 const savingSources = new Set();
+const aiStates = new Map();
+const aiKey = (kind, id = currentId) => `${id}:${kind}`;
 const fileHint = 'PDF, Word (.docx), image or text · up to 10 MB';
 const draftKey = (kind, projectId = currentId) => `threadline-draft-${user?.id || 'guest'}-${projectId}-${kind}`;
 const readDraft = (kind) => { try { return JSON.parse(localStorage.getItem(draftKey(kind)) || 'null'); } catch { return null; } };
 const writeDraft = (kind, value, baseId) => { try { localStorage.setItem(draftKey(kind), JSON.stringify({value, baseId, savedAt:Date.now()})); } catch { toast('Local draft storage is full. Copy your text before leaving.'); } };
 const clearDraft = (kind) => { try { localStorage.removeItem(draftKey(kind)); } catch {} };
 const latestSource = (kind) => current?.sources?.find((source) => source.kind === kind);
-function draftStatus(kind, source) { const draft = readDraft(kind); const el = $(`#${kind}-draft-status`); if (el) el.textContent = draft ? `Unsaved draft kept on this device${draft.baseId !== (source?.id || 0) ? ' · a newer team version is available' : ''}.` : ''; return draft; }
+function draftStatus(kind, source) {
+  const draft = readDraft(kind), file = $(`#${kind}-file`);
+  const el = $(`#${kind}-draft-status`);
+  const conflict = (draft && draft.baseId !== (source?.id || 0)) || (file.files.length && Number(file.dataset.baseId ?? source?.id ?? 0) !== (source?.id || 0));
+  el.textContent = conflict ? 'A teammate saved a newer version. Your changes are still here.' : draft ? 'Unsaved draft kept on this device.' : '';
+  let controls = $(`#${kind}-draft-actions`);
+  if (!controls) {
+    controls = document.createElement('div'); controls.id = `${kind}-draft-actions`; controls.className = 'button-row draft-recovery'; el.after(controls);
+    controls.innerHTML = `<button type="button" class="subtle-button" data-draft-action="compare" data-draft-kind="${kind}">View latest version</button><button type="button" class="secondary-button" data-draft-action="rebase" data-draft-kind="${kind}">Keep my draft and continue</button>`;
+  }
+  controls.hidden = !conflict || !canEdit();
+  return draft;
+}
 function renderDraftEditor(kind, source) { const input = $(`#${kind}-input`); const draft = draftStatus(kind, source); input.value = draft ? draft.value : kind === 'announcement' ? '' : source?.content || ''; }
 function allowProjectSwitch() { if (savingSources.size) { toast('Wait while the file is being saved.'); return false; } const pending = draftKinds.some((kind) => $(`#${kind}-file`).files.length); if (!pending) return true; if (!confirm('An uploaded file is selected but not saved. Switch projects and discard that selection?')) return false; draftKinds.forEach((kind) => { $(`#${kind}-file`).value = ''; }); return true; }
 function toast(message) { const el = $('#toast'); el.textContent = message; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3600); }
@@ -41,7 +55,7 @@ async function api(path, options = {}) {
   if (init.body && !(init.body instanceof FormData)) init.headers = { 'Content-Type': 'application/json', ...(init.headers || {}) };
   const response = await fetch(`/api${path}`, init);
   let data; try { data = await response.json(); } catch { data = {}; }
-  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : `Request failed (${response.status})`);
+  if (!response.ok) { const error = new Error(typeof data.detail === 'string' ? data.detail : `Request failed (${response.status})`); error.status = response.status; throw error; }
   return data;
 }
 const json = (value) => JSON.stringify(value);
@@ -249,6 +263,31 @@ function extractionHint(source) {
   if (source?.extraction_status === 'partial') return 'Part of this file could not be read. Open the original and review any missing pages or visual details.';
   return '';
 }
+function renderAIAction(kind, disabled) {
+  const final = kind === 'final', button = $(final ? '#run-check' : '#extract-requirements');
+  const status = $(final ? '#report-ai-status' : '#brief-ai-status'), state = aiStates.get(aiKey(kind));
+  button.disabled = disabled || !!state?.busy;
+  button.textContent = state?.busy ? (final ? 'Checking…' : 'Extracting…') : (final ? 'Check with ILMUcode' : 'Extract requirements');
+  status.textContent = state?.message || '';
+  status.classList.toggle('is-error', !!state?.error);
+}
+async function runAIAction(kind, execute) {
+  const id = currentId, key = aiKey(kind,id), render = kind === 'final' ? renderCheck : renderBrief;
+  if (aiStates.get(key)?.busy) return;
+  aiStates.set(key, {busy:true,message:'ILMUcode is working. You can keep using the project.'});
+  render();
+  try {
+    const message = await execute(id);
+    aiStates.set(key, {message});
+    if (currentId === id) await loadCurrent();
+  } catch (error) {
+    aiStates.set(key, {error:true,message:error.message + ' Your saved files were not changed.'});
+    if (currentId === id && error.status === 409) await loadCurrent().catch(() => {});
+  } finally {
+    if (currentId === id) render();
+  }
+}
+
 function renderBrief() {
   const brief = current?.sources?.find((s) => s.kind === 'brief');
   renderDraftEditor('brief', brief);
@@ -259,7 +298,7 @@ function renderBrief() {
   $('#extract-source').innerHTML = sources.length ? sources.map((source) => `<option value="${source.id}" ${source.extraction_status === 'unavailable' ? 'disabled' : ''}>${escapeHtml(sourceLabel(source))}</option>`).join('') : '<option value="">Save a brief or teacher update first</option>';
   const nextSource = sources.find((source) => source.id === selected && source.extraction_status !== 'unavailable') || sources.find((source) => source.kind === 'brief' && source.extraction_status !== 'unavailable') || sources.find((source) => source.extraction_status !== 'unavailable');
   $('#extract-source').value = nextSource?.id || '';
-  $('#extract-requirements').disabled = !canEdit() || !nextSource;
+  renderAIAction('extract', !canEdit() || !nextSource);
   for (const kind of ['brief', 'announcement']) $('#'+kind+'-extraction').textContent = extractionHint(latestSource(kind));
   const history = (kind) => (current?.sources || []).filter((source) => source.kind === kind).map((source) => `<button type="button" class="history-row" data-open-source="${source.id}" data-source-kind="${kind}">${escapeHtml(sourceLabel(source))}</button>`).join('') || '<p class="field-help">None saved yet.</p>';
   $('#brief-history').innerHTML = history('brief');
@@ -306,7 +345,7 @@ function renderCheck() {
   $('#report-history').innerHTML = (current?.sources || []).filter((source) => source.kind === 'report').map((source) => `<button type="button" class="history-row" data-open-source="${source.id}" data-source-kind="report">Version #${source.id} · ${escapeHtml(new Date(source.created_at * 1000).toLocaleString('en-MY'))}${source.filename ? ` · ${escapeHtml(source.filename)}` : ''}</button>`).join('') || '<p class="field-help">No saved version yet.</p>';
   $('#check-time').textContent = report ? `Latest saved report: version #${report.id} · ${new Date(report.created_at*1000).toLocaleString('en-MY')}${report.filename ? ` · ${report.filename}` : ''}` : 'No report version saved yet.';
   $('#report-extraction').textContent = extractionHint(report);
-  $('#run-check').disabled = !canEdit() || !current?.final_input_hash || !!readDraft('report') || !!$('#report-file').files.length;
+  renderAIAction('final', !canEdit() || !current?.final_input_hash || !!readDraft('report') || !!$('#report-file').files.length);
   const check = current?.checks?.find((c) => c.kind === 'final');
   if (readDraft('report') || $('#report-file').files.length) {
     $('#check-results').className = 'empty-state';
@@ -328,7 +367,7 @@ function showCheck(items, check) {
   const coverageText = coverage?.status === 'partial' ? 'Some material was missing or only partly readable. Review the listed materials before relying on the check.' : coverage?.status === 'unreadable' ? 'No readable material was verified.' : 'AI cannot confirm visual details, submission or grades.';
   const materialStatus = {full:'Read',partial:'Partly read',unreadable:'Could not read',external:'External link, not read',missing:'Missing file'};
   const materials = (coverage?.materials || []).map((m) => `<li><strong>${escapeHtml(m.title)}</strong><span>${escapeHtml(materialStatus[m.status] || 'Not checked')}${m.reason ? ` · ${escapeHtml(m.reason)}` : ''}</span></li>`).join('');
-  container.innerHTML = `<p class="check-model">Checked report version #${check?.source_id || 'unknown'} against requirements version ${escapeHtml((check?.requirements_hash || 'unknown').slice(0,8))} · ${check?.created_at ? new Date(check.created_at * 1000).toLocaleString('en-MY') : 'just now'}. ${escapeHtml(coverageText)}</p>${materials ? `<details class="check-materials" ${coverage.status === 'full' ? '' : 'open'}><summary>Materials checked (${coverage.materials.length})</summary><ul>${materials}</ul></details>` : ''}` + items.map((item) => { const r = snapshot.find((x) => x.id === item.requirement_id); const found = item.status === 'evidence_found'; const review = current?.check_reviews?.find((entry) => entry.check_id === check?.id && entry.requirement_id === item.requirement_id); return `<div class="result-item"><strong>${escapeHtml(r?.text || 'Requirement')}</strong><span class="result-pill ${found ? 'found' : ''}">${escapeHtml(item.status.replaceAll('_',' '))}</span>${renderEvidenceCitation(item)}<p>${escapeHtml(item.reason)}</p>${item.question ? `<p><b>Question:</b> ${escapeHtml(item.question)}</p>` : ''}${review ? `<p>Human review: ${escapeHtml(review.decision)} by ${escapeHtml(review.reviewer)}${review.created_at ? ` · ${escapeHtml(new Date(review.created_at * 1000).toLocaleDateString('en-MY'))}` : ''}${review.note ? ` · ${escapeHtml(review.note)}` : ''}</p>` : ''}${canEdit() && check?.id ? `<button type="button" class="secondary-button" data-review-item="${item.requirement_id}" data-check-id="${check.id}">Record human review</button>` : ''}</div>`; }).join('');
+  container.innerHTML = `<p class="check-model">Checked report version #${check?.source_id || 'unknown'} against requirements version ${escapeHtml((check?.requirements_hash || 'unknown').slice(0,8))} · ${check?.created_at ? new Date(check.created_at * 1000).toLocaleString('en-MY') : 'just now'}. ${escapeHtml(coverageText)}</p>${materials ? `<details class="check-materials" ${coverage.status === 'full' ? '' : 'open'}><summary>Materials checked (${coverage.materials.length})</summary><ul>${materials}</ul></details>` : ''}` + items.map((item) => { const r = snapshot.find((x) => x.id === item.requirement_id); const found = item.status === 'evidence_found'; const review = current?.check_reviews?.find((entry) => entry.check_id === check?.id && entry.requirement_id === item.requirement_id); return `<div class="result-item"><strong>${escapeHtml(r?.text || 'Requirement')}</strong><span class="result-pill ${found ? 'found' : ''}">${escapeHtml(item.status.replaceAll('_',' '))}</span>${renderEvidenceCitation(item)}${item.evidence_parts?.length ? `<ol class="evidence-parts">${item.evidence_parts.map((part) => `<li><strong>${escapeHtml(part.text)}</strong>${renderEvidenceCitation(part) || '<p>No verified quote for this part.</p>'}</li>`).join('')}</ol>` : ''}<p>${escapeHtml(item.reason)}</p>${item.question ? `<p><b>Question:</b> ${escapeHtml(item.question)}</p>` : ''}${review ? `<p>Human review: ${escapeHtml(review.decision)} by ${escapeHtml(review.reviewer)}${review.created_at ? ` · ${escapeHtml(new Date(review.created_at * 1000).toLocaleDateString('en-MY'))}` : ''}${review.note ? ` · ${escapeHtml(review.note)}` : ''}</p>` : ''}${canEdit() && check?.id ? `<button type="button" class="secondary-button" data-review-item="${item.requirement_id}" data-check-id="${check.id}">Record human review</button>` : ''}</div>`; }).join('');
 }
 function renderEvidenceCitation(item) {
   if (!item.evidence_quote) return '';
@@ -342,6 +381,7 @@ function renderSubmission(check, report) {
   const tasks = current?.tasks || [], issues = (current?.issues || []).filter((issue) => !issue.resolved), deliverables = current?.deliverables || [];
   const blockers = [];
   if (!tasks.length) blockers.push('No team tasks recorded');
+  if (current?.requirements?.some((r) => r.active && !r.confirmed)) blockers.push('Some requirements still need confirmation');
   if (tasks.some((task) => task.status !== 'Submitted')) blockers.push('Some task contributions are not submitted');
   if (tasks.some((task) => task.status === 'Submitted' && !task.merged_to_report)) blockers.push('Some submitted contributions are not merged into the main report');
   if (issues.length) blockers.push(`${issues.length} open ${issues.length === 1 ? 'issue' : 'issues'}`);
@@ -368,18 +408,21 @@ async function saveSource(kind) {
   const text = editor.value.trim();
   const file = fileInput.files[0];
   if (!text && !file) return toast('Paste text or choose a file first.');
-  const body = new FormData(); body.append('kind',kind); body.append('expected_source_id',String(readDraft(kind)?.baseId ?? latestSource(kind)?.id ?? 0)); if (file) body.append('file',file); else body.append('text',text);
+  const body = new FormData(); body.append('kind',kind); body.append('expected_source_id',String(file ? fileInput.dataset.baseId ?? latestSource(kind)?.id ?? 0 : readDraft(kind)?.baseId ?? latestSource(kind)?.id ?? 0)); if (file) body.append('file',file); else body.append('text',text);
   savingSources.add(kind); editor.readOnly = true; fileInput.disabled = true; saveButton.disabled = true;
   const label = saveButton.textContent; saveButton.textContent = 'Saving…';
   let result; try { result = await api(`/projects/${currentId}/sources`, {method:'POST',body}); }
+  catch (error) { if (error.status === 409) { await loadCurrent(); draftStatus(kind, latestSource(kind)); } throw error; }
   finally { savingSources.delete(kind); editor.readOnly = !canEdit(); fileInput.disabled = !canEdit(); saveButton.disabled = !canEdit(); saveButton.textContent = label; }
-  fileInput.value = '';
+  fileInput.value = ''; delete fileInput.dataset.baseId;
   if ($(`#${fileInput.id}-name`)) $(`#${fileInput.id}-name`).textContent = fileHint;
   clearDraft(kind);
   await loadCurrent(); toast(result.extraction_status === 'unavailable' ? `Original saved as version #${result.id}. Paste readable text to continue.` : `${kind === 'brief' ? 'Brief' : kind === 'report' ? 'Report' : 'Teacher update'} saved as version #${result.id}.`);
 }
 async function handle(action) { try { await action(); } catch (error) { toast(error.message); } }
 document.addEventListener('click', (event) => {
+  const draftAction = event.target.closest('[data-draft-action]');
+  if (draftAction && canEdit()) { const {draftAction:action,draftKind:kind} = draftAction.dataset; const source = latestSource(kind); if (!source) return; if (action === 'compare') { document.querySelector(`[data-open-source="${source.id}"]`)?.click(); return; } const draft = readDraft(kind); if (draft) writeDraft(kind,draft.value,source.id); const file = $(`#${kind}-file`); if (file.files.length) file.dataset.baseId = String(source.id); draftStatus(kind,source); toast('Draft kept. Save to create a new version; the previous team version remains in history.'); return; }
   const filePicker = event.target.closest('[data-pick-file]'); if (filePicker && canEdit()) { document.getElementById(filePicker.dataset.pickFile)?.click(); return; }
   const authButton = event.target.closest('[data-auth]'); if (authButton) { showAuth(authButton.dataset.auth); return; }
   const sourceButton = event.target.closest('[data-open-source]'); if (sourceButton) { const source = current?.sources?.find((item) => item.id === Number(sourceButton.dataset.openSource)); if (source) { $('#source-history-title').textContent = `${source.kind === 'report' ? 'Report' : source.kind === 'announcement' ? 'Teacher update' : 'Brief'} version #${source.id}${source.filename ? ` · ${source.filename}` : ''}`; $('#source-history-content').value = source.content; $('#download-source').hidden = !source.has_original; $('#download-source').dataset.sourceId = source.id; $('#source-history-dialog').showModal(); if (sourceButton.dataset.evidencePosition !== undefined) { const input = $('#source-history-content'); const start = Number(sourceButton.dataset.evidencePosition), end = Number(sourceButton.dataset.evidenceEnd); input.focus(); input.setSelectionRange(start,end); } } return; }
@@ -409,7 +452,8 @@ document.addEventListener('change', (event) => {
   if (event.target.dataset.merged) handle(async () => { const id = Number(event.target.dataset.merged), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({merged_to_report:event.target.checked,expected_updated_at:task.updated_at})}); await loadCurrent(); toast(event.target.checked ? 'Marked as merged into the main report.' : 'Marked as not yet merged.'); });
   if (event.target.dataset.taskOwner) handle(async () => { const id = Number(event.target.dataset.taskOwner), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({owner_id:event.target.value ? Number(event.target.value) : null,expected_updated_at:task.updated_at})}); await loadCurrent(); toast('Task owner updated.'); });
   if (event.target.dataset.teacherVisible) handle(async () => { const id = Number(event.target.dataset.teacherVisible), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({teacher_visible:event.target.checked,expected_updated_at:task.updated_at})}); await loadCurrent(); });
-  if (event.target.id === 'brief-file' || event.target.id === 'report-file') { $(`#${event.target.id}-name`).textContent = event.target.files[0]?.name || fileHint; if (event.target.id === 'report-file') renderCheck(); }
+  const fileKind = draftKinds.find((kind) => event.target.id === `${kind}-file`);
+  if (fileKind) { const selected = event.target.files[0]; event.target.dataset.baseId = String(latestSource(fileKind)?.id || 0); const label = $(`#${event.target.id}-name`); if (label) label.textContent = selected?.name || fileHint; draftStatus(fileKind,latestSource(fileKind)); if (fileKind === 'report') renderCheck(); }
 });
 draftKinds.forEach((kind) => {
   $(`#${kind}-input`).addEventListener('input', () => {
@@ -453,13 +497,30 @@ $('#task-form').addEventListener('submit', (event) => { event.preventDefault(); 
 $('#save-brief').addEventListener('click', () => handle(() => saveSource('brief')));
 $('#save-announcement').addEventListener('click', () => handle(() => saveSource('announcement')));
 $('#save-report').addEventListener('click', () => handle(() => saveSource('report')));
-$('#extract-requirements').addEventListener('click', () => handle(async () => { if (!requireProject()) return; const button = $('#extract-requirements'); button.disabled = true; try { const result = await api(`/projects/${currentId}/requirements/suggest?source_id=${encodeURIComponent($('#extract-source').value)}`,{method:'POST'}); await loadCurrent(); toast(`ILMUcode suggested ${result.added} requirements${result.partial ? ' from part of this source' : ''}. Review them against the original.`); } finally { button.disabled = false; } }));
+$('#extract-requirements').addEventListener('click', () => {
+  const sourceId = $('#extract-source').value;
+  if (!requireProject() || !sourceId || !canEdit()) return;
+  runAIAction('extract', async (projectId) => {
+    const result = await api(`/projects/${projectId}/requirements/suggest?source_id=${encodeURIComponent(sourceId)}`,{method:'POST'});
+    return result.added ? `${result.added} new suggestions${result.partial ? ' from the readable portion' : ''}. Confirm them against the original.` : 'No new supported suggestions. Review the checklist or add a requirement manually.';
+  });
+});
 async function addRequirementFromInput() { if (!requireProject()) return; const input = $('#new-requirement'); if (!input.value.trim()) return; await api(`/projects/${currentId}/requirements`,{method:'POST',body:json({text:input.value.trim(),source_id:$('#requirement-source').value ? Number($('#requirement-source').value) : null,supersedes_id:$('#requirement-supersedes').value ? Number($('#requirement-supersedes').value) : null})}); input.value = ''; await loadCurrent(); }
 $('#add-requirement').addEventListener('click', () => handle(addRequirementFromInput));
 $('#new-requirement').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); handle(addRequirementFromInput); } });
 $('#add-deliverable').addEventListener('click', () => handle(async () => { if (!requireProject()) return; const title = $('#deliverable-title').value.trim(); if (!title) return toast('Name the deliverable first.'); await api(`/projects/${currentId}/deliverables`,{method:'POST',body:json({title,owner_id:$('#deliverable-owner').value ? Number($('#deliverable-owner').value) : null,due:$('#deliverable-due').value})}); $('#deliverable-title').value = ''; $('#deliverable-due').value = ''; await loadCurrent(); toast('Deliverable added.'); }));
 $('#add-resource').addEventListener('click', () => handle(async () => { if (!requireProject()) return; const name = $('#resource-name').value.trim(), url = $('#resource-url').value.trim(); if (!name || !/^https?:\/\//i.test(url)) return toast('Enter a name and an http(s) link.'); await api(`/projects/${currentId}/resources`,{method:'POST',body:json({name,url,teacher_visible:$('#resource-teacher-visible').checked})}); $('#resource-name').value = ''; $('#resource-url').value = ''; $('#resource-teacher-visible').checked = false; await loadCurrent(); toast('Document link shared with your team.'); }));
-$('#run-check').addEventListener('click', () => handle(async () => { if (!requireProject()) return; if (readDraft('report') || $('#report-file').files.length) return toast('Save the current report draft or file before checking.'); const report = latestSource('report'); if (!report || !current.final_input_hash) return toast('Save a readable report and confirm the requirements before checking.'); const projectId = currentId, inputHash = current.final_input_hash; const button = $('#run-check'); button.disabled = true; try { const body = new FormData(); body.append('kind','final'); body.append('expected_source_id',String(report.id)); body.append('expected_input_hash',inputHash); await api(`/projects/${projectId}/checks`,{method:'POST',body}); if (currentId === projectId) { await loadCurrent(); toast(`ILMUcode checked saved report #${report.id}. Review its evidence.`); } } finally { renderCheck(); } }));
+$('#run-check').addEventListener('click', () => {
+  if (!requireProject() || !canEdit()) return;
+  if (readDraft('report') || $('#report-file').files.length) return toast('Save the current report draft or file before checking.');
+  const report = latestSource('report'), inputHash = current.final_input_hash;
+  if (!report || !inputHash) return toast('Save a readable report and confirm the requirements before checking.');
+  runAIAction('final', async (projectId) => {
+    const body = new FormData(); body.append('kind','final'); body.append('expected_source_id',String(report.id)); body.append('expected_input_hash',inputHash);
+    await api(`/projects/${projectId}/checks`,{method:'POST',body});
+    return `Check finished for report #${report.id}. Review its evidence and materials.`;
+  });
+});
 $('#submission-where').closest('label').insertAdjacentHTML('afterend', '<label>When was it submitted? <span class="field-help">Optional</span><input id="submission-at" type="datetime-local"/></label>');
 async function markSubmission(status) { if (!requireProject()) return; if (status === 'Ready' && (readDraft('report') || $('#report-file').files.length)) return toast('Save the current report first.'); const submittedAt = $('#submission-at').value ? new Date($('#submission-at').value).toISOString() : ''; await api(`/projects/${currentId}/submission`,{method:'POST',body:json({status,submitted_by:$('#submission-by').value.trim(),submitted_where:$('#submission-where').value.trim(),submitted_at:submittedAt,receipt_ref:$('#submission-receipt').value.trim(),submitted_at:$('#submission-when').value ? new Date($('#submission-when').value).toISOString() : '',edition_id:Number($('#submission-edition').value) || null})}); if (status === 'Submitted') { $('#submission-by').value = ''; $('#submission-where').value = ''; $('#submission-at').value = ''; $('#submission-receipt').value = ''; $('#submission-when').value = ''; $('#submission-edition').value = ''; } await loadCurrent(); toast(status === 'Submitted' ? 'Actual hand-in recorded with its report version.' : 'Project marked ready for submission.'); }
 $('#mark-ready').addEventListener('click', () => handle(() => markSubmission('Ready')));
