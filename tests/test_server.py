@@ -3,10 +3,12 @@ import os
 import json
 import asyncio
 import io
+import secrets
 import zipfile
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.parse import urlsplit, urlunsplit
 
 os.environ["THREADLINE_DATA_DIR"] = tempfile.mkdtemp(prefix="threadline-test-")
 
@@ -207,6 +209,98 @@ class ApiFlow(unittest.TestCase):
         self.assertEqual(task["participants"], [])
         self.assertEqual(self.member.get(f"/api/projects/{project_id}").status_code, 403)
         self.other.post(f"/api/join/{new_code}").raise_for_status()
+
+
+    def test_postgres_duplicate_email_returns_409(self):
+        """Under Postgres a duplicate signup must surface as 409, not a 500."""
+        email = self.client.get("/api/auth/me").json()["email"]
+        response = self.client.post("/api/auth/register", json={"name": "Dup", "email": email, "password": "long-password-9"})
+        self.assertEqual(response.status_code, 409)
+
+
+@unittest.skipUnless(os.environ.get("DATABASE_URL"), "DATABASE_URL not set; live PostgreSQL (Supabase) validation pending")
+class PostgresEndToEnd(unittest.TestCase):
+    """Runs the real project flow against DATABASE_URL when it is provided.
+
+    Requires psycopg and a database where the schema can be created. When the
+    environment variable is absent these tests are skipped, which does NOT
+    count as proof that the live database works.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        import psycopg
+        server.DATABASE_URL = os.environ["DATABASE_URL"]
+        base = urlsplit(server.DATABASE_URL)
+        cls.dbname = f"threadline_test_{secrets.token_hex(4)}"
+        admin = psycopg.connect(
+            dbname=(base.name or "postgres"),
+            user=base.username, password=base.password,
+            host=base.hostname, port=base.port,
+            connect_timeout=10,
+        )
+        admin.autocommit = True
+        admin.execute(f'CREATE DATABASE "{cls.dbname}"')
+        admin.close()
+        parsed = urlsplit(server.DATABASE_URL)
+        cls.url = urlunsplit((parsed.scheme, f"{parsed.username}:{parsed.password}@{parsed.hostname}:{parsed.port}", f"/{cls.dbname}", "", ""))
+        with psycopg.connect(cls.url) as conn:
+            conn.execute("SELECT 1")
+
+    @classmethod
+    def tearDownClass(cls):
+        import psycopg
+        base = urlsplit(server.DATABASE_URL)
+        admin = psycopg.connect(
+            dbname=(base.name or "postgres"),
+            user=base.username, password=base.password,
+            host=base.hostname, port=base.port,
+            connect_timeout=10,
+        )
+        admin.autocommit = True
+        admin.execute(f"""
+            SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+            WHERE datname = '{cls.dbname}' AND pid <> pg_backend_pid()
+        """)
+        admin.execute(f'DROP DATABASE IF EXISTS "{cls.dbname}"')
+        admin.close()
+        server.DATABASE_URL = ""
+
+    def test_full_project_flow_on_postgres(self):
+        with patch.object(server, "ilmu", fake_ilmu):
+            owner = TestClient(server.app)
+            member = TestClient(server.app)
+            suffix = str(server.now()) + secrets.token_hex(3)
+            owner.post("/api/auth/register", json={"name": "Owner", "email": f"pg-o{suffix}@example.com", "password": "long-password-1"}).raise_for_status()
+            member.post("/api/auth/register", json={"name": "Peer", "email": f"pg-m{suffix}@example.com", "password": "long-password-2"}).raise_for_status()
+            project_id = owner.post("/api/projects", json={"name": "PG flow", "deadline": "2026-12-20"}).json()["id"]
+            invite = owner.get(f"/api/projects/{project_id}").json()["invite_code"]
+            member.post(f"/api/join/{invite}").raise_for_status()
+            owner.post(f"/api/projects/{project_id}/sources", data={"kind": "brief", "text": "Include a clear research question."}).raise_for_status()
+            self.assertEqual(owner.post(f"/api/projects/{project_id}/requirements/suggest").json()["added"], 1)
+            requirement_id = owner.get(f"/api/projects/{project_id}").json()["requirements"][0]["id"]
+            member.patch(f"/api/projects/{project_id}/requirements/{requirement_id}", json={"text": "Include a clear research question.", "confirmed": True}).raise_for_status()
+            member_id = member.get("/api/auth/me").json()["id"]
+            task_id = owner.post(f"/api/projects/{project_id}/tasks", json={"title": "Draft intro", "owner_id": member_id, "participant_ids": [member_id], "requirement_id": requirement_id, "due": "2026-12-18"}).json()["id"]
+            member.patch(f"/api/projects/{project_id}/tasks/{task_id}", json={"status": "Submitted", "evidence": "Our research question is clear."}).raise_for_status()
+            owner.post(f"/api/projects/{project_id}/tasks/{task_id}/comments", json={"content": "Looks good."}).raise_for_status()
+            member.post(f"/api/projects/{project_id}/tasks/{task_id}/issues", json={"content": "Add a citation."}).raise_for_status()
+            owner.post(f"/api/projects/{project_id}/sources", data={"kind": "report", "text": "The research question is clear."}).raise_for_status()
+            check = owner.post(f"/api/projects/{project_id}/checks", data={"kind": "final"})
+            self.assertEqual(check.status_code, 200)
+            view = owner.get(f"/api/projects/{project_id}").json()
+            self.assertEqual(view["tasks"][0]["status"], "Submitted")
+            self.assertEqual(len(view["comments"]), 1)
+            self.assertEqual(len(view["issues"]), 1)
+            self.assertEqual(len(view["checks"]), 1)
+            self.assertFalse(view["checks"][0]["stale"])
+            self.assertIn("project_created", [a["action"] for a in view["activity"]])
+            duplicate = owner.post("/api/auth/register", json={"name": "Dup", "email": f"pg-o{suffix}@example.com", "password": "long-password-1"})
+            self.assertEqual(duplicate.status_code, 409)
+            owner.post(f"/api/projects/{project_id}/rotate-invite").raise_for_status()
+            logout = owner.post("/api/auth/logout")
+            logout.raise_for_status()
+            self.assertEqual(owner.get("/api/auth/me").status_code, 401)
 
 
 if __name__ == "__main__":

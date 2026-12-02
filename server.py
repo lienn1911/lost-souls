@@ -22,9 +22,11 @@ import httpx
 try:
     import psycopg
     from psycopg.rows import dict_row
+    from psycopg.errors import IntegrityError as PostgresIntegrityError
 except ImportError:
     psycopg = None
     dict_row = None
+    PostgresIntegrityError = ()
 from fastapi import Cookie, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -366,7 +368,7 @@ def register(payload: Credentials, response: Response, request: Request):
     with database() as db:
         try:
             cur = db.execute("INSERT INTO users(name,email,password_hash,created_at) VALUES(?,?,?,?)", (name, email, password_hash(payload.password), now()))
-        except sqlite3.IntegrityError as exc:
+        except (sqlite3.IntegrityError, PostgresIntegrityError) as exc:
             raise HTTPException(409, "Email is already registered") from exc
         user_id = cur.lastrowid
     set_session(response, user_id)
