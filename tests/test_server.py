@@ -8,9 +8,11 @@ import zipfile
 import tempfile
 import unittest
 from unittest.mock import patch
-from urllib.parse import urlsplit, urlunsplit
 
 os.environ["THREADLINE_DATA_DIR"] = tempfile.mkdtemp(prefix="threadline-test-")
+LIVE_TEST_DATABASE_URL = os.environ.pop("THREADLINE_TEST_DATABASE_URL", "")
+# Running the ordinary local suite must never initialize the live DATABASE_URL.
+os.environ.pop("DATABASE_URL", None)
 
 from fastapi.testclient import TestClient
 import server
@@ -218,53 +220,40 @@ class ApiFlow(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
 
 
-@unittest.skipUnless(os.environ.get("DATABASE_URL"), "DATABASE_URL not set; live PostgreSQL (Supabase) validation pending")
+@unittest.skipUnless(LIVE_TEST_DATABASE_URL, "THREADLINE_TEST_DATABASE_URL not set; live PostgreSQL validation pending")
 class PostgresEndToEnd(unittest.TestCase):
-    """Runs the real project flow against DATABASE_URL when it is provided.
+    """Runs the real project flow in a unique schema in the supplied database.
 
-    Requires psycopg and a database where the schema can be created. When the
-    environment variable is absent these tests are skipped, which does NOT
-    count as proof that the live database works.
+    Requires permission to create a schema. It never creates or drops a database,
+    and an ordinary DATABASE_URL alone cannot activate this test.
     """
 
     @classmethod
     def setUpClass(cls):
         import psycopg
-        server.DATABASE_URL = os.environ["DATABASE_URL"]
-        base = urlsplit(server.DATABASE_URL)
-        cls.dbname = f"threadline_test_{secrets.token_hex(4)}"
-        admin = psycopg.connect(
-            dbname=(base.name or "postgres"),
-            user=base.username, password=base.password,
-            host=base.hostname, port=base.port,
-            connect_timeout=10,
-        )
-        admin.autocommit = True
-        admin.execute(f'CREATE DATABASE "{cls.dbname}"')
-        admin.close()
-        parsed = urlsplit(server.DATABASE_URL)
-        cls.url = urlunsplit((parsed.scheme, f"{parsed.username}:{parsed.password}@{parsed.hostname}:{parsed.port}", f"/{cls.dbname}", "", ""))
-        with psycopg.connect(cls.url) as conn:
-            conn.execute("SELECT 1")
+        from psycopg import sql
+        cls.schema = f"threadline_test_{secrets.token_hex(6)}"
+        cls.original_url, cls.original_schema = server.DATABASE_URL, server.DATABASE_SCHEMA
+        with psycopg.connect(LIVE_TEST_DATABASE_URL, connect_timeout=10) as conn:
+            conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(cls.schema)))
+        server.DATABASE_URL, server.DATABASE_SCHEMA = LIVE_TEST_DATABASE_URL, cls.schema
+        try:
+            server.init_db()
+        except Exception:
+            server.DATABASE_URL, server.DATABASE_SCHEMA = cls.original_url, cls.original_schema
+            with psycopg.connect(LIVE_TEST_DATABASE_URL, connect_timeout=10) as conn:
+                conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(cls.schema)))
+            raise
 
     @classmethod
     def tearDownClass(cls):
         import psycopg
-        base = urlsplit(server.DATABASE_URL)
-        admin = psycopg.connect(
-            dbname=(base.name or "postgres"),
-            user=base.username, password=base.password,
-            host=base.hostname, port=base.port,
-            connect_timeout=10,
-        )
-        admin.autocommit = True
-        admin.execute(f"""
-            SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-            WHERE datname = '{cls.dbname}' AND pid <> pg_backend_pid()
-        """)
-        admin.execute(f'DROP DATABASE IF EXISTS "{cls.dbname}"')
-        admin.close()
-        server.DATABASE_URL = ""
+        from psycopg import sql
+        try:
+            with psycopg.connect(LIVE_TEST_DATABASE_URL, connect_timeout=10) as conn:
+                conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(cls.schema)))
+        finally:
+            server.DATABASE_URL, server.DATABASE_SCHEMA = cls.original_url, cls.original_schema
 
     def test_full_project_flow_on_postgres(self):
         with patch.object(server, "ilmu", fake_ilmu):

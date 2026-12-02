@@ -26,7 +26,7 @@ try:
 except ImportError:
     psycopg = None
     dict_row = None
-    PostgresIntegrityError = ()
+    PostgresIntegrityError = sqlite3.IntegrityError
 from fastapi import Cookie, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -37,6 +37,7 @@ DATA = Path(os.environ.get("THREADLINE_DATA_DIR", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 DB = DATA / "threadline.sqlite3"
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
+DATABASE_SCHEMA = os.environ.get("DATABASE_SCHEMA", "")
 MAX_FILE = 10 * 1024 * 1024
 API_BASE = os.environ.get("ILMU_API_BASE", "https://api.ilmu.ai/v1").rstrip("/")
 TEXT_MODEL = os.environ.get("ILMU_TEXT_MODEL", "nemo-super")
@@ -97,6 +98,11 @@ def database():
         if psycopg is None:
             raise RuntimeError("Install requirements.txt to use PostgreSQL")
         connection = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=10)
+        if DATABASE_SCHEMA:
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", DATABASE_SCHEMA):
+                connection.close()
+                raise ValueError("Invalid DATABASE_SCHEMA")
+            connection.execute(f'SET LOCAL search_path TO "{DATABASE_SCHEMA}"')
         db = PostgresConnection(connection)
     else:
         db = sqlite3.connect(DB, timeout=20)

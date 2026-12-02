@@ -43,7 +43,7 @@ python -m unittest discover -s tests -v
 node --check app.js
 ```
 
-Ten API tests use a fake ILMU response, so they verify the group workflow, permissions, and PostgreSQL SQL adapter without consuming tokens. A real PostgreSQL connection, ILMU call, image OCR, live deployment, and use by actual teammates still need validation with your own secrets and deployed site.
+The local suite has 11 passing tests and one PostgreSQL integration test that skips unless `THREADLINE_TEST_DATABASE_URL` is set. The integration test creates and removes a uniquely named schema inside that database; it never creates or drops a database. Use a disposable Supabase project or test database, and set the URI as a private environment variable rather than pasting it into code or chat. An ordinary `DATABASE_URL` does not activate the test. AI responses in tests are simulated. A real PostgreSQL connection, ILMU call, image OCR, live deployment, and use by actual teammates still need validation.
 
 ## Deployment notes
 
