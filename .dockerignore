@@ -1,0 +1,8 @@
+.git
+.agents
+.venv
+__pycache__
+data
+tests
+.env
+.env.*
