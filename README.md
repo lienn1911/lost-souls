@@ -43,7 +43,7 @@ python -m unittest discover -s tests -v
 node --check app.js
 ```
 
-The local suite has 11 passing tests and one PostgreSQL integration test that skips unless `THREADLINE_TEST_DATABASE_URL` is set. The integration test creates and removes a uniquely named schema inside that database; it never creates or drops a database. Use a disposable Supabase project or test database, and set the URI as a private environment variable rather than pasting it into code or chat. An ordinary `DATABASE_URL` does not activate the test. AI responses in tests are simulated. A real PostgreSQL connection, ILMU call, image OCR, live deployment, and use by actual teammates still need validation.
+On 2 Dec 2026, the team ran the full suite against its Supabase Session pooler: 12 tests passed, including `test_full_project_flow_on_postgres` (122.498 seconds total). The integration test creates and removes a uniquely named schema; it never creates or drops a database. It runs only when `THREADLINE_TEST_DATABASE_URL` is set privately. An ordinary `DATABASE_URL` does not activate the test. AI responses in tests are simulated. A real ILMU call, image OCR, live deployment, and use by actual teammates still need validation.
 
 ## Deployment notes
 
