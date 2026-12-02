@@ -3,6 +3,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY server.py app.js index.html styles.css landing.css dashboard.css ./
+COPY artwork/ ./artwork/
 ENV HOST=0.0.0.0
 ENV PORT=8000
 EXPOSE 8000

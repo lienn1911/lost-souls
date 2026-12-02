@@ -155,3 +155,458 @@
 .app-shell .task-card .button-row{margin-top:6px}
 .app-shell .task-card .evidence-upload{margin-top:6px}
 .app-shell .task-card .add-line{margin-top:6px}
+
+/* Workspace layout: a quiet navigation rail and a clear project canvas. */
+@media (min-width:781px){
+  .app-shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh;background:#edf1f8;color:#1d2b49}
+  .app-shell .sidebar{position:sticky;top:0;display:flex;flex-direction:column;align-items:stretch;gap:0;width:220px;height:100vh;padding:28px 16px 18px;border:0;border-right:1px solid #e1e8f2;border-radius:0;background:#fff}
+  .app-shell .brand{padding:0 8px 48px;gap:10px}
+  .app-shell .brand-mark{width:36px;height:36px;flex:none;border-radius:9px}
+  .app-shell .brand strong{font-size:17px}
+  .app-shell .workspace-label{display:block;margin:0 0 8px;padding:0 10px;color:#73839b;font-size:11px;font-weight:600;letter-spacing:0}
+  .app-shell .workspace-label span{display:none}
+  .app-shell .workspace-name{display:flex;order:0;align-items:center;max-width:none;margin:0 0 32px;padding:6px 8px;border:1px solid #dfe7f3;border-radius:8px;background:#f8faff}
+  .app-shell .workspace-avatar{display:grid;flex:none;background:#e2edff;color:#2863c8}
+  .app-shell #project-switcher{width:100%;min-width:0;padding:6px 2px;border:0;background:transparent;font-size:12px}
+  .app-shell .nav-label{display:block;margin:0 0 8px;padding:0 10px;color:#73839b;font-size:11px;font-weight:600;letter-spacing:0}
+  .app-shell .main-nav{display:grid;flex:none;gap:4px;justify-content:stretch}
+  .app-shell .nav-item{width:100%;min-height:40px;justify-content:flex-start;padding:9px 10px;border-radius:8px;font-size:12px;text-align:left}
+  .app-shell .nav-item.active{background:#e9f1ff;color:#225ab5}
+  .app-shell .nav-icon{font-size:17px}
+  .app-shell .sidebar-bottom{order:0;margin-top:auto;width:100%}
+  .app-shell .user-chip{padding:16px 4px 0;border-top:1px solid #e6ebf3}
+  .app-shell .user-chip strong{font-size:12px}
+  .app-shell .user-chip small{font-size:11px}
+  .app-shell .main-wrap{min-width:0;min-height:100vh;background:#f3f5fa}
+  .app-shell .topbar{height:64px;padding:0 clamp(24px,3vw,48px);border-bottom:1px solid #e4e9f1;background:#fff}
+  .app-shell .breadcrumb{font-size:12px}
+  .app-shell main{max-width:1500px;margin:0 auto;padding:30px clamp(24px,3vw,48px) 56px}
+  .app-shell #view-overview{grid-template-columns:minmax(0,1fr) 260px;gap:18px 22px}
+  .app-shell #view-overview .page-head{grid-column:1/-1;grid-row:1;min-height:0;margin:0 0 6px}
+  .app-shell #view-overview .page-head h1{font-size:30px}
+  .app-shell #view-overview .hero-card{grid-column:1;grid-row:2;min-height:200px;border:1px solid #e2e8f2;border-radius:13px;background:#fff}
+  .app-shell .hero-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:198px;padding:28px 32px}
+  .app-shell .hero-kicker{font-size:12px}
+  .app-shell .hero-copy h2{font-size:clamp(26px,2.5vw,38px);margin:8px 0 10px}
+  .app-shell .hero-meta{font-size:12px}
+  .app-shell .light-button{margin-top:22px;padding:11px 18px}
+  .app-shell #view-overview .stat-grid{grid-column:1;grid-row:3;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-self:stretch}
+  .app-shell .stat-card{height:auto;min-height:104px;padding:14px 15px;border:1px solid #e2e8f2;border-radius:11px;background:#fff!important}
+  .app-shell .stat-card:nth-child(2){background:#edf4ff!important}
+  .app-shell .stat-card span{margin-top:30px;font-size:11px!important}
+  .app-shell .stat-card strong{font-size:26px}
+  .app-shell #view-overview .share-strip{grid-column:2;grid-row:2;min-height:200px;padding:20px;border:1px solid #e2e8f2;border-radius:13px;background:#fff}
+  .app-shell .share-actions{gap:8px}
+  .app-shell .share-actions button{font-size:11px}
+  .app-shell #view-overview .section-heading{grid-column:1;grid-row:4;margin:14px 0 0}
+  .app-shell #view-overview .lower-grid{display:contents}
+  .app-shell #view-overview .next-panel{grid-column:1;grid-row:5;min-height:220px}
+  .app-shell #view-overview .journey-panel{grid-column:2;grid-row:3/6;min-height:0}
+  .app-shell #view-overview .journey-list{display:grid;grid-template-columns:1fr;gap:0}
+  .app-shell #view-overview .journey-list button{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 0;border:0;border-bottom:1px solid #edf0f5;border-radius:0;text-align:left}
+  .app-shell #view-overview .journey-list button:last-child{border-bottom:0}
+  .app-shell #view-overview:not(.has-project) .lower-grid{display:contents}
+  .app-shell #view-overview:not(.has-project) .journey-panel{grid-column:2;grid-row:2/5}
+  .app-shell #view-overview:not(.has-project) .journey-list{grid-template-columns:1fr;gap:0}
+  .app-shell #view-overview:not(.has-project) .journey-list button{min-height:52px;padding:8px 0;border:0;border-bottom:1px solid #edf0f5;border-radius:0}
+  .app-shell #view-overview:not(.has-project) .journey-list button:last-child{border-bottom:0}
+  .app-shell #view-overview:has(.share-strip[hidden]) .hero-card{grid-column:1}
+  .app-shell .panel{border:1px solid #e2e8f2;border-radius:13px;background:#fff}
+  .app-shell .task-card{background:#fff}
+}
+@media (min-width:781px) and (max-width:1120px){
+  .app-shell{grid-template-columns:196px minmax(0,1fr)}
+  .app-shell .sidebar{width:196px}
+  .app-shell #view-overview{grid-template-columns:minmax(0,1fr) 220px}
+  .app-shell #view-overview .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:780px){
+  .app-shell .sidebar{background:#fff;color:#1d2b49;border-right:1px solid #e2e8f2}
+  .app-shell .sidebar .main-nav{display:grid;justify-content:stretch}
+  .app-shell .sidebar .nav-item{width:100%;text-align:left}
+  .app-shell .main-wrap{background:#f3f5fa}
+  .app-shell #view-overview .hero-card,.app-shell .panel,.app-shell .stat-card{background:#fff!important;border-color:#e2e8f2}
+  .app-shell #view-overview .lower-grid{display:grid}
+}
+
+/* Overview: spacious central canvas with an independent personal rail. */
+@media (min-width:781px){
+  .app-shell main{max-width:none}
+  .app-shell #view-overview{grid-template-columns:minmax(0,1fr) 280px;column-gap:24px;row-gap:20px;align-items:start}
+  .app-shell #view-overview .page-head{grid-column:1;grid-row:1;min-height:44px;margin:0}
+  .app-shell #view-overview .hero-card{grid-column:1;grid-row:2;position:relative;display:flex;align-items:center;min-height:208px;overflow:hidden;background:#fff!important}
+  .app-shell #view-overview .hero-copy{position:relative;z-index:1;min-height:206px;width:calc(100% - 250px);min-width:380px;padding:26px 32px}
+  .app-shell #view-overview .dashboard-hero-art{position:absolute;right:-26px;bottom:-22px;width:360px;height:214px;object-fit:cover;object-position:right center;pointer-events:none}
+  .app-shell #view-overview .stat-grid{grid-column:1;grid-row:3;gap:12px}
+  .app-shell #view-overview .share-strip{grid-column:1;grid-row:4;min-height:110px}
+  .app-shell #view-overview .section-heading{grid-column:1;grid-row:5;margin:4px 0 -8px}
+  .app-shell #view-overview .lower-grid,.app-shell #view-overview:not(.has-project) .lower-grid{display:grid;grid-column:1;grid-row:6;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}
+  .app-shell #view-overview:not(.has-project) .lower-grid{grid-row:4;grid-template-columns:1fr}
+  .app-shell #view-overview .next-panel,.app-shell #view-overview .journey-panel,.app-shell #view-overview:not(.has-project) .journey-panel{grid-column:auto;grid-row:auto;min-height:0}
+  .app-shell #view-overview:not(.has-project) .journey-panel{padding:20px 24px}
+  .app-shell #view-overview:not(.has-project) .journey-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .app-shell #view-overview:not(.has-project) .journey-list button{display:flex;min-height:62px;padding:12px;border:1px solid #e4e9f2;border-radius:8px}
+  .app-shell #view-overview .overview-rail{grid-column:2;grid-row:1/8;display:block;align-self:stretch;min-height:calc(100vh - 160px);padding:24px 22px;border:1px solid #e2e8f2;border-radius:14px;background:#fff}
+  .app-shell #view-overview .overview-profile{display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 0 28px;border-bottom:1px solid #e9edf4}
+  .app-shell #view-overview .overview-profile-avatar{display:grid;place-items:center;width:84px;height:84px;margin-bottom:14px;border-radius:50%;background:#e6efff;color:#2863c8;font-family:Manrope,sans-serif;font-size:32px;font-weight:700}
+  .app-shell #view-overview .overview-profile strong{font-size:15px}
+  .app-shell #view-overview .overview-profile small{margin-top:4px;color:#77869d;font-size:12px}
+  .app-shell #view-overview .overview-calendar{padding:24px 0;border-bottom:1px solid #e9edf4}
+  .app-shell #view-overview .overview-rail-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .app-shell #view-overview .overview-rail-heading h2{margin:0;font-family:Manrope,sans-serif;font-size:14px;font-weight:700;letter-spacing:0}
+  .app-shell #view-overview .overview-rail-heading span{color:#8ba0bf;font-size:17px}
+  .app-shell #view-overview .calendar-weekdays,.app-shell #view-overview .calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+  .app-shell #view-overview .calendar-weekdays span{color:#8290a4;font-size:10px}
+  .app-shell #view-overview .calendar-days{margin-top:10px}
+  .app-shell #view-overview .calendar-days span{display:grid;place-items:center;aspect-ratio:1;min-width:0;border-radius:7px;color:#43536b;font-size:11px;font-variant-numeric:tabular-nums}
+  .app-shell #view-overview .calendar-days span.today{background:#e6efff;color:#1e58b3;font-weight:700}
+  .app-shell #view-overview .calendar-days span.has-due{background:#2863c8;color:#fff;font-weight:700}
+  .app-shell #view-overview .overview-reminders{padding-top:24px}
+  .app-shell #view-overview .overview-reminders p{color:#7a889c;font-size:12px;line-height:1.5}
+  .app-shell #view-overview .overview-reminder{display:flex;gap:10px;align-items:flex-start;padding:9px 0}
+  .app-shell #view-overview .overview-reminder>span{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:7px;background:#eef3fb;color:#4f72ad}
+  .app-shell #view-overview .overview-reminder strong,.app-shell #view-overview .overview-reminder small{display:block}
+  .app-shell #view-overview .overview-reminder strong{font-size:11px;line-height:1.35}
+  .app-shell #view-overview .overview-reminder small{margin-top:3px;color:#7a889c;font-size:10px}
+}
+@media (min-width:781px) and (max-width:1200px){
+  .app-shell #view-overview{grid-template-columns:minmax(0,1fr) 238px;column-gap:16px}
+  .app-shell #view-overview .hero-copy{width:calc(100% - 170px);min-width:0}
+  .app-shell #view-overview .dashboard-hero-art{right:-48px;width:290px}
+  .app-shell #view-overview .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app-shell #view-overview:not(.has-project) .journey-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:780px){
+  .app-shell #view-overview .hero-card{position:relative;overflow:hidden;background:#fff!important}
+  .app-shell #view-overview .dashboard-hero-art{display:none}
+  .app-shell #view-overview .overview-rail{display:grid;gap:20px;grid-column:1;grid-row:7;padding:20px;border:1px solid #e2e8f2;border-radius:12px;background:#fff}
+  .app-shell #view-overview:not(.has-project) .overview-rail{grid-row:5}
+  .app-shell #view-overview .overview-profile{display:flex;align-items:center;gap:10px}
+  .app-shell #view-overview .overview-profile-avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#e6efff;color:#2863c8;font-weight:700}
+  .app-shell #view-overview .overview-profile small{color:#77869d;font-size:11px}
+  .app-shell #view-overview .overview-rail-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .app-shell #view-overview .overview-rail-heading h2{font-size:14px;margin:0}
+  .app-shell #view-overview .calendar-weekdays,.app-shell #view-overview .calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+  .app-shell #view-overview .calendar-days{margin-top:8px}
+  .app-shell #view-overview .calendar-days span{display:grid;place-items:center;min-height:30px;font-size:11px;border-radius:7px}
+  .app-shell #view-overview .calendar-days span.today{background:#e6efff;color:#1e58b3}
+  .app-shell #view-overview .calendar-days span.has-due{background:#2863c8;color:#fff}
+  .app-shell #view-overview .overview-reminder{display:flex;gap:8px;margin:8px 0}
+  .app-shell #view-overview .overview-reminder small{margin-left:auto;color:#77869d}
+}
+
+.app-shell .brand-mark{display:grid;place-items:center;padding:0;color:#fff}
+.app-shell .brand-mark svg{display:block;width:27px;height:27px}
+
+/* Wordmark only; the project picker shows a menu only when switching is possible. */
+.app-shell .brand{padding-inline:10px}
+.app-shell .brand strong{font-size:19px;letter-spacing:-.55px}
+.app-shell .workspace-name{display:flex;align-items:center;gap:8px}
+.app-shell .workspace-empty,.app-shell .workspace-current{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#1d2b49;font-size:12px;font-weight:600;text-align:left}
+.app-shell .workspace-empty{border:0;background:transparent;padding:6px 2px;color:#2863c8}
+.app-shell .workspace-empty:hover{text-decoration:underline}
+.app-shell .workspace-create{display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;border:1px solid #d6e3f5;border-radius:6px;background:#fff;color:#2863c8;font-size:19px;line-height:1}
+.app-shell .workspace-create:hover{background:#eaf2ff}
+.app-shell #project-switcher{flex:1;min-width:0;max-width:100%;text-overflow:ellipsis}
+.app-shell .workspace-name [hidden]{display:none!important}
+@media(max-width:780px){.app-shell .workspace-name{display:flex}}
+
+/* Overview trim: one hero, three status cards, one task list. */
+.app-shell .topbar #topbar-date{color:#68758c;font-size:12px;white-space:nowrap}
+.app-shell .topbar #top-initial[hidden],.app-shell .topbar #ai-status[hidden]{display:none!important}
+.app-shell #view-overview .page-head,.app-shell #view-overview .section-heading{display:none!important}
+.app-shell #view-overview .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.app-shell #view-overview .stat-card{display:flex;flex-direction:column;justify-content:flex-end;min-height:142px;padding:18px 20px;border:0;border-radius:11px;box-shadow:0 5px 16px #1e3d6d12}
+.app-shell #view-overview .stat-card:nth-child(1){background:#426da9!important;color:#fff}
+.app-shell #view-overview .stat-card:nth-child(2){background:#7895c2!important;color:#fff}
+.app-shell #view-overview .stat-card:nth-child(3){background:#9aafd0!important;color:#173d77}
+.app-shell #view-overview .stat-card span{margin:0;color:inherit!important;font-size:13px!important;font-weight:700}
+.app-shell #view-overview .stat-card strong{margin:8px 0 0;color:inherit;font-size:30px}
+.app-shell #view-overview .stat-card small{display:block;margin-top:3px;color:inherit;opacity:.82;font-size:11px}
+.app-shell #view-overview .stat-card .stat-icon{top:16px;right:18px;color:inherit!important;opacity:.8;font-size:22px}
+.app-shell #view-overview .lower-grid,.app-shell #view-overview:not(.has-project) .lower-grid{display:block;margin:0}
+.app-shell #view-overview .next-panel,.app-shell #view-overview:not(.has-project) .next-panel{display:block;min-height:145px;padding:20px 24px}
+.app-shell #view-overview .next-panel .panel-heading{margin-bottom:12px}
+.app-shell #view-overview .next-panel h3{font-size:15px}
+.app-shell #view-overview .next-panel .next-item{border-top:1px solid #e7ebf1;padding:13px 2px}
+.app-shell #view-overview .next-panel .empty-state{padding:20px 0;text-align:left}
+.app-shell #view-overview .next-panel .empty-state p{display:block;margin-top:6px;font-size:12px}
+.app-shell #view-overview .attention-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:5px;background:#e9eff9;color:#2257ae;font-size:11px}
+.app-shell #view-overview .attention-count[hidden]{display:none}
+.app-shell #view-overview .share-strip{display:block;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent}
+.app-shell #view-overview .share-strip[hidden]{display:none}
+.app-shell #view-overview .share-strip summary{width:max-content;cursor:pointer;color:#2859ad;font-size:12px;font-weight:700;list-style-position:inside}
+.app-shell #view-overview .share-strip .share-actions{margin-top:10px}
+@media(min-width:781px){
+ .app-shell .sidebar-bottom{display:none}
+ .app-shell #view-overview{row-gap:22px}
+ .app-shell #view-overview .hero-card{grid-row:1}
+ .app-shell #view-overview .stat-grid{grid-row:2}
+ .app-shell #view-overview .lower-grid,.app-shell #view-overview:not(.has-project) .lower-grid{grid-column:1;grid-row:3}
+ .app-shell #view-overview .share-strip{grid-column:1;grid-row:4}
+ .app-shell #view-overview .overview-rail{grid-row:1/5}
+}
+@media(max-width:780px){
+ .app-shell #view-overview .hero-card{grid-row:1}
+ .app-shell #view-overview .stat-grid{grid-row:2}
+ .app-shell #view-overview .lower-grid,.app-shell #view-overview:not(.has-project) .lower-grid{grid-row:3}
+ .app-shell #view-overview .share-strip{grid-row:4}
+ .app-shell #view-overview .overview-rail,.app-shell #view-overview:not(.has-project) .overview-rail{grid-row:5}
+ .app-shell #view-overview .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .app-shell #view-overview .stat-card{min-height:102px;padding:12px}
+ .app-shell #view-overview .stat-card span{font-size:11px!important}
+ .app-shell #view-overview .stat-card strong{font-size:22px}
+ .app-shell #view-overview .stat-card small{display:none}
+}
+
+/* Sidebar follows the reference's quiet navigation rhythm. */
+.app-shell .nav-item .nav-icon{width:18px;height:18px;flex:none;stroke-width:1.8}
+.app-shell .topbar .workspace-name{display:flex;align-items:center;gap:6px;width:min(270px,55vw);max-width:none;margin:0;padding:4px 0;border:0;background:transparent}
+.app-shell .topbar .workspace-current{font-size:13px;font-weight:700}
+.app-shell .topbar #project-switcher{padding:7px 2px;font-size:13px}
+.app-shell .top-logout{width:32px;height:32px;padding:0;border:0;border-radius:7px;background:transparent;color:#617696;font-size:21px;line-height:1}
+.app-shell .top-logout:hover{background:#edf3fc;color:#2863c8}
+@media(min-width:781px){
+ .app-shell .sidebar{padding-top:54px}
+ .app-shell .sidebar .brand{padding:0 10px}
+ .app-shell .sidebar .main-nav{margin-top:96px;gap:9px}
+ .app-shell .sidebar .nav-item{min-height:42px;padding:9px 10px;border-radius:0;background:transparent;color:#7d899d;font-size:12px;font-weight:500;gap:13px}
+ .app-shell .sidebar .nav-item:hover{background:transparent;color:#2863c8}
+ .app-shell .sidebar .nav-item.active{background:transparent;color:#1f3659;font-weight:700}
+ .app-shell .sidebar .nav-item.active .nav-icon{color:#2863c8;stroke-width:2.2}
+}
+@media(max-width:780px){
+ .app-shell .sidebar .main-nav{margin-top:42px}
+ .app-shell .sidebar .nav-item{background:transparent;color:#6f7e96}
+ .app-shell .sidebar .nav-item.active{background:#eaf2ff;color:#225ab5}
+ .app-shell .topbar #topbar-date{display:none}
+}
+
+/* Three states, one icon language, readable on every card. */
+.app-shell #view-overview .stat-card{box-shadow:none}
+.app-shell #view-overview .stat-card:nth-child(1){background:#315f9b!important;color:#fff}
+.app-shell #view-overview .stat-card:nth-child(2){background:#526f9d!important;color:#fff}
+.app-shell #view-overview .stat-card:nth-child(3){background:#347780!important;color:#fff}
+.app-shell #view-overview .stat-card .stat-icon{display:grid;place-items:center;top:15px;right:16px;width:34px;height:34px;border-radius:9px;background:#ffffff25;color:#fff!important;opacity:1}
+.app-shell #view-overview .stat-card .stat-icon .ui-icon{width:19px;height:19px;stroke-width:1.9}
+.app-shell #view-overview .stat-card span{font-size:14px!important}
+.app-shell #view-overview .stat-card strong{font-size:32px;line-height:1.05}
+.app-shell #view-overview .stat-card small{font-size:12px;opacity:.86}
+@media(max-width:780px){
+ .app-shell #view-overview .stat-card .stat-icon{top:9px;right:9px;width:26px;height:26px;border-radius:7px}
+ .app-shell #view-overview .stat-card .stat-icon .ui-icon{width:15px;height:15px}
+ .app-shell #view-overview .stat-card span{font-size:11px!important}
+ .app-shell #view-overview .stat-card strong{font-size:23px}
+}
+
+/* Threadline's three base colors: navy, blue, white. Tints use opacity only. */
+.app-shell{--brand-ink:#143b68;--brand-blue:#4d7fb8;--brand-white:#fff;color:var(--brand-ink)}
+.app-shell .sidebar,.app-shell .topbar,.app-shell .overview-rail,.app-shell .panel,.app-shell #view-overview .hero-card{background:var(--brand-white)!important}
+.app-shell main{background:rgba(77,127,184,.075)!important}
+.app-shell .sidebar,.app-shell .topbar,.app-shell .panel,.app-shell #view-overview .hero-card,.app-shell .overview-rail{border-color:rgba(20,59,104,.12)!important}
+.app-shell .sidebar .brand strong,.app-shell .page-head h1,.app-shell .panel h2,.app-shell .panel h3,.app-shell #view-overview .hero-card h2,.app-shell .overview-rail strong{color:var(--brand-ink)!important}
+.app-shell .nav-item,.app-shell .sidebar .nav-item.active,.app-shell .sidebar .nav-item.active .nav-icon,.app-shell .top-logout,.app-shell .text-button{color:var(--brand-ink)!important}
+.app-shell .sidebar .nav-item:hover,.app-shell .sidebar .nav-item.active{background:rgba(77,127,184,.11)!important}
+.app-shell .primary-button,.app-shell #view-overview .primary-button{background:var(--brand-blue)!important;color:var(--brand-white)!important}
+.app-shell .primary-button:hover,.app-shell #view-overview .primary-button:hover{background:var(--brand-ink)!important}
+.app-shell #view-overview .stat-card:nth-child(1),.app-shell #view-overview .stat-card:nth-child(3){background:var(--brand-ink)!important;color:var(--brand-white)!important}
+.app-shell #view-overview .stat-card:nth-child(2){background:var(--brand-blue)!important;color:var(--brand-white)!important}
+.app-shell #view-overview .stat-card .stat-icon{background:rgba(255,255,255,.17)!important;color:var(--brand-white)!important}
+.app-shell #view-overview .dashboard-hero-art{object-fit:contain;object-position:right bottom}
+
+/* Roomier sidebar navigation and a clearer wordmark. */
+@media(min-width:781px){
+ .app-shell .sidebar .brand{padding:0 10px}
+ .app-shell .sidebar .brand strong{font-size:23px;letter-spacing:-.045em;line-height:1.15}
+ .app-shell .sidebar .brand small{font-size:11px;margin-top:4px}
+ .app-shell .sidebar .main-nav{margin-top:80px;gap:14px}
+ .app-shell .sidebar .nav-item{min-height:48px;padding:11px 10px;font-size:14px;gap:14px}
+ .app-shell .sidebar .nav-item .nav-icon{width:19px;height:19px}
+}
+
+/* Deadlines from every assignment, with the nearest date first. */
+.app-shell #view-overview .all-deadlines{min-width:0;padding:20px 24px;border:1px solid rgba(20,59,104,.12);border-radius:11px;background:#fff}
+.app-shell #view-overview .all-deadlines .panel-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.app-shell #view-overview .all-deadlines h2{margin:0;color:#143b68;font-size:16px}
+.app-shell #view-overview .deadline-count{color:#143b68;font-size:12px;opacity:.72;white-space:nowrap}
+.app-shell #view-overview .deadline-row{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;min-height:58px;padding:10px 2px;border:0;border-top:1px solid rgba(20,59,104,.12);border-radius:0;background:#fff;color:#143b68;text-align:left;cursor:pointer}
+.app-shell #view-overview .deadline-row:hover,.app-shell #view-overview .deadline-row:focus-visible{background:rgba(77,127,184,.1)}
+.app-shell #view-overview .deadline-row.is-current .deadline-main strong{color:#4d7fb8}
+.app-shell #view-overview .deadline-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.app-shell #view-overview .deadline-main strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.app-shell #view-overview .deadline-main small{color:#143b68;font-size:11px;opacity:.7}
+.app-shell #view-overview .deadline-date{flex:none;color:#143b68;font-size:12px;font-variant-numeric:tabular-nums}
+.app-shell #view-overview .deadline-date.is-overdue{font-weight:700}
+.app-shell #view-overview .deadlines-empty{margin:0;padding:12px 0;color:#143b68;font-size:13px;opacity:.7}
+@media(min-width:781px){
+ .app-shell #view-overview .all-deadlines{grid-column:1;grid-row:2}
+ .app-shell #view-overview .stat-grid{grid-row:3}
+ .app-shell #view-overview .lower-grid,.app-shell #view-overview:not(.has-project) .lower-grid{grid-row:4}
+ .app-shell #view-overview .share-strip{grid-row:5}
+ .app-shell #view-overview .overview-rail{grid-row:1/6}
+}
+@media(max-width:780px){
+ .app-shell #view-overview .all-deadlines{grid-row:2;padding:16px}
+ .app-shell #view-overview .stat-grid{grid-row:3}
+ .app-shell #view-overview .lower-grid,.app-shell #view-overview:not(.has-project) .lower-grid{grid-row:4}
+ .app-shell #view-overview .share-strip{grid-row:5}
+ .app-shell #view-overview .overview-rail,.app-shell #view-overview:not(.has-project) .overview-rail{grid-row:6}
+ .app-shell #view-overview .deadline-row{align-items:flex-start;gap:8px}
+ .app-shell #view-overview .deadline-date{font-size:11px}
+}
+
+/* Keep the overview panels on the same edges at every desktop width. */
+.app-shell .main-wrap,.app-shell #main-content,.app-shell #view-overview{min-width:0}
+.app-shell #view-overview{width:100%;max-width:100%}
+.app-shell #view-overview > :is(.hero-card,.all-deadlines,.stat-grid,.lower-grid,.share-strip,.overview-rail){min-width:0;max-width:100%;box-sizing:border-box}
+.app-shell #view-overview > :is(.hero-card,.all-deadlines,.stat-grid,.lower-grid,.share-strip){width:100%}
+@media(min-width:781px){
+ .app-shell #view-overview{grid-template-columns:minmax(0,1fr) minmax(240px,280px)}
+ .app-shell #view-overview .overview-rail{width:100%}
+}
+@media(min-width:781px) and (max-width:1120px){
+ .app-shell #view-overview{grid-template-columns:minmax(0,1fr) minmax(200px,238px)}
+}
+
+/* Put the primary creation action where it is visible on every page. */
+.app-shell .topbar #topbar-date{display:none!important}
+.app-shell .topbar .top-actions{display:flex;align-items:center;gap:14px;margin-left:auto}
+.app-shell .topbar .workspace-create{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;height:38px;min-width:130px;padding:0 16px;border:0;border-radius:8px;background:#4d7fb8;color:#fff;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer}
+.app-shell .topbar .workspace-create:hover{background:#143b68;color:#fff}
+.app-shell .topbar .workspace-create span{font-size:19px;font-weight:400;line-height:1}
+@media(max-width:780px){
+ .app-shell .topbar .workspace-name{width:auto;min-width:0;flex:1}
+ .app-shell .topbar .top-actions{gap:8px;margin-left:8px}
+ .app-shell .topbar .workspace-create{min-width:0;height:34px;padding:0 10px;font-size:12px}
+}
+
+/* Each assignment has a folder on the overview. */
+.app-shell #view-overview #all-deadlines-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.app-shell #view-overview .deadline-row{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;min-height:154px;padding:16px;border:1px solid rgba(20,59,104,.16);border-radius:10px;background:#fff;color:#143b68;text-align:left}
+.app-shell #view-overview .deadline-row::before{content:"";position:absolute;top:-7px;left:15px;width:66px;height:7px;border:1px solid rgba(20,59,104,.16);border-bottom:0;border-radius:6px 6px 0 0;background:#fff}
+.app-shell #view-overview .deadline-row:hover,.app-shell #view-overview .deadline-row:focus-visible{border-color:#4d7fb8;background:rgba(77,127,184,.08)}
+.app-shell #view-overview .deadline-row.is-current{border-color:#4d7fb8;background:rgba(77,127,184,.08)}
+.app-shell #view-overview .deadline-row.is-current::before{border-color:#4d7fb8;background:#4d7fb8}
+.app-shell #view-overview .folder-top{display:flex;align-items:center;justify-content:space-between;min-height:25px;color:#4d7fb8}
+.app-shell #view-overview .folder-icon{width:25px;height:25px;stroke-width:1.6}
+.app-shell #view-overview .folder-current{color:#143b68;font-size:11px;font-weight:700}
+.app-shell #view-overview .deadline-main{gap:3px}
+.app-shell #view-overview .deadline-main strong{font-size:15px}
+.app-shell #view-overview .deadline-main small{font-size:12px}
+.app-shell #view-overview .deadline-date{margin-top:auto;padding-top:8px;border-top:1px solid rgba(20,59,104,.12);font-size:12px}
+.app-shell #view-overview .deadline-date.is-overdue{color:#143b68}
+@media(max-width:540px){.app-shell #view-overview #all-deadlines-list{grid-template-columns:1fr}}
+
+/* The workspace is an all-project overview; individual metrics live inside a project. */
+.app-shell #view-overview .dashboard-hero-art{display:block;position:absolute;right:0;bottom:0;width:min(33%,340px);height:100%;object-fit:contain;object-position:right bottom;pointer-events:none}
+.app-shell #view-overview .hero-copy{position:relative;z-index:1;max-width:68%}
+@media(min-width:781px){
+ .app-shell #view-overview .hero-card{grid-column:1;grid-row:1}
+ .app-shell #view-overview .all-deadlines{grid-column:1;grid-row:2}
+ .app-shell #view-overview .stat-grid{grid-column:1;grid-row:3}
+ .app-shell #view-overview .overview-rail{grid-column:2;grid-row:1/4}
+}
+@media(max-width:780px){
+ .app-shell #view-overview .hero-card{grid-column:1;grid-row:1}
+ .app-shell #view-overview .all-deadlines{grid-column:1;grid-row:2}
+ .app-shell #view-overview .stat-grid{grid-column:1;grid-row:3}
+ .app-shell #view-overview .overview-rail{grid-column:1;grid-row:4}
+}
+.app-shell #view-overview .overview-reminder{width:100%;border:0;background:transparent;color:#143b68;text-align:left;cursor:pointer}
+.app-shell #view-overview .overview-reminder:hover{background:rgba(77,127,184,.1)}
+.app-shell #view-project{max-width:1100px}
+.app-shell #view-project .project-back{margin-bottom:18px;color:#143b68}
+.app-shell #view-project .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}
+.app-shell #view-project .page-head h1{color:#143b68}
+.app-shell #view-project .project-overview-stats,.app-shell #view-project .project-overview-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0}
+.app-shell #view-project .project-overview-stats .panel{display:flex;flex-direction:column;gap:12px;padding:24px;color:#143b68}
+.app-shell #view-project .project-overview-stats .panel span{font-size:14px;font-weight:700}
+.app-shell #view-project .project-overview-stats .panel strong{font-size:36px;font-variant-numeric:tabular-nums}
+.app-shell #view-project .project-overview-links .panel{display:flex;align-items:center;gap:12px;width:100%;padding:20px;border:1px solid rgba(20,59,104,.12);background:#fff;color:#143b68;text-align:left;cursor:pointer}
+.app-shell #view-project .project-overview-links .panel:hover{border-color:#4d7fb8;background:rgba(77,127,184,.08)}
+.app-shell #view-project .project-overview-links .ui-icon{width:22px;height:22px;flex:none}
+.app-shell #view-project .share-strip{margin-top:24px;padding:16px;border:1px solid rgba(20,59,104,.12);border-radius:11px;background:#fff;color:#143b68}
+.app-shell #view-project .share-strip[hidden]{display:none}
+.app-shell #view-project .share-strip summary{cursor:pointer;font-weight:700}
+.app-shell #view-project .share-strip .share-actions{margin-top:14px}
+.app-shell .source-history{margin-top:22px;padding-top:18px;border-top:1px solid rgba(20,59,104,.14)}
+.app-shell .source-history h3{margin:0 0 10px;color:#143b68;font-size:14px}
+.app-shell .source-history textarea{width:100%;margin-bottom:10px}
+.app-shell .history-row{display:block;width:100%;padding:9px 0;border:0;border-top:1px solid rgba(20,59,104,.12);background:transparent;color:#143b68;text-align:left;font-size:12px}
+.app-shell .history-row:hover{color:#4d7fb8;text-decoration:underline}
+.app-shell .requirement-item.superseded{opacity:.58}
+.app-shell .requirement-item.superseded strong{text-decoration:line-through}
+.app-shell .project-submission-summary{display:flex;align-items:center;gap:14px;padding:18px 22px;color:#143b68}
+.app-shell .project-submission-summary strong{font-size:17px}
+.app-shell .project-submission-summary span{font-size:12px}
+.app-shell .deliverable-add,.app-shell .deliverable-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 150px auto;gap:8px;align-items:center;padding:12px 0;border-top:1px solid rgba(20,59,104,.12)}
+.app-shell .deliverable-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) 130px auto}
+.app-shell .deliverable-row strong,.app-shell .deliverable-row small{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.app-shell .deliverable-row small{font-size:11px;color:#4d7fb8}
+.app-shell .deliverable-row input,.app-shell .deliverable-row select,.app-shell .deliverable-add input,.app-shell .deliverable-add select{width:100%;min-width:0}
+.app-shell .deliverable-file-actions{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.app-shell .deliverable-file-actions input{width:auto;max-width:240px;font-size:12px}
+.app-shell .submission-panel{margin-top:22px;padding:24px;color:#143b68}
+.app-shell .submission-panel h2{margin-top:0}
+.app-shell .submission-panel label{display:block;margin:12px 0;font-size:13px;font-weight:700}
+.app-shell .submission-panel label input{display:block;width:100%;margin-top:6px}
+.app-shell .submission-panel ul{padding-left:20px;font-size:13px;line-height:1.5}
+.source-history-dialog{width:min(820px,calc(100vw - 28px));padding:28px;color:#143b68}
+.source-history-dialog textarea{display:block;width:100%;margin-top:18px;resize:vertical}
+.source-history-dialog #download-source[hidden]{display:none!important}
+@media(max-width:640px){
+ .app-shell #view-overview .dashboard-hero-art{width:36%;opacity:.55}
+ .app-shell #view-overview .hero-copy{max-width:78%}
+ .app-shell #view-project .page-head{align-items:flex-start;flex-direction:column}
+ .app-shell #view-project .project-overview-stats{gap:8px}
+ .app-shell #view-project .project-overview-stats .panel{padding:14px}
+ .app-shell #view-project .project-overview-stats .panel span{font-size:11px}
+ .app-shell #view-project .project-overview-stats .panel strong{font-size:28px}
+ .app-shell #view-project .project-overview-links{grid-template-columns:1fr;gap:8px}
+ .app-shell .deliverable-add,.app-shell .deliverable-row{grid-template-columns:1fr}
+ .app-shell .project-submission-summary{align-items:flex-start;flex-direction:column}
+}
+
+/* Profile and sign out live together at the foot of the navigation. */
+.app-shell .sidebar .sidebar-bottom{display:block!important;margin-top:auto;width:100%;padding-top:16px;border-top:1px solid rgba(20,59,104,.12)}
+.app-shell .sidebar .user-chip{display:flex;align-items:center;gap:10px;width:100%;padding:0;border:0;min-width:0}
+.app-shell .sidebar .user-chip>div{min-width:0;flex:1}
+.app-shell .sidebar .user-chip strong,.app-shell .sidebar .user-chip small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-shell .sidebar .user-avatar{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:rgba(77,127,184,.18);color:#143b68;font-size:14px;font-weight:700}
+.app-shell .sidebar .logout-button{display:grid;place-items:center;flex:none;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:#143b68;cursor:pointer}
+.app-shell .sidebar .logout-button:hover,.app-shell .sidebar .logout-button:focus-visible{background:rgba(77,127,184,.12)}
+.app-shell .sidebar .logout-button .ui-icon{width:18px;height:18px;stroke-width:1.8}
+
+/* Project-aware assistant, available from every signed-in view. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.app-shell .assistant-toggle{position:fixed;right:24px;bottom:24px;z-index:30;display:grid;place-items:center;width:56px;height:56px;padding:0;border:0;border-radius:50%;background:#143b68;color:#fff;box-shadow:0 6px 18px rgba(20,59,104,.2);cursor:pointer}
+.app-shell .assistant-toggle:hover,.app-shell .assistant-toggle[aria-expanded="true"]{background:#4d7fb8}
+.app-shell .assistant-toggle .ui-icon{width:25px;height:25px;stroke-width:1.8}
+.app-shell .assistant-panel{position:fixed;right:24px;bottom:92px;z-index:30;display:flex;flex-direction:column;width:min(390px,calc(100vw - 32px));height:min(540px,calc(100dvh - 116px));min-height:280px;overflow:hidden;border:1px solid rgba(20,59,104,.15);border-radius:14px;background:#fff;color:#143b68;box-shadow:0 14px 40px rgba(20,59,104,.18)}
+.app-shell .assistant-panel[hidden]{display:none!important}
+.app-shell .assistant-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid rgba(20,59,104,.12)}
+.app-shell .assistant-header strong,.app-shell .assistant-header small{display:block}
+.app-shell .assistant-header strong{font-size:16px}
+.app-shell .assistant-header small{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;font-size:12px;color:#4d7fb8}
+.app-shell .assistant-header button{display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:0;border-radius:7px;background:transparent;color:#143b68;font-size:23px;cursor:pointer}
+.app-shell .assistant-header button:hover{background:rgba(77,127,184,.1)}
+.app-shell .assistant-messages{display:flex;flex-direction:column;align-items:flex-start;gap:12px;flex:1;min-height:0;overflow:auto;padding:18px}
+.app-shell .assistant-message{max-width:95%;padding:10px 12px;border-radius:10px;background:rgba(77,127,184,.1);color:#143b68;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.app-shell .assistant-message.user{align-self:flex-end;background:#4d7fb8;color:#fff}
+.app-shell .assistant-message p{margin:0;white-space:pre-wrap}
+.app-shell .assistant-references{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.app-shell .assistant-references button{max-width:100%;padding:5px 8px;border:1px solid rgba(20,59,104,.2);border-radius:6px;background:#fff;color:#143b68;font-size:11px;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.app-shell .assistant-references button:hover{border-color:#4d7fb8}
+.app-shell .assistant-suggestions{display:flex;gap:6px;overflow-x:auto;padding:0 14px 12px}
+.app-shell .assistant-suggestions button{flex:none;padding:6px 9px;border:1px solid rgba(20,59,104,.2);border-radius:6px;background:#fff;color:#143b68;font-size:11px;cursor:pointer}
+.app-shell .assistant-suggestions button:hover{background:rgba(77,127,184,.1)}
+.app-shell .assistant-suggestions button:disabled{opacity:.5;cursor:default}
+.app-shell .assistant-form{display:flex;gap:8px;padding:12px;border-top:1px solid rgba(20,59,104,.12)}
+.app-shell .assistant-form input{flex:1;min-width:0;height:38px;padding:0 10px;border:1px solid rgba(20,59,104,.22);border-radius:7px;background:#fff;color:#143b68;font-size:13px}
+.app-shell .assistant-form button{flex:none;padding:0 14px;border:0;border-radius:7px;background:#4d7fb8;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.app-shell .assistant-form button:disabled{opacity:.5;cursor:default}
+.app-shell :is(.assistant-toggle,.assistant-panel button,.assistant-panel input):focus-visible{outline:2px solid #143b68;outline-offset:2px}
+@media(max-width:780px){
+ .app-shell .assistant-toggle{right:16px;bottom:16px;width:52px;height:52px}
+ .app-shell .assistant-panel{right:12px;bottom:80px;width:calc(100vw - 24px);height:min(540px,calc(100dvh - 96px))}
+}
