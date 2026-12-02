@@ -1,8 +1,8 @@
 # The Lost Souls — Threadline
 
-A blue-and-white web app for university group projects, from assignment brief to final report check. Visitors first see a public introduction page, then choose to create an account or sign in. The workspace works on phone and desktop browsers. Team members share projects, tasks, evidence, comments, and document links; ILMUcode extracts requirements and reviews readable work against them.
+A light or dark web app for university group projects, from assignment brief to final report check. Visitors first see a public introduction page, then choose to create an account or sign in. The workspace works on phone and desktop browsers. Team members share projects, tasks, evidence, comments, and document links; ILMUcode extracts requirements and reviews readable work against them.
 
-The full product plan and validation criteria are in [MVP.md](MVP.md).
+The full product plan is in [MVP.md](MVP.md). For the isolated test startup, independent review loop, and release gates, see [implementation and acceptance](docs/IMPLEMENTATION-AND-QA.md).
 
 ## Run locally
 
@@ -22,17 +22,18 @@ Without a key, the project, task, and document workflows still work. AI buttons 
 ## What works in this build
 
 - Register, sign in, create multiple projects, and invite teammates through a project link.
-- Add a teacher account to one project. The teacher sees only tasks and document links explicitly shared by the group; assignment drafts, comments, requirements, and checks remain hidden.
+- Add a teacher to a single project. Preview and publish a read-only snapshot; changes only reach the teacher after a new publication. Revoke access from Teacher sharing.
 - Paste a brief or upload TXT, DOCX, PDF, PNG, JPG, or WEBP. Text PDFs and DOCX are parsed on the server; scanned pages and images use the configured ILMU vision model.
 - Ask ILMUcode to propose source-linked requirements, then confirm, edit, or add requirements manually.
 - Create tasks with an owner, optional participants, due date, blocker note, and status. Add evidence as text, a link, or an uploaded TXT/DOCX/PDF/image; discuss work in comments and resolve specific issues.
 - Save Word/OneDrive and Google Docs/Drive links in the project. Private links are **not** automatically read by AI.
-- Search tasks, see project activity and due-soon/overdue items, export task dates as `.ics`, and download a JSON snapshot of the current project view. There is no import/restore UI yet.
+- Search the project, see activity and upcoming work, export task dates as `.ics`, and download a team backup or a separate published teacher snapshot. There is no import/restore UI yet.
 - Save report versions as text or uploaded files, then ask ILMUcode for criterion-by-criterion checks with evidence, gaps, and uncertainty. Checks are marked stale when their requirement or source content changes.
+- Use the fixed Ask Threadline button from any signed-in screen to ask about the selected project's progress, blockers, or submission gaps. Answers use current project records and link back to tasks, issues, requirements, or the final check. Switching projects resets the conversation. Teachers only send explicitly shared task data to ILMUcode.
 
-The project creator can edit project details, remove members, and reset the invite code from Manage project. Members can reassign task owners from each task card. In-app reminders and calendar views are not built; the dashboard shows due items and the `.ics` export can add dates to a calendar.
+The project creator can edit project details, remove members, and reset the invite code from Manage project. Members can reassign task owners from each task card. The dashboard has project folders, all assignment deadlines, a month calendar, and upcoming task reminders; `.ics` export can add task dates to an external calendar.
 
-Data is stored in `data/threadline.sqlite3`, which Git ignores. Uploaded files are converted to extracted text; the original binary is not kept. Report checks record the text version they used. AI output needs human review and is not a grade.
+Local data is stored under the ignored `data` directory. Supported report and evidence uploads preserve the original file. A frozen ZIP captures the exact report and uploaded auxiliary files; external links are references rather than verified file copies. A recorded hand-in is not a university upload. AI output needs human review and is not a grade.
 
 For deployment, set `DATABASE_URL` to the Supabase PostgreSQL **Session pooler** URI (port 5432) in your host's secret environment settings. The server creates its own tables on first startup. Leave `DATABASE_URL` unset for local SQLite development. Keep the database password and the full URI out of Git and chat. Existing local SQLite data is not moved automatically into Supabase.
 
