@@ -1117,3 +1117,31 @@ body{background:var(--background)}
   #auth-screen.tl-auth .auth-card .auth-tabs button { min-height: 52px; }
   #auth-screen.tl-auth .auth-card .auth-tabs { margin-bottom: 22px; }
 }
+.app-shell #view-brief .content-grid{grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:clamp(28px,4vw,64px)}
+.app-shell #view-brief .panel-heading{margin-bottom:20px}
+.app-shell #view-brief .panel-heading p{margin-top:4px}
+[data-theme="dark"] .app-shell #view-brief .content-grid>.panel+.panel{padding-inline-start:clamp(24px,3vw,44px)}
+.app-shell #view-brief .source-preview{padding:0 0 22px;margin:0;border:0;border-bottom:1px solid var(--separator);border-radius:0;background:transparent;color:var(--text)}
+.app-shell #view-brief .brief-document-heading{display:flex;align-items:center;gap:14px;min-width:0}
+.app-shell #view-brief .brief-document-icon{display:grid;place-items:center;width:44px;height:52px;flex:none;border:1px solid var(--separator);border-radius:5px;color:var(--accent);font-size:24px}
+.app-shell #view-brief .brief-document-icon .ui-icon{width:23px;height:23px}
+.app-shell #view-brief .brief-document-heading>div{min-width:0;flex:1}
+.app-shell #view-brief .brief-document-kicker{display:block;margin-bottom:4px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.08em}
+.app-shell #view-brief .brief-document-heading strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;line-height:1.35}
+.app-shell #view-brief .brief-document-heading button{flex:none;min-height:40px}
+.app-shell #view-brief .source-preview p{max-width:70ch;margin:18px 0 0;color:var(--muted);font-size:14px;line-height:1.65}
+.app-shell #view-brief .brief-primary-action{display:flex;align-items:end;gap:18px;margin:22px 0 6px}
+.app-shell #view-brief .brief-primary-action .primary-button{min-height:46px;padding-inline:22px}
+.app-shell #view-brief .brief-source-choice{flex:1;min-width:180px}
+.app-shell #view-brief .brief-source-choice[hidden]{display:none}
+.app-shell #view-brief .brief-source-choice .field-label{display:block;margin-bottom:6px;color:var(--muted);font-size:12px}
+.app-shell #view-brief .brief-source-choice select{width:100%;min-height:46px}
+.app-shell #view-brief #brief-edit{margin-top:22px}
+.app-shell #view-brief #brief-edit>summary{color:var(--muted);font-weight:600}
+.app-shell #view-brief #brief-extraction{margin:8px 0 0;color:var(--muted);line-height:1.5}
+.app-shell #view-brief .requirements-panel .empty-state{text-align:left;padding:28px 0 22px;border-top:1px solid var(--separator)}
+.app-shell #view-brief .requirements-panel .empty-state p{max-width:34ch;line-height:1.55}
+.app-shell #view-brief .requirements-panel .empty-state button{margin-top:12px}
+.app-shell #view-brief:not(.has-brief) .brief-primary-action{display:none}
+@media(max-width:780px){.app-shell #view-brief .content-grid{grid-template-columns:1fr;gap:28px}[data-theme="dark"] .app-shell #view-brief .content-grid>.panel+.panel{padding-inline-start:0}}
+@media(max-width:560px){.app-shell #view-brief .brief-document-heading{flex-wrap:wrap}.app-shell #view-brief .brief-document-heading button{width:100%;justify-content:flex-start}.app-shell #view-brief .brief-primary-action{display:block}.app-shell #view-brief .brief-primary-action .primary-button{width:100%}.app-shell #view-brief .brief-source-choice{margin-top:14px}}
