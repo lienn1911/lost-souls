@@ -1060,27 +1060,27 @@ body{background:var(--background)}
 [data-theme="dark"] #landing-page#landing-page .landing-header .landing-signin { background: transparent !important; color: var(--landing-ink) !important; border-color: var(--landing-ink) !important; }
 [data-theme="dark"] #landing-page#landing-page .tl-hero .landing-cta { background: var(--landing-accent) !important; border-color: var(--landing-accent) !important; color: #fff !important; }
 
-/* Give sign-in one deliberate frame instead of leaving the form at the top of a wide canvas. */
+/* Keep sign-in centered without adding another container around the content. */
 .tl-auth {
   min-height: 100svh;
   grid-template-rows: auto minmax(0, 1fr);
 }
 .tl-auth .tl-auth-top { width: min(calc(100% - 48px), 1200px); }
 .tl-auth .tl-auth-form-side {
-  width: min(calc(100% - 48px), 1200px);
-  min-height: min(660px, calc(100svh - 132px));
+  width: min(calc(100% - 48px), 1080px);
+  min-height: 0;
   margin-block: auto;
-  padding: clamp(32px, 5vw, 72px);
+  padding: 28px 0;
   align-items: center;
-  border: 1px solid var(--separator);
-  border-radius: 12px;
-  background: var(--surface);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 .tl-auth .tl-auth-character { width: min(100%, 320px); height: auto; max-height: 320px; }
 @media (min-width: 820px) {
   .tl-auth .tl-auth-form-side {
     grid-template-columns: minmax(0, 360px) minmax(0, 420px);
-    justify-content: space-evenly;
+    justify-content: center;
     gap: clamp(32px, 5vw, 84px);
   }
 }
@@ -1098,5 +1098,5 @@ body{background:var(--background)}
 @media (max-width: 520px) {
   .tl-auth .tl-auth-top,
   .tl-auth .tl-auth-form-side { width: min(calc(100% - 32px), 1200px); }
-  .tl-auth .tl-auth-form-side { border: 0; background: transparent; padding: 18px 0 32px; }
+  .tl-auth .tl-auth-form-side { padding: 18px 0 32px; }
 }
