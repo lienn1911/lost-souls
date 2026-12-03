@@ -1076,7 +1076,7 @@ body{background:var(--background)}
   border-radius: 0;
   background: transparent;
 }
-.tl-auth .tl-auth-character { width: min(100%, 320px); height: auto; max-height: 320px; }
+.tl-auth .tl-auth-character { width: min(100%, clamp(320px, 24vw, 390px)); height: auto; max-height: 390px; }
 @media (min-width: 820px) {
   .tl-auth .tl-auth-form-side {
     grid-template-columns: repeat(2, minmax(0, 1fr));
