@@ -319,10 +319,34 @@ function renderBrief() {
   if ((current?.members || []).filter((m) => m.role !== 'teacher').length === 1) $('#task-owner').value = String(user?.id || '');
   $('#task-participants').innerHTML = (current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
 }
+function renderTaskCharts(tasks) {
+  const statusRows = [
+    {label:'Not started', key:'not-started'},
+    {label:'In progress', key:'in-progress'},
+    {label:'Blocked', key:'blocked'},
+    {label:'Submitted', key:'submitted'},
+  ].map((row) => ({...row, count:tasks.filter((task) => task.status === row.label).length}));
+  const submitted = statusRows[3].count;
+  const distribution = statusRows.map((row) => `${row.count} ${row.label.toLowerCase()}`).join(', ');
+  const statusChart = tasks.length
+    ? `<div class="task-status-bar" role="img" aria-label="Task status: ${distribution}">${statusRows.filter((row) => row.count).map((row) => `<span class="task-status-segment is-${row.key}" style="flex:${row.count}"></span>`).join('')}</div><div class="task-status-legend">${statusRows.map((row) => `<span><i class="is-${row.key}" aria-hidden="true"></i>${row.label}<strong>${row.count}</strong></span>`).join('')}</div>`
+    : '<p class="task-chart-empty">Add tasks to see the status breakdown.</p>';
+  const owners = (current?.members || []).filter((member) => member.role !== 'teacher').map((member) => ({
+    name:member.name, tasks:tasks.filter((task) => task.owner_id === member.id),
+  })).filter((row) => row.tasks.length);
+  const unassigned = tasks.filter((task) => !task.owner_id);
+  if (unassigned.length) owners.push({name:'Unassigned', tasks:unassigned});
+  const ownerChart = owners.length ? owners.map((row) => {
+    const done = row.tasks.filter((task) => task.status === 'Submitted').length;
+    return `<div class="task-owner-row"><div class="task-owner-label"><strong>${escapeHtml(row.name)}</strong><span>${done} / ${row.tasks.length} submitted</span></div><div class="task-owner-track" role="progressbar" aria-label="${escapeHtml(row.name)}: submitted tasks" aria-valuemin="0" aria-valuemax="${row.tasks.length}" aria-valuenow="${done}"><span style="width:${(done / row.tasks.length * 100).toFixed(1)}%"></span></div></div>`;
+  }).join('') : '<p class="task-chart-empty">Assign an owner to see each person’s progress.</p>';
+  $('#task-visuals').innerHTML = `<div class="task-chart"><div class="task-chart-heading"><h2>Task status</h2><p>${submitted} of ${tasks.length} submitted</p></div>${statusChart}</div><div class="task-chart task-owner-chart"><div class="task-chart-heading"><h2>Assigned work</h2><p>Submitted tasks by owner</p></div>${ownerChart}</div>`;
+}
 function renderTasks() {
   const openTaskIds = new Set([...document.querySelectorAll('#task-list .task-card:has(details[open])')].map((card) => card.id));
   const tasks = current?.tasks || [];
   $('#task-count-all').textContent = tasks.length; $('#task-count-working').textContent = tasks.filter((t) => t.status === 'In progress').length; $('#task-count-blocked').textContent = tasks.filter((t) => t.status === 'Blocked' || !t.owner_name || current?.issues?.some((issue) => issue.task_id === t.id && !issue.resolved)).length;
+  renderTaskCharts(tasks);
   const query = $('#task-search').value.trim().toLowerCase();
   const visible = query ? tasks.filter((t) => `${t.title} ${t.evidence || ''} ${t.owner_name || ''}`.toLowerCase().includes(query)) : tasks;
   $('#task-list').innerHTML = visible.length ? visible.map((t) => {
