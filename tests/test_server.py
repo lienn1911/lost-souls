@@ -334,6 +334,20 @@ class ApiFlow(unittest.TestCase):
             self.assertNotIn(key, str(caught.exception.detail))
             self.assertEqual(caught.exception.status_code, 502)
 
+    def test_competition_flash_returns_structured_text_without_provider_json_flag(self):
+        import httpx
+        real_client = httpx.AsyncClient
+        def provider(request):
+            data = json.loads(request.content)
+            self.assertEqual(data["model"], "ilmu-glm-5.3-flash")
+            self.assertNotIn("response_format", data)
+            self.assertIn("JSON object", data["messages"][0]["content"])
+            return httpx.Response(200, json={"choices": [{"message": {"content": chr(96)*3 + 'json\n{"items": []}\n' + chr(96)*3}}]})
+        with patch.dict(server.os.environ, {"ILMU_API_KEY": "fixture-test-token"}), patch.object(
+            server.httpx, "AsyncClient", side_effect=lambda **kw: real_client(transport=httpx.MockTransport(provider), **kw)
+        ):
+            self.assertEqual(asyncio.run(server.ilmu([], model="ilmu-glm-5.3-flash")), {"items": []})
+
     def test_document_extraction(self):
         docx = io.BytesIO()
         with zipfile.ZipFile(docx, "w") as archive:

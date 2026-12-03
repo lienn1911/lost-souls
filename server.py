@@ -42,7 +42,7 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "")
 DATABASE_SCHEMA = os.environ.get("DATABASE_SCHEMA", "")
 MAX_FILE = 10 * 1024 * 1024
 API_BASE = os.environ.get("ILMU_API_BASE", "https://api.ilmu.ai/v1").rstrip("/")
-TEXT_MODEL = os.environ.get("ILMU_TEXT_MODEL", "nemo-super")
+TEXT_MODEL = os.environ.get("ILMU_TEXT_MODEL", "ilmu-glm-5.3-flash").strip()
 VISION_MODEL = os.environ.get("ILMU_VISION_MODEL", "ilmu-glm-5.3-flash")
 app = FastAPI(title="Threadline")
 
@@ -416,15 +416,28 @@ async def ilmu(messages, model=TEXT_MODEL, json_mode=True):
         raise HTTPException(503, "ILMU_API_KEY is not configured on the server")
     if any(char.isspace() for char in key):
         raise HTTPException(503, "ILMUcode configuration is invalid. Ask the project administrator to check it.")
+    flash_prompt_mode = json_mode and model == "ilmu-glm-5.3-flash"
+    if flash_prompt_mode:
+        # The competition model handles chat prompts. Do not require a provider-specific JSON mode.
+        messages = [{"role": "system", "content": "Return only the requested JSON object, no explanations and no code fences."}, *messages]
     payload = {"model": model, "messages": messages, "temperature": 0.2, "max_tokens": 2500}
-    if json_mode:
+    if json_mode and not flash_prompt_mode:
         payload["response_format"] = {"type": "json_object"}
     try:
         async with httpx.AsyncClient(timeout=90) as client:
             response = await client.post(f"{API_BASE}/chat/completions", headers={"Authorization": f"Bearer {key}"}, json=payload)
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
-            return json.loads(content) if json_mode else content
+        if not json_mode:
+            return content
+        if flash_prompt_mode and isinstance(content, str):
+            block = re.fullmatch(r"\s*`{3}(?:json)?\s*(.*?)\s*`{3}\s*", content, flags=re.I | re.S)
+            if block:
+                content = block.group(1)
+        result = json.loads(content)
+        if not isinstance(result, dict):
+            raise ValueError("Expected a single JSON object")
+        return result
     except httpx.TimeoutException:
         raise HTTPException(504, "ILMUcode took too long to respond. Try again.") from None
     except httpx.HTTPStatusError as exc:
