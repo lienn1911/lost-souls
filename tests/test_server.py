@@ -2,6 +2,7 @@
 import os
 import json
 import asyncio
+import hashlib
 import io
 import secrets
 import zipfile
@@ -760,13 +761,16 @@ class GoogleLoginFlow(unittest.TestCase):
         self.settings.start()
         self.addCleanup(self.settings.stop)
 
-    def begin(self, mode="login"):
-        response = self.client.get(f"/api/auth/google/start?mode={mode}", follow_redirects=False)
+    def begin(self, mode="login", invite=""):
+        url = f"/api/auth/google/start?mode={mode}"
+        if invite:
+            url += f"&invite={invite}"
+        response = self.client.get(url, follow_redirects=False)
         self.assertEqual(response.status_code, 303)
         return parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
 
-    def finish(self, state, email, subject):
-        claims = {"iss": "https://accounts.google.com", "sub": subject, "email": email, "email_verified": True, "name": "Google Student"}
+    def finish(self, state, email, subject, identity=None):
+        claims = identity or {"iss": "https://accounts.google.com", "sub": subject, "email": email, "email_verified": True, "name": "Google Student"}
         with patch.object(server.httpx, "AsyncClient", self.TokenClient), patch.object(server, "verify_google_identity", return_value=claims):
             return self.client.get(f"/api/auth/google/callback?state={state}&code=auth-code", follow_redirects=False)
 
@@ -794,6 +798,83 @@ class GoogleLoginFlow(unittest.TestCase):
         self.client.post("/api/auth/logout").raise_for_status()
         self.assertEqual(self.finish(self.begin(), email, "google-sub-" + email).status_code, 303)
         self.assertEqual(self.client.get("/api/auth/me").json()["id"], existing_id)
+
+    def test_state_cookie_mismatch_rejected(self):
+        self.begin()
+        response = self.finish("attacker-state-value", f"mismatch-{secrets.token_hex(4)}@gmail.com", "sub-x")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("state did not match", response.json()["detail"])
+        # a callback with no state cookie at all is rejected as well
+        plain = TestClient(server.app)
+        self.assertEqual(plain.get("/api/auth/google/callback?state=x&code=c", follow_redirects=False).status_code, 400)
+
+    def test_state_expiry_rejected(self):
+        email = f"expired-{secrets.token_hex(6)}@gmail.com"
+        state = self.begin()
+        with server.database() as db:
+            db.execute("UPDATE oauth_states SET expires_at=? WHERE state_hash=?", (server.now() - 1, hashlib.sha256(state.encode()).hexdigest()))
+        self.assertEqual(self.finish(state, email, "sub-expired").status_code, 400)
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+
+    def test_state_replay_rejected(self):
+        email = f"replay-{secrets.token_hex(6)}@gmail.com"
+        state = self.begin()
+        self.assertEqual(self.finish(state, email, "sub-replay").status_code, 303)
+        first_id = self.client.get("/api/auth/me").json()["id"]
+        self.client.post("/api/auth/logout").raise_for_status()
+        # replaying the same state with a fresh code fails and issues no session
+        self.assertEqual(self.finish(state, email, "sub-replay").status_code, 400)
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+        # and the account is still reachable only through a fresh state
+        self.assertEqual(self.finish(self.begin(), email, "sub-replay").status_code, 303)
+        self.assertEqual(self.client.get("/api/auth/me").json()["id"], first_id)
+
+    def test_invalid_nonce_rejected(self):
+        email = f"nonce-{secrets.token_hex(6)}@gmail.com"
+        state = self.begin()
+        with server.database() as db:
+            stored_nonce = db.execute("SELECT nonce FROM oauth_states WHERE state_hash=?", (hashlib.sha256(state.encode()).hexdigest(),)).fetchone()["nonce"]
+        # the verifier server-side rejects whenever the token nonce differs from the state nonce
+        def mismatched(token, client_id, nonce):
+            self.assertEqual(nonce, stored_nonce)
+            raise ValueError("Invalid Google identity")
+        with patch.object(server.httpx, "AsyncClient", self.TokenClient), patch.object(server, "verify_google_identity", mismatched):
+            response = self.client.get(f"/api/auth/google/callback?state={state}&code=auth-code", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("auth_error=google_failed", response.headers["location"])
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+
+    def test_link_mode_with_different_email_rejected(self):
+        email = f"owner-{secrets.token_hex(6)}@gmail.com"
+        other = f"other-{secrets.token_hex(6)}@gmail.com"
+        self.client.post("/api/auth/register", json={"name": "Owner", "email": email, "password": "long-password-1"}).raise_for_status()
+        response = self.finish(self.begin("link"), other, "sub-other")
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("matching Threadline account", response.json()["detail"])
+        self.assertFalse(self.client.get("/api/auth/me").json()["google_connected"])
+
+    def test_invite_survives_google_sign_in_and_failure(self):
+        owner = TestClient(server.app)
+        owner.post("/api/auth/register", json={"name": "Inviter", "email": f"inviter-{secrets.token_hex(5)}@example.com", "password": "long-password-1"}).raise_for_status()
+        project_id = owner.post("/api/projects", json={"name": "Invite project"}).json()["id"]
+        invite_code = owner.get(f"/api/projects/{project_id}").json()["invite_code"]
+        email = f"invited-{secrets.token_hex(6)}@gmail.com"
+        # success path: invite param rides along and lands in the redirect
+        state = self.begin(invite=invite_code)
+        response = self.finish(state, email, "sub-invited")
+        self.assertEqual(response.status_code, 303)
+        self.assertIn(f"invite={invite_code}", response.headers["location"])
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 200)
+        # not yet a member: joining happens client-side from the ?invite= URL
+        self.assertEqual(self.client.get(f"/api/projects/{project_id}").status_code, 403)
+        self.client.post("/api/auth/logout").raise_for_status()
+        # failed sign-in path: invite param is preserved in the error redirect
+        state2 = self.begin(invite=invite_code)
+        with patch.object(server.httpx, "AsyncClient", self.TokenClient), patch.object(server, "verify_google_identity", side_effect=ValueError("bad token")):
+            failed = self.client.get(f"/api/auth/google/callback?state={state2}&code=auth-code", follow_redirects=False)
+        self.assertEqual(failed.status_code, 303)
+        self.assertIn("google_failed", failed.headers["location"])
+        self.assertIn(f"invite={invite_code}", failed.headers["location"])
 
 
 if __name__ == "__main__":

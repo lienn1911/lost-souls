@@ -30,6 +30,12 @@ Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in the
 
 New users can create a Threadline account with Google. Existing email/password users must sign in once and choose **Connect Google** in the sidebar before using it to sign in. Matching email addresses alone do not automatically merge accounts, because Threadline's older password sign-up did not verify email ownership. Google identities are matched by Google’s stable `sub` ID. Team projects and memberships remain on the same Threadline account after linking. The app requests no Google Drive or Microsoft document access.
 
+## Microsoft sign-in
+
+Register a Web app in Microsoft Entra for organizational and personal accounts. Add the exact redirect URL: locally `http://localhost:8000/api/auth/microsoft/callback`, on Render `https://threadline-re40.onrender.com/api/auth/microsoft/callback`. Set `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` (the secret value, not its ID), and `MICROSOFT_REDIRECT_URI` in the server environment. The sign-in button is hidden until configured. School tenants may require administrator approval.
+
+Sign in through your existing Threadline method, open **My profile**, then choose **Connect Microsoft**. Afterwards you can sign in with that Microsoft account. New users first create a Threadline account; Microsoft does not create one automatically or merge accounts based on email. This setup only requests sign-in identity, not access to Outlook or OneDrive files.
+
 ## What works in this build
 
 - Register, sign in with email/password or Google, create multiple projects, and invite teammates through a project link. Google sign-in requires the server credentials above.

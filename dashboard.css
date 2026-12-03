@@ -630,6 +630,7 @@
  .app-shell .report-actions{align-items:stretch;flex-direction:column}
  .app-shell .report-actions button{width:100%}
 }
+
 .task-visuals{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;margin:22px 0 28px}
 .task-chart{min-width:0;border-top:1px solid var(--separator,#d5d8df);padding-top:14px}
 .task-chart-heading{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:18px}

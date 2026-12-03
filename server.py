@@ -401,7 +401,7 @@ def auth(token: str | None):
     if not token:
         raise HTTPException(401, "Sign in required")
     with database() as db:
-        row = db.execute("SELECT u.id,u.name,u.email,EXISTS(SELECT 1 FROM user_identities gi WHERE gi.user_id=u.id AND gi.provider='google') AS google_connected FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?", (hashlib.sha256(token.encode()).hexdigest(), now())).fetchone()
+        row = db.execute("SELECT u.id,u.name,u.email,EXISTS(SELECT 1 FROM user_identities gi WHERE gi.user_id=u.id AND gi.provider='google') AS google_connected,EXISTS(SELECT 1 FROM user_identities mi WHERE mi.user_id=u.id AND mi.provider='microsoft') AS microsoft_connected FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?", (hashlib.sha256(token.encode()).hexdigest(), now())).fetchone()
     if not row:
         raise HTTPException(401, "Session expired")
     return row_dict(row)
@@ -683,8 +683,8 @@ async def google_callback(state: str = "", code: str = "", error: str = "", thre
     if not state or not threadline_google_state or not hmac.compare_digest(state, threadline_google_state):
         raise HTTPException(400, "Google sign-in state did not match. Please try again")
     with database() as db:
-        row = db.execute("SELECT nonce,mode,user_id,invite,expires_at FROM oauth_states WHERE state_hash=?", (hashlib.sha256(state.encode()).hexdigest(),)).fetchone()
-        db.execute("DELETE FROM oauth_states WHERE state_hash=?", (hashlib.sha256(state.encode()).hexdigest(),))
+        row = db.execute("SELECT nonce,mode,user_id,invite,expires_at FROM oauth_states WHERE state_hash=? AND mode IN ('login','link')", (hashlib.sha256(state.encode()).hexdigest(),)).fetchone()
+        db.execute("DELETE FROM oauth_states WHERE state_hash=? AND mode IN ('login','link')", (hashlib.sha256(state.encode()).hexdigest(),))
     if not row or row["expires_at"] < now():
         raise HTTPException(400, "Google sign-in expired. Please try again")
     if error or not code:
@@ -731,6 +731,112 @@ async def google_callback(state: str = "", code: str = "", error: str = "", thre
     destination = "/?google_linked=1" if row["mode"] == "link" else "/?" + urlencode({"invite": row["invite"]}) if row["invite"] else "/"
     response = RedirectResponse(destination, status_code=303)
     response.delete_cookie("threadline_google_state", path="/api/auth/google/callback")
+    set_session(response, user_id)
+    return response
+
+
+MICROSOFT_AUTHORITY = "https://login.microsoftonline.com"
+MICROSOFT_ISSUER_TEMPLATE = MICROSOFT_AUTHORITY + "/{tenantid}/v2.0"
+
+
+def microsoft_settings():
+    client_id, secret, uri = (os.environ.get(key, "").strip() for key in ("MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "MICROSOFT_REDIRECT_URI"))
+    if not all((client_id, secret, uri)):
+        raise HTTPException(503, "Microsoft sign-in is not configured yet")
+    url = urlsplit(uri)
+    if (url.scheme != "https" and not (url.scheme == "http" and url.hostname in {"localhost", "127.0.0.1"})) or not url.hostname or url.path != "/api/auth/microsoft/callback" or url.query or url.fragment or url.username or url.password:
+        raise HTTPException(503, "Microsoft sign-in has an invalid callback URL")
+    return client_id, secret, uri
+
+
+async def verify_microsoft_identity(token, client_id, nonce, client):
+    import jwt
+    header = jwt.get_unverified_header(token)
+    if header.get("alg") != "RS256" or not isinstance(header.get("kid"), str):
+        raise ValueError("Invalid Microsoft token header")
+    unverified = jwt.decode(token, options={"verify_signature": False})
+    tenant = unverified.get("tid")
+    if not isinstance(tenant, str) or not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", tenant):
+        raise ValueError("Invalid Microsoft tenant")
+    issuer = MICROSOFT_ISSUER_TEMPLATE.replace("{tenantid}", tenant)
+    if unverified.get("iss") != issuer:
+        raise ValueError("Invalid Microsoft issuer")
+    response = await client.get(MICROSOFT_AUTHORITY + "/common/discovery/v2.0/keys")
+    response.raise_for_status()
+    matches = [key for key in response.json()["keys"] if key.get("kid") == header["kid"] and key.get("kty") == "RSA" and key.get("issuer") in {issuer, MICROSOFT_ISSUER_TEMPLATE}]
+    if len(matches) != 1:
+        raise ValueError("Microsoft signing key did not match")
+    claims = jwt.decode(token, jwt.PyJWK.from_dict(matches[0], algorithm="RS256").key, algorithms=["RS256"], audience=client_id, issuer=issuer, options={"require": ["exp", "iat", "iss", "sub", "aud", "tid", "nonce"]})
+    if claims.get("tid") != tenant or not isinstance(claims.get("nonce"), str) or not hmac.compare_digest(claims["nonce"], nonce) or not isinstance(claims.get("sub"), str) or not claims["sub"]:
+        raise ValueError("Invalid Microsoft identity")
+    return tenant + ":" + claims["sub"]
+
+
+@app.get("/api/auth/microsoft/start")
+def microsoft_start(mode: str = "login", invite: str = "", threadline_session: str | None = Cookie(None)):
+    client_id, _, uri = microsoft_settings()
+    if mode not in {"login","link"} or (invite and not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", invite)):
+        raise HTTPException(400, "Invalid Microsoft sign-in request")
+    user_id = auth(threadline_session)["id"] if mode == "link" else None
+    state, nonce, verifier = (secrets.token_urlsafe(32) for _ in range(3))
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    with database() as db:
+        db.execute("DELETE FROM oauth_states WHERE expires_at<?", (now(),))
+        db.execute("INSERT INTO oauth_states(state_hash,nonce,mode,user_id,invite,expires_at) VALUES(?,?,?,?,?,?)", (hashlib.sha256(state.encode()).hexdigest(), nonce + ":" + verifier, "microsoft:" + mode, user_id, invite, now() + 600))
+    query = urlencode(dict(client_id=client_id, redirect_uri=uri, response_type="code", scope="openid profile", state=state, nonce=nonce, code_challenge=challenge, code_challenge_method="S256", prompt="select_account"))
+    response = RedirectResponse(MICROSOFT_AUTHORITY + "/common/oauth2/v2.0/authorize?" + query, status_code=303)
+    response.set_cookie("threadline_microsoft_state", state, httponly=True, secure=os.environ.get("THREADLINE_SECURE_COOKIE") == "1", samesite="lax", max_age=600, path="/api/auth/microsoft/callback")
+    return response
+
+
+@app.get("/api/auth/microsoft/callback")
+async def microsoft_callback(state: str = "", code: str = "", error: str = "", threadline_microsoft_state: str | None = Cookie(None), threadline_session: str | None = Cookie(None)):
+    import jwt
+    client_id, secret, uri = microsoft_settings()
+    if not state or not threadline_microsoft_state or not hmac.compare_digest(state, threadline_microsoft_state):
+        raise HTTPException(400, "Microsoft sign-in state did not match. Please try again")
+    hashed = hashlib.sha256(state.encode()).hexdigest()
+    with database() as db:
+        row = db.execute("SELECT nonce,mode,user_id,invite,expires_at FROM oauth_states WHERE state_hash=? AND mode IN ('microsoft:login','microsoft:link')", (hashed,)).fetchone()
+        consumed = db.execute("DELETE FROM oauth_states WHERE state_hash=? AND mode IN ('microsoft:login','microsoft:link')", (hashed,)).rowcount
+    if not row or not consumed or row["expires_at"] < now():
+        raise HTTPException(400, "Microsoft sign-in expired. Please try again")
+    def back(**params):
+        if row["invite"]:
+            params["invite"] = row["invite"]
+        response = RedirectResponse("/?" + urlencode(params) if params else "/", status_code=303)
+        response.delete_cookie("threadline_microsoft_state", path="/api/auth/microsoft/callback")
+        return response
+    if error or not code:
+        return back(auth_error="microsoft_cancelled")
+    nonce, verifier = row["nonce"].split(":", 1)
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            token = await client.post(MICROSOFT_AUTHORITY + "/common/oauth2/v2.0/token", data={"code": code, "client_id": client_id, "client_secret": secret, "redirect_uri": uri, "grant_type": "authorization_code", "code_verifier": verifier})
+            token.raise_for_status()
+            subject = await verify_microsoft_identity(token.json()["id_token"], client_id, nonce, client)
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, jwt.PyJWTError):
+        return back(auth_error="microsoft_failed")
+    linking = row["mode"] == "microsoft:link"
+    if linking:
+        try:
+            user_id = auth(threadline_session)["id"]
+        except HTTPException:
+            return back(auth_error="microsoft_link_required")
+        if user_id != row["user_id"]:
+            return back(auth_error="microsoft_link_required")
+    with database() as db:
+        found = db.execute("SELECT user_id FROM user_identities WHERE provider='microsoft' AND subject=?", (subject,)).fetchone()
+        if linking:
+            db.execute("INSERT OR IGNORE INTO user_identities(provider,subject,user_id,created_at) VALUES('microsoft',?,?,?)", (subject, user_id, now()))
+            found = db.execute("SELECT user_id FROM user_identities WHERE provider='microsoft' AND subject=?", (subject,)).fetchone()
+            if not found or found["user_id"] != user_id:
+                return back(auth_error="microsoft_link_conflict")
+        elif not found:
+            return back(auth_error="microsoft_link_required")
+        else:
+            user_id = found["user_id"]
+    response = back(**({"microsoft_linked": "1"} if linking else {}))
     set_session(response, user_id)
     return response
 
@@ -1834,6 +1940,7 @@ def health():
         "ok": True,
         "ilmu_configured": bool(os.environ.get("ILMU_API_KEY", "").strip()),
         "google_login_configured": bool(os.environ.get("GOOGLE_CLIENT_ID", "").strip() and os.environ.get("GOOGLE_CLIENT_SECRET", "").strip() and os.environ.get("GOOGLE_REDIRECT_URI", "").strip()),
+        "microsoft_login_configured": all(os.environ.get(k, "").strip() for k in ("MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "MICROSOFT_REDIRECT_URI")),
         "database_backend": "postgresql" if DATABASE_URL else "sqlite",
     }
 

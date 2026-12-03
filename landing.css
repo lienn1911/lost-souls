@@ -482,6 +482,44 @@
 
 /* Compact shared controls and independent review views. */
 .theme-toggle[hidden],.main-nav .nav-item[hidden]{display:none!important}
+.app-shell .sidebar .sidebar-assistant[hidden]{display:none!important}
+.app-shell.is-new-workspace:not([hidden]){display:block!important;min-height:100dvh;background:#101010!important}
+.app-shell.is-new-workspace .sidebar,.app-shell.is-new-workspace .main-wrap{display:none!important}
+.app-shell .welcome-screen[hidden]{display:none!important}
+.app-shell .welcome-screen{--welcome-content-width:1540px;--welcome-gutter:96px;min-height:100dvh;background:#101010;color:#fff;padding:0 0 56px}
+.app-shell .welcome-header{width:min(calc(100% - var(--welcome-gutter)),var(--welcome-content-width));margin:auto;min-height:72px;border-bottom:1px solid #414141;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.app-shell .welcome-header strong{font-size:21px;letter-spacing:-.03em}
+.app-shell .welcome-header>div{display:flex;align-items:center;gap:8px;color:#bcbcbc;font-size:13px}
+.app-shell .welcome-header #welcome-name{margin-right:8px}
+.app-shell .welcome-header button{width:40px;height:40px;min-height:40px;border:1px solid #4b4b4b;border-radius:8px;background:#242424;color:#fff;display:grid;place-items:center;cursor:pointer}
+.app-shell .welcome-header button:hover{border-color:#dfff00;color:#dfff00}
+.app-shell .welcome-header button .ui-icon{width:19px;height:19px}
+.app-shell .topbar .workspace-name:has(#project-switcher:not([hidden])){position:relative;width:min(280px,45vw);max-width:280px;min-width:0;flex:0 1 280px;padding:0}
+.app-shell .topbar .workspace-name:has(#project-switcher:not([hidden]))::after{content:"";position:absolute;right:16px;top:50%;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.app-shell .topbar #project-switcher:not([hidden]){display:block;width:100%;min-width:0;min-height:40px;appearance:none;padding:0 36px 0 14px!important;border:1px solid #737373!important;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer}
+.app-shell .topbar #project-switcher:not([hidden]):hover{border-color:#dfff00!important}
+@media(max-width:560px){.app-shell .topbar .workspace-name:has(#project-switcher:not([hidden])){width:min(200px,48vw);flex:1 1 auto}}
+#project-dialog .required-mark{color:currentColor;font-weight:700}
+[data-theme="dark"] #project-dialog .required-mark{color:#fff!important}
+.app-shell .welcome-content{width:min(calc(100% - var(--welcome-gutter)),var(--welcome-content-width));margin:clamp(64px,10vh,112px) auto 0}
+.app-shell .welcome-content h1{color:#fff;font-size:clamp(38px,5vw,64px);line-height:1.06;letter-spacing:-.055em;margin:0 0 16px}
+.app-shell .welcome-intro{color:#c8c8c8;font-size:17px;line-height:1.5;margin:0}
+.app-shell .welcome-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:40px}
+.app-shell .welcome-card{border:1px solid #4b4b4b;border-radius:14px;background:#242424;min-height:288px;padding:28px;display:flex;flex-direction:column;align-items:flex-start}
+.app-shell .welcome-create{border-color:#777}
+.app-shell .welcome-card-icon{width:38px;height:38px;border-radius:9px;background:#383838;color:#dfff00;display:grid;place-items:center;margin-bottom:24px}
+.app-shell .welcome-card-icon .ui-icon{width:20px;height:20px}
+.app-shell .welcome-card h2{color:#fff;font-size:24px;letter-spacing:-.035em;margin:0 0 8px}
+.app-shell .welcome-card p{color:#c3c3c3;margin:0 0 28px;font-size:14px}
+.app-shell .welcome-card .primary-button{margin-top:auto;background:#dfff00;color:#111;border-radius:8px;min-height:44px}
+.app-shell .welcome-card .primary-button:hover{background:#c7e500;color:#111}
+.app-shell .welcome-card form{width:100%;margin-top:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:end}
+.app-shell .welcome-card label{grid-column:1/-1;font-size:12px;color:#ddd}
+.app-shell .welcome-card input{min-width:0;min-height:44px;width:100%;border:1px solid #737373;border-radius:8px;background:#171717;color:#fff;padding:0 12px;font:inherit}
+.app-shell .welcome-card input::placeholder{color:#aaa}
+.app-shell .welcome-card .secondary-button{min-height:44px;background:#fff;color:#111;border-radius:8px;width:max-content;margin:0}
+@media(max-width:700px){.app-shell .welcome-screen{--welcome-gutter:0px;padding:0 20px 44px}.app-shell .welcome-header{min-height:64px}.app-shell .welcome-content{margin-top:52px}.app-shell .welcome-actions{grid-template-columns:1fr;margin-top:28px}.app-shell .welcome-card{min-height:240px;padding:24px}.app-shell .welcome-intro{font-size:15px}}
+@media(max-width:360px){.app-shell .welcome-card form{grid-template-columns:1fr}.app-shell .welcome-card label{grid-column:1}}
 .project-search-trigger{width:36px;height:36px;flex-basis:36px}
 .workflow-dialog{width:min(560px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto}
 .workflow-dialog>input,.workflow-dialog :is(select,textarea){width:100%;min-width:0}
@@ -849,11 +887,10 @@ body{background:var(--background)}
 .tl-auth .auth-card #auth-submit{margin-top:20px}
 .tl-auth .auth-google-divider{display:flex;align-items:center;gap:12px;margin:18px 0 14px;color:#8a95a5;font-size:13px;text-align:center}
 .tl-auth .auth-google-divider::before,.tl-auth .auth-google-divider::after{content:"";flex:1;height:1px;background:#404750}
-.tl-auth .auth-google-button{display:flex;align-items:center;justify-content:center;min-height:52px;border:1px solid #747b86;border-radius:8px;color:inherit;text-decoration:none;font-size:15px;font-weight:700}
-.tl-auth .auth-google-button:hover{background:#ffffff12}
+.tl-auth .auth-google-button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border:1px solid #747b86;border-radius:8px;color:inherit;text-decoration:none;font-size:15px;font-weight:700}
+.tl-auth .auth-google-button>svg{flex:none}.tl-auth .auth-google-button:hover{background:#ffffff12}
 .tl-auth .auth-google-button[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
 .tl-auth #google-login-note{margin:8px 0 0}
-.google-connect-link{display:block;margin:8px 14px 14px;color:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px}
 
 
 /* Auth art stays decorative and never competes with the account form. */
@@ -1074,7 +1111,7 @@ body{background:var(--background)}
 }
 .tl-auth .tl-auth-top { width: min(calc(100% - 96px), 1540px); }
 .tl-auth .tl-auth-form-side {
-  width: min(calc(100% - 96px), 1540px);
+  width: min(calc(100% - 96px), 1260px);
   min-height: 0;
   margin-block: auto;
   padding: 28px 0;
@@ -1082,14 +1119,16 @@ body{background:var(--background)}
   border: 0;
   border-radius: 0;
   background: transparent;
+  transform: translateY(-24px);
 }
-.tl-auth .tl-auth-character { width: min(100%, clamp(320px, 24vw, 390px)); height: auto; max-height: 390px; }
+.tl-auth .tl-auth-character { width: min(100%, clamp(360px, 27vw, 440px)); height: auto; max-height: 440px; }
 @media (min-width: 820px) {
   .tl-auth .tl-auth-form-side {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     justify-content: center;
-    gap: clamp(48px, 6vw, 120px);
+    gap: clamp(32px, 4vw, 56px);
   }
+  #auth-screen.tl-auth .auth-card { position: relative; top: 20px; }
 }
 @media (max-width: 819px) {
   .tl-auth .tl-auth-form-side {
@@ -1099,8 +1138,9 @@ body{background:var(--background)}
     gap: 16px;
     padding: 24px;
     margin-block: 20px auto;
+    transform: translateY(-16px);
   }
-  .tl-auth .tl-auth-character { width: min(100%, 120px); max-height: 120px; }
+  .tl-auth .tl-auth-character { width: min(100%, 152px); max-height: 152px; }
 }
 @media (max-width: 520px) {
   .tl-auth .tl-auth-top,
@@ -1117,6 +1157,189 @@ body{background:var(--background)}
   #auth-screen.tl-auth .auth-card .auth-tabs button { min-height: 52px; }
   #auth-screen.tl-auth .auth-card .auth-tabs { margin-bottom: 22px; }
 }
+
+/* Dark dashboard: readable headline and a clear secondary assistant action. */
+html[data-theme="dark"] .app-shell #view-overview .hero-card h2 {
+  color: var(--text) !important;
+}
+html[data-theme="dark"] .app-shell .sidebar .sidebar-assistant {
+  background: var(--raised) !important;
+  border: 1px solid var(--accent) !important;
+  color: var(--text) !important;
+}
+html[data-theme="dark"] .app-shell .sidebar .sidebar-assistant .ui-icon {
+  width: 21px;
+  height: 21px;
+  color: var(--accent) !important;
+  stroke-width: 2.2;
+}
+html[data-theme="dark"] .app-shell .sidebar .sidebar-assistant:is(:hover,[aria-expanded="true"]) {
+  background: var(--surface) !important;
+}
+
+/* Account settings are independent of the active project. */
+.app-shell .profile-entry{display:flex;align-items:center;gap:9px;min-height:44px;min-width:0;flex:1;padding:3px 5px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text);text-align:left}
+.app-shell .profile-entry:hover,.app-shell .profile-entry[aria-current=page]{border-color:var(--border,#4a4a4a);background:var(--raised,#282828)}
+.app-shell .profile-entry-copy{display:grid;min-width:0;gap:2px}
+.app-shell .profile-entry-copy strong{overflow:hidden;text-overflow:ellipsis}
+.app-shell .profile-entry-copy small{color:var(--muted,#b9b9b9)}
+.app-shell .topbar .profile-mobile-entry{display:none}
+.app-shell #view-profile{max-width:760px;color:var(--text)}
+.app-shell #view-profile .page-head{margin:14px 0 20px}
+.app-shell #view-profile .page-head h1{color:var(--text)}
+.app-shell #view-profile .page-head p,.app-shell .profile-panel p{color:var(--muted,#b9b9b9)}
+.app-shell .profile-panel{padding:clamp(16px,4vw,28px);border:1px solid var(--border,#4a4a4a);border-radius:12px;background:var(--surface,#282828)}
+.app-shell .profile-identity,.app-shell .profile-provider-info{display:flex;align-items:center;gap:12px;min-width:0}
+.app-shell .profile-avatar{display:grid;place-items:center;flex:none;width:48px;height:48px;font-size:18px}
+.app-shell .profile-panel :is(h2,h3,p){margin:0;overflow-wrap:anywhere}
+.app-shell .profile-identity h2{font-size:18px;line-height:1.4}
+.app-shell .profile-panel p{font-size:13px;line-height:1.55}
+.app-shell .profile-connections{margin-top:22px;padding-top:18px;border-top:1px solid var(--border,#4a4a4a)}
+.app-shell .profile-connections h2{font-size:14px;margin-bottom:14px}
+.app-shell .profile-provider{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.app-shell .profile-provider-info svg{flex:none}
+.app-shell .profile-provider-info h3{font-size:14px}
+.app-shell .profile-connect:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border:1px solid var(--border,#4a4a4a);border-radius:8px;color:var(--text);font-size:13px;font-weight:700;text-decoration:none}
+.app-shell .profile-connect:hover{border-color:var(--accent);color:var(--accent)}
+.app-shell .profile-provider .is-connected{color:#a2e6ac}
+.app-shell :is(.profile-entry,.profile-connect,.profile-mobile-entry):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:780px){
+ .app-shell .topbar .profile-mobile-entry{display:grid;place-items:center;width:36px;height:36px;min-height:36px;flex:0 0 36px;border:1px solid var(--border,#4a4a4a);background:var(--surface,#282828);color:var(--text)}
+}
+@media(max-width:420px){.app-shell .profile-connect:not([hidden]){width:100%}}
+
+@media(max-width:480px){.app-shell .welcome-header{gap:12px}.app-shell .welcome-header>div{gap:12px}.app-shell .welcome-header #welcome-name{display:none}.app-shell .welcome-header button{min-height:44px;white-space:nowrap}}
+
+.app-shell #profile-microsoft[hidden], .tl-auth #microsoft-login[hidden]{display:none!important}
+.app-shell .profile-provider-microsoft{margin-top:16px;padding-top:16px;border-top:1px solid var(--border,#4a4a4a)}
+.tl-auth .auth-microsoft-button:not([hidden]){margin-top:10px}
+
+/* A focused first step for the assignment brief. */
+.app-shell #view-brief:not(.has-brief){width:100%;max-width:none;margin-inline:0}
+.app-shell #view-brief:not(.has-brief) .content-grid{grid-template-columns:minmax(0,1fr);margin-top:28px}
+.app-shell #view-brief:not(.has-brief) :is(.requirements-panel,.flow-next,.form-panel>.button-row,.form-panel>details:not(#brief-edit),.form-panel>label[for="extract-source"],#extract-source,#brief-ai-status,#brief-extraction){display:none!important}
+.app-shell #view-brief:not(.has-brief) .form-panel .panel-heading p,.app-shell #view-brief:not(.has-brief) #brief-edit>summary{display:none}
+.app-shell #view-brief:not(.has-brief) #brief-edit{border:0;padding:0;margin:18px 0 0}
+.app-shell #view-brief .brief-editor{display:flex;flex-direction:column;align-items:stretch;gap:0;min-width:0}
+.app-shell #view-brief .brief-dropzone{display:grid;grid-template-columns:40px minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:18px;row-gap:5px;min-height:152px;padding:24px 30px;border:1px dashed var(--boundary);border-radius:10px;background:var(--surface);color:var(--text);text-align:left;cursor:pointer;transition:border-color .15s ease,background .15s ease}
+.app-shell #view-brief .brief-dropzone:is(:hover,.drag-over,.has-file){border-color:var(--accent);background:var(--surface)}
+.app-shell #view-brief .brief-dropzone:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.app-shell #view-brief .brief-dropzone>.ui-icon{grid-column:1;grid-row:1/3;width:30px;height:30px;color:var(--accent)}
+.app-shell #view-brief .brief-dropzone>strong{grid-column:2;grid-row:1;font-size:17px;line-height:1.3}
+.app-shell #view-brief .brief-dropzone>span{grid-column:2;grid-row:2;font-size:13px;color:var(--muted)}
+.app-shell #view-brief .brief-dropzone .upload-label{grid-column:3;grid-row:1/3;display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:44px;margin:0;padding:0 20px;border:1px solid var(--boundary);border-radius:8px;background:var(--field);color:var(--text);font-size:14px}
+html[data-theme="dark"] .app-shell #view-brief .brief-dropzone .upload-label{border-color:var(--boundary)!important;background:var(--field)!important;color:var(--text)!important}
+.app-shell #view-brief #brief-file-name{display:block;margin:10px 0 0;overflow-wrap:anywhere}
+.app-shell #view-brief #brief-file-name:empty{display:none}
+.app-shell #view-brief .brief-paste-option{margin-top:18px;padding-top:18px;border-top:1px solid var(--separator)}
+.app-shell #view-brief .brief-paste-option>.field-label{display:block;margin:0 0 8px;font-size:14px;color:var(--text)}
+.app-shell #view-brief #brief-input{height:180px;min-height:150px;max-height:50vh;margin-top:8px}
+.app-shell #view-brief .brief-save-row{display:flex;justify-content:flex-end;margin-top:20px}
+.app-shell #view-brief #save-brief{min-height:44px}
+.app-shell #view-brief .brief-reading-status{margin:10px 0;padding:12px 14px;border:1px solid var(--separator);border-radius:8px;background:var(--raised);color:var(--text);font-size:13px;line-height:1.5}
+.app-shell #view-brief .brief-reading-status[hidden]{display:none}
+.app-shell #view-brief .requirements-panel .empty-state{text-align:left;padding:20px 0;border-top:1px solid var(--separator)}
+.app-shell #view-brief .requirements-panel .empty-state strong{font-size:15px}
+.app-shell #view-brief .requirements-panel .empty-state p{font-size:13px;line-height:1.5;margin-top:6px}
+@media(max-width:560px){.app-shell #view-brief .brief-dropzone{grid-template-columns:1fr;grid-template-rows:auto;justify-items:start;min-height:0;padding:22px 18px;row-gap:9px}.app-shell #view-brief .brief-dropzone>:is(.ui-icon,strong,span,.upload-label){grid-column:1;grid-row:auto}.app-shell #view-brief .brief-dropzone .upload-label{margin-top:8px}.app-shell #view-brief .brief-save-row #save-brief{width:100%}}
+
+/* Desktop navigation can become an icon rail; mobile keeps its drawer. */
+.app-shell .sidebar-monogram,.app-shell .sidebar-collapse{display:none}
+@media(min-width:781px){
+ .app-shell .sidebar{padding-top:14px}
+ .app-shell .sidebar .brand{padding-right:50px}
+ .app-shell .sidebar .main-nav{margin-top:76px}
+ .app-shell .sidebar .sidebar-collapse{display:grid;place-items:center;position:absolute;top:18px;right:16px;width:36px;height:36px;border:1px solid var(--separator);border-radius:8px;background:transparent;color:var(--text);cursor:pointer}
+ .app-shell .sidebar .sidebar-collapse:hover{background:var(--raised);border-color:var(--accent)}
+ .app-shell .sidebar .sidebar-collapse .ui-icon{width:18px;height:18px}
+ .app-shell.sidebar-collapsed{grid-template-columns:76px minmax(0,1fr)}
+ .app-shell.sidebar-collapsed .sidebar{width:76px;padding-inline:12px}
+ .app-shell.sidebar-collapsed .sidebar .brand{justify-content:center;padding:0;margin-top:44px}
+ .app-shell.sidebar-collapsed .sidebar .brand>div{display:none}
+ .app-shell.sidebar-collapsed .sidebar .sidebar-monogram{display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:var(--raised);color:var(--accent);font-size:26px;font-weight:800}
+ .app-shell.sidebar-collapsed .sidebar .sidebar-collapse{right:20px;top:10px}
+ .app-shell.sidebar-collapsed .sidebar .sidebar-collapse .ui-icon{transform:rotate(180deg)}
+ .app-shell.sidebar-collapsed .sidebar .main-nav{margin-top:48px;gap:8px}
+ .app-shell.sidebar-collapsed .sidebar .nav-item{justify-content:center;padding:0;width:52px;height:48px}
+ .app-shell.sidebar-collapsed .sidebar .nav-label-text,.app-shell.sidebar-collapsed .sidebar .sidebar-assistant span,.app-shell.sidebar-collapsed .sidebar .profile-entry-copy{display:none}
+ .app-shell.sidebar-collapsed .sidebar .sidebar-assistant{justify-content:center;padding:0}
+ .app-shell.sidebar-collapsed .sidebar .user-chip{flex-direction:column;gap:4px}
+ .app-shell.sidebar-collapsed .sidebar .profile-entry{flex:0 0 auto;justify-content:center;width:52px;padding:0}
+ .app-shell.sidebar-collapsed .sidebar .logout-button{width:52px;height:44px}
+}
+
+/* Keep project actions visible without competing with the brief itself. */
+.app-shell .topbar .workspace-create{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border-radius:8px;line-height:1;font-size:13px;font-weight:700}
+.app-shell .topbar .workspace-create::before{content:none}
+.app-shell .topbar .workspace-create .new-project-icon{display:block;flex:none;width:17px;height:17px;color:inherit}
+.app-shell .topbar .workspace-create .new-project-label{display:block;font-size:13px!important;font-weight:700;letter-spacing:0;line-height:1.2;color:inherit!important;background:transparent!important}
+html[data-theme="dark"] .app-shell .topbar .workspace-create{border:1px solid var(--accent)!important;background:var(--accent)!important;color:var(--on-accent)!important}
+html[data-theme="dark"] .app-shell .topbar .workspace-create:hover{background:var(--accent-hover)!important;color:var(--on-accent)!important}
+html[data-theme="dark"] .app-shell .sidebar .sidebar-assistant{min-height:44px;border-color:var(--separator)!important;background:transparent!important;font-size:14px}
+html[data-theme="dark"] .app-shell .sidebar .sidebar-assistant:hover{border-color:var(--accent)!important;background:var(--raised)!important}
+@media(min-width:781px){.app-shell.sidebar-collapsed .sidebar .brand{padding-right:0}.app-shell.sidebar-collapsed .sidebar .sidebar-collapse{top:10px;right:20px}}
+
+/* Softer project navigation and steady hover states. */
+@media(min-width:781px){
+ .app-shell .sidebar .sidebar-collapse{border:0;background:transparent;border-radius:6px;width:32px;height:32px;right:14px;top:20px}
+ .app-shell .sidebar .sidebar-collapse:hover{border:0;background:var(--raised);color:var(--text)}
+ .app-shell.sidebar-collapsed .sidebar .sidebar-collapse{right:22px;top:12px}
+}
+.app-shell .topbar .workspace-name:has(#project-switcher:not([hidden])){width:min(250px,42vw);max-width:250px;flex-basis:250px}
+.app-shell .topbar #project-switcher:not([hidden]){min-height:38px;padding-left:13px!important;border-radius:6px;font-size:13px;font-weight:700}
+html[data-theme="dark"] .app-shell .topbar #project-switcher:not([hidden]){border-color:var(--separator)!important;background:var(--field)!important}
+html[data-theme="dark"] .app-shell .topbar #project-switcher:not([hidden]):hover{border-color:var(--boundary)!important;background:var(--surface)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row{border-color:var(--separator)!important;background:var(--surface)!important;box-shadow:none!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current{border-color:var(--boundary)!important;background:var(--surface)!important;box-shadow:inset 3px 0 var(--accent)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row:is(:hover,:focus-visible){border-color:var(--boundary)!important;background:var(--raised)!important;box-shadow:none!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current:is(:hover,:focus-visible){box-shadow:inset 3px 0 var(--accent)!important}
+html[data-theme="dark"] .app-shell .sidebar .sidebar-assistant{border:0!important;background:var(--surface)!important;font-size:13px}
+html[data-theme="dark"] .app-shell .sidebar .sidebar-assistant:is(:hover,[aria-expanded="true"]){border:0!important;background:var(--raised)!important}
+
+/* The project tiles have a real folder tab. */
+.app-shell #view-overview #all-deadlines-list{row-gap:24px}
+.app-shell #view-overview .deadline-row{position:relative;margin-top:11px;border-radius:0 8px 8px 8px}
+.app-shell #view-overview .deadline-row::before{content:"";display:block;position:absolute;top:-12px;left:-1px;width:88px;height:12px;border:1px solid var(--separator,#d7d7d7);border-bottom:0;border-radius:7px 7px 0 0;background:var(--surface,#fff);pointer-events:none}
+.app-shell #view-overview .deadline-row::after{content:"";position:absolute;top:0;left:0;width:87px;height:2px;background:var(--surface,#fff);pointer-events:none}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row::before{border-color:var(--separator)!important;background:var(--surface)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row:is(:hover,:focus-visible)::before{border-color:var(--boundary)!important;background:var(--raised)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row:is(:hover,:focus-visible)::after{background:var(--raised)}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current .folder-icon{color:var(--accent)!important;background:transparent!important}
+
+/* Give the project header controls more breathing room. */
+.app-shell .topbar{height:110px;gap:22px;padding:14px 32px 0}
+.app-shell .topbar .top-actions{gap:16px}
+@media(min-width:781px){
+ .app-shell .sidebar{padding-top:40px}
+ .app-shell .sidebar .sidebar-collapse{top:44px}
+ .app-shell.sidebar-collapsed .sidebar .sidebar-collapse{top:36px}
+}
+@media(max-width:780px){
+ .app-shell .topbar{height:68px;gap:12px;padding:0 16px}
+ .app-shell .topbar .top-actions{gap:10px}
+}
+
+/* Project alerts stay visible from every workspace view. */
+.app-shell .notification-wrap{position:relative;flex:none}
+.app-shell .notification-toggle{position:relative;display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--separator);border-radius:8px;background:var(--surface);color:var(--text)}
+.app-shell .notification-toggle:hover,.app-shell .notification-toggle[aria-expanded="true"]{border-color:var(--accent);background:var(--raised)}
+.app-shell .notification-toggle .ui-icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.app-shell .notification-count{position:absolute;top:-7px;right:-8px;display:grid;place-items:center;min-width:19px;height:19px;padding:0 4px;border-radius:10px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:800;line-height:1}
+.app-shell .notification-count[hidden],.app-shell .notification-panel[hidden]{display:none!important}
+.app-shell .notification-panel{position:absolute;z-index:35;top:calc(100% + 12px);right:0;width:min(360px,calc(100vw - 24px));max-height:min(460px,calc(100vh - 90px));overflow:auto;border:1px solid var(--separator);border-radius:10px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.3);color:var(--text)}
+.app-shell .notification-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--separator)}
+.app-shell .notification-heading strong{font-size:15px}.app-shell .notification-heading span{font-size:12px;color:var(--muted)}
+.app-shell .notification-list{padding:6px}
+.app-shell .notification-item{display:flex;align-items:flex-start;gap:12px;width:100%;padding:11px 12px;border:0;border-radius:7px;background:transparent;color:var(--text);text-align:left}
+.app-shell .notification-item:hover,.app-shell .notification-item:focus-visible{background:var(--raised)}
+.app-shell .notification-item>span:last-child{display:grid;gap:3px;min-width:0}
+.app-shell .notification-item strong{font-size:13px;line-height:1.35}.app-shell .notification-item small{font-size:12px;line-height:1.35;color:var(--muted)}
+.app-shell .notification-mark{display:grid;place-items:center;flex:0 0 23px;height:23px;border:1px solid var(--boundary);border-radius:6px;color:var(--accent);font-size:14px;font-weight:700}
+.app-shell .notification-empty{margin:0;padding:15px 12px;color:var(--muted);font-size:13px;line-height:1.5}
+@media(max-width:780px){.app-shell .notification-panel{position:fixed;top:76px;right:12px}}
+
+
+/* Assignment brief: document first, actions second. */
 .app-shell #view-brief .content-grid{grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:clamp(28px,4vw,64px)}
 .app-shell #view-brief .panel-heading{margin-bottom:20px}
 .app-shell #view-brief .panel-heading p{margin-top:4px}
@@ -1144,3 +1367,5 @@ body{background:var(--background)}
 .app-shell #view-brief:not(.has-brief) .brief-primary-action{display:none}
 @media(max-width:780px){.app-shell #view-brief .content-grid{grid-template-columns:1fr;gap:28px}[data-theme="dark"] .app-shell #view-brief .content-grid>.panel+.panel{padding-inline-start:0}}
 @media(max-width:560px){.app-shell #view-brief .brief-document-heading{flex-wrap:wrap}.app-shell #view-brief .brief-document-heading button{width:100%;justify-content:flex-start}.app-shell #view-brief .brief-primary-action{display:block}.app-shell #view-brief .brief-primary-action .primary-button{width:100%}.app-shell #view-brief .brief-source-choice{margin-top:14px}}
+
+.app-shell #view-brief .brief-reading-status:not([hidden]){margin:0;padding:10px 0 0;border:0;border-radius:0;background:transparent;color:var(--muted);font-size:12px;line-height:1.5}
