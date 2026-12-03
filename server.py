@@ -1961,7 +1961,7 @@ def artwork(filename: str):
 
 @app.get("/{filename}")
 def asset(filename: str):
-    if filename not in {"app.js", "styles.css", "landing.css", "dashboard.css", "threadline-postal-art.png", "threadline-butler.png", "threadline-dashboard-art.png"}:
+    if filename not in {"app.js", "styles.css", "landing.css", "dashboard.css", "threadline-postal-art.png", "threadline-butler.png", "threadline-dashboard-art.png", "threadline-dashboard-art.jpg", "threadline-steps-blue.webp"}:
         raise HTTPException(404)
     return FileResponse(ROOT / filename)
 

@@ -3,6 +3,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY server.py app.js index.html styles.css landing.css dashboard.css ./
+COPY threadline-butler.png threadline-dashboard-art.jpg threadline-dashboard-art.png threadline-postal-art.png threadline-steps-blue.webp ./
 COPY artwork/ ./artwork/
 ENV HOST=0.0.0.0
 ENV PORT=8000
