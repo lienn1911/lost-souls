@@ -24,7 +24,7 @@ async def fake_ilmu(messages, model=server.TEXT_MODEL, json_mode=True):
         return {"requirements": [{"text": "Include a clear research question.", "source_quote": "Include a clear research question."}]}
     payload = json.loads(messages[1]["content"])
     requirement_id = payload["requirements"][0]["id"]
-    return {"items": [{"requirement_id": requirement_id, "status": "evidence_found", "source_id": payload["materials"][0]["id"], "evidence_quote": "research question", "reason": "The draft names it.", "question": "Is it sufficiently clear?"}]}
+    return {"items": [{"requirement_id": requirement_id, "status": "evidence_found", "source_id": payload["materials"][0]["id"], "evidence_quote": "research question", "reason": "The draft names it.", "question": ""}]}
 
 
 def final_check_args(client, project_id, report_id=None):
@@ -43,6 +43,56 @@ class ApiFlow(unittest.TestCase):
         self.client.post("/api/auth/register", json={"name": "Aisha", "email": f"a{suffix}@example.com", "password": "long-password-1"}).raise_for_status()
         self.member.post("/api/auth/register", json={"name": "Daniel", "email": f"d{suffix}@example.com", "password": "long-password-2"}).raise_for_status()
         self.other.post("/api/auth/register", json={"name": "Outsider", "email": f"o{suffix}@example.com", "password": "long-password-3"}).raise_for_status()
+
+    def test_ai_skips_submission_deadline_in_report_requirements(self):
+        project_id = self.client.post("/api/projects", json={"name": "Submission logistics"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        self.client.post(base + "/sources", data={"kind": "brief", "text": "Include a methods section. Submit by 15 December 2026."}).raise_for_status()
+        suggestions = {"requirements": [
+            {"text": "Include a methods section.", "source_quote": "Include a methods section."},
+            {"text": "Submit by 15 December 2026.", "source_quote": "Submit by 15 December 2026."},
+        ]}
+        with patch.object(server, "ilmu", return_value=suggestions):
+            response = self.client.post(base + "/requirements/suggest")
+        response.raise_for_status()
+        self.assertEqual(response.json()["added"], 1)
+        self.assertEqual(response.json()["skipped_logistics"], 1)
+        self.assertEqual(len(self.client.get(base).json()["requirements"]), 1)
+
+    def test_existing_deadline_requirement_stays_visible_but_is_not_report_checked(self):
+        project_id = self.client.post("/api/projects", json={"name": "Legacy deadline"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        content_id = self.client.post(base + "/requirements", json={"text": "Include a clear research question"}).json()["id"]
+        timing_id = self.client.post(base + "/requirements", json={"text": "Submit by 15 December 2026", "confirmed": False}).json()["id"]
+        report_id = self.client.post(base + "/sources", data={"kind": "report", "text": "The research question is clear."}).json()["id"]
+        before = self.client.get(base).json()
+        self.assertTrue(next(r for r in before["requirements"] if r["id"] == timing_id)["submission_logistics"])
+        self.assertIsNotNone(before["final_input_hash"])
+        self.assertIn("deadline", self.client.post(base + "/submission", json={"status": "Ready"}).json()["detail"].lower())
+        result = {"items": [{"requirement_id": content_id, "status": "evidence_found", "source_id": f"report:{report_id}",
+                             "evidence_quote": "research question", "reason": "Found in the introduction.", "question": ""}]}
+        with patch.object(server, "ilmu", return_value=result):
+            checked = self.client.post(base + "/checks", data=final_check_args(self.client, project_id))
+        checked.raise_for_status()
+        self.assertEqual([item["requirement_id"] for item in checked.json()["items"]], [content_id])
+        self.client.patch(base, json={"name": "Legacy deadline", "deadline": "2026-12-15"}).raise_for_status()
+        after = self.client.get(base).json()
+        self.assertFalse(after["checks"][0]["stale"])
+        self.assertEqual(len(after["requirements"]), 2)
+
+    def test_evidence_with_open_question_requires_human_review(self):
+        project_id = self.client.post("/api/projects", json={"name": "Partial evidence"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        rid = self.client.post(base + "/requirements", json={"text": "Explain recruitment and sample size"}).json()["id"]
+        source = self.client.post(base + "/sources", data={"kind": "report", "text": "We surveyed 18 students."}).json()["id"]
+        partial = {"items": [{"requirement_id": rid, "status": "evidence_found", "source_id": f"report:{source}",
+                              "evidence_quote": "We surveyed 18 students.", "reason": "Recruitment remains unclear.",
+                              "question": "How were students recruited?"}]}
+        with patch.object(server, "ilmu", return_value=partial):
+            response = self.client.post(base + "/checks", data=final_check_args(self.client, project_id))
+        response.raise_for_status()
+        self.assertEqual(response.json()["items"][0]["status"], "possible_gap")
+        self.assertEqual(response.json()["items"][0]["evidence_quote"], "We surveyed 18 students.")
 
     def test_final_requires_pins_and_marks_truncated_coverage(self):
         project_id = self.client.post("/api/projects", json={"name": "Check coverage"}).json()["id"]

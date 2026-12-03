@@ -610,3 +610,23 @@
  .app-shell .assistant-toggle{right:16px;bottom:16px;width:52px;height:52px}
  .app-shell .assistant-panel{right:12px;bottom:80px;width:calc(100vw - 24px);height:min(540px,calc(100dvh - 96px))}
 }
+
+/* First-use workflow: show saved evidence and keep actions in task order. */
+.app-shell .source-preview{padding:14px 16px;margin:0 0 14px;border:1px solid rgba(160,187,221,.28);border-radius:10px;background:rgba(77,127,184,.1);color:#f2f4fa}
+.app-shell .source-preview[hidden]{display:none}
+.app-shell .source-preview strong{display:block;margin-bottom:5px}
+.app-shell .source-preview p{margin:0 0 8px;line-height:1.5;overflow-wrap:anywhere;color:#d7dce8}
+.app-shell .submission-timing-note{margin:18px 0 0;padding:14px 16px;border:1px solid rgba(160,187,221,.28);border-radius:10px;background:rgba(77,127,184,.1);color:#f2f4fa}
+.app-shell .submission-timing-note[hidden]{display:none}
+.app-shell .submission-timing-note p{margin:6px 0 10px;color:#d7dce8;line-height:1.5}
+.app-shell .submission-tag{align-self:start;padding:4px 7px;border:1px solid rgba(160,187,221,.35);border-radius:6px;color:#d7dce8;font-size:11px;font-weight:700}
+.app-shell .report-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:18px}
+.app-shell #report-check-hint{min-height:20px;margin:8px 0 12px;color:#c7d2e4}
+.app-shell .submission-steps{margin:14px 0 20px;padding-left:22px;line-height:1.65}
+.app-shell .submission-steps li{padding-left:3px}
+.app-shell .flow-next{display:flex;justify-content:flex-end;margin:22px 0 6px}
+.app-shell .flow-next button{min-height:40px}
+@media(max-width:540px){
+ .app-shell .report-actions{align-items:stretch;flex-direction:column}
+ .app-shell .report-actions button{width:100%}
+}
