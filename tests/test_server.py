@@ -313,6 +313,27 @@ class ApiFlow(unittest.TestCase):
                 self.assertEqual(item["evidence_parts"][0]["evidence_quote"], "Mira Chen")
                 self.assertEqual(bool(item["evidence_parts"][1]["evidence_source"]), expected == "evidence_found")
 
+    def test_ilmu_trims_key_and_does_not_echo_transport_header_errors(self):
+        import httpx
+        key = "fixture-test-token"
+        real_client = httpx.AsyncClient
+        def provider(request):
+            self.assertEqual(request.headers["Authorization"], f"Bearer {key}")
+            return httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": true}'}}]})
+        with patch.dict(server.os.environ, {"ILMU_API_KEY": key + "\n"}), patch.object(
+            server.httpx, "AsyncClient", side_effect=lambda **kw: real_client(transport=httpx.MockTransport(provider), **kw)
+        ):
+            self.assertEqual(asyncio.run(server.ilmu([])), {"ok": True})
+        def bad_transport(request):
+            raise httpx.LocalProtocolError(f"Bad header Bearer {key}")
+        with patch.dict(server.os.environ, {"ILMU_API_KEY": key}), patch.object(
+            server.httpx, "AsyncClient", side_effect=lambda **kw: real_client(transport=httpx.MockTransport(bad_transport), **kw)
+        ):
+            with self.assertRaises(server.HTTPException) as caught:
+                asyncio.run(server.ilmu([]))
+            self.assertNotIn(key, str(caught.exception.detail))
+            self.assertEqual(caught.exception.status_code, 502)
+
     def test_document_extraction(self):
         docx = io.BytesIO()
         with zipfile.ZipFile(docx, "w") as archive:

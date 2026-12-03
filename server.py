@@ -411,9 +411,11 @@ def same_origin(request: Request):
 
 
 async def ilmu(messages, model=TEXT_MODEL, json_mode=True):
-    key = os.environ.get("ILMU_API_KEY")
+    key = os.environ.get("ILMU_API_KEY", "").strip()
     if not key:
         raise HTTPException(503, "ILMU_API_KEY is not configured on the server")
+    if any(char.isspace() for char in key):
+        raise HTTPException(503, "ILMUcode configuration is invalid. Ask the project administrator to check it.")
     payload = {"model": model, "messages": messages, "temperature": 0.2, "max_tokens": 2500}
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
@@ -423,8 +425,17 @@ async def ilmu(messages, model=TEXT_MODEL, json_mode=True):
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
             return json.loads(content) if json_mode else content
-    except (httpx.HTTPError, KeyError, ValueError) as exc:
-        raise HTTPException(502, f"ILMUcode request failed: {str(exc)[:180]}") from exc
+    except httpx.TimeoutException:
+        raise HTTPException(504, "ILMUcode took too long to respond. Try again.") from None
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in {401, 403}:
+            raise HTTPException(502, "ILMUcode authentication failed. Ask the project administrator to check it.") from None
+        if exc.response.status_code == 429:
+            raise HTTPException(503, "ILMUcode is rate limited. Wait a moment and try again.") from None
+        raise HTTPException(502, "ILMUcode did not complete the request. Try again or continue manually.") from None
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+        # Transport messages can contain raw request headers. Do not echo or log them.
+        raise HTTPException(502, "ILMUcode could not finish this request. Try again or continue manually.") from None
 
 
 async def vision_text(image: bytes, mime: str):
@@ -1680,7 +1691,7 @@ async def run_check(project_id: int, request: Request, kind: str = Form(...), ta
 def health():
     return {
         "ok": True,
-        "ilmu_configured": bool(os.environ.get("ILMU_API_KEY")),
+        "ilmu_configured": bool(os.environ.get("ILMU_API_KEY", "").strip()),
         "database_backend": "postgresql" if DATABASE_URL else "sqlite",
     }
 
