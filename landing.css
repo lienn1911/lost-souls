@@ -1100,3 +1100,13 @@ body{background:var(--background)}
   .tl-auth .tl-auth-form-side { width: min(calc(100% - 32px), 1540px); }
   .tl-auth .tl-auth-form-side { padding: 18px 0 32px; }
 }
+@media (min-width: 820px) {
+  #auth-screen.tl-auth .auth-card { width: min(100%, 520px); }
+  #auth-screen.tl-auth .auth-card h2 { font-size: clamp(34px, 2.6vw, 40px); }
+  #auth-screen.tl-auth .auth-card > p { font-size: 16px; line-height: 1.5; margin-block: 10px 22px; }
+  #auth-screen.tl-auth .auth-card :is(label, #auth-submit, .auth-tabs button) { font-size: 16px; }
+  #auth-screen.tl-auth .auth-card input,
+  #auth-screen.tl-auth #auth-submit { min-height: 56px; }
+  #auth-screen.tl-auth .auth-card .auth-tabs button { min-height: 52px; }
+  #auth-screen.tl-auth .auth-card .auth-tabs { margin-bottom: 22px; }
+}
