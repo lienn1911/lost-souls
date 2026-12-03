@@ -1126,7 +1126,6 @@ body{background:var(--background)}
 .app-shell #view-brief .brief-document-icon{display:grid;place-items:center;width:44px;height:52px;flex:none;border:1px solid var(--separator);border-radius:5px;color:var(--accent);font-size:24px}
 .app-shell #view-brief .brief-document-icon .ui-icon{width:23px;height:23px}
 .app-shell #view-brief .brief-document-heading>div{min-width:0;flex:1}
-.app-shell #view-brief .brief-document-kicker{display:block;margin-bottom:4px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.08em}
 .app-shell #view-brief .brief-document-heading strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;line-height:1.35}
 .app-shell #view-brief .brief-document-heading button{flex:none;min-height:40px}
 .app-shell #view-brief .source-preview p{max-width:70ch;margin:18px 0 0;color:var(--muted);font-size:14px;line-height:1.65}

@@ -281,7 +281,7 @@ function renderBrief() {
   renderDraftEditor('brief', brief);
   const preview = $('#brief-preview');
   preview.hidden = !brief;
-  if (brief) preview.innerHTML = `<div class="brief-document-heading"><span class="brief-document-icon" aria-hidden="true"><svg class="ui-icon"><use href="#icon-file"></use></svg></span><div><span class="brief-document-kicker">CURRENT BRIEF · VERSION ${brief.id}</span><strong>${escapeHtml(brief.filename || 'Pasted assignment instructions')}</strong></div><button type="button" class="subtle-button" data-open-source="${brief.id}">Read full brief →</button></div><p>${escapeHtml((brief.content || '').slice(0,260))}${(brief.content || '').length > 260 ? '…' : ''}</p>`;
+  if (brief) preview.innerHTML = `<div class="brief-document-heading"><span class="brief-document-icon" aria-hidden="true"><svg class="ui-icon"><use href="#icon-file"></use></svg></span><div><strong>${escapeHtml(brief.filename || 'Pasted assignment instructions')}</strong></div><button type="button" class="subtle-button" data-open-source="${brief.id}">Read full brief →</button></div><p>${escapeHtml((brief.content || '').slice(0,260))}${(brief.content || '').length > 260 ? '…' : ''}</p>`;
   const editor = $('#brief-edit');
   if (editor.dataset.project !== String(currentId)) {
     editor.dataset.project = String(currentId);
