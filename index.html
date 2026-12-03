@@ -11,8 +11,8 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css?v=4" />
     <link rel="stylesheet" href="dashboard.css?v=21" />
-    <link rel="stylesheet" href="landing.css?v=52" />
-    <script src="app.js?v=26" defer></script>
+    <link rel="stylesheet" href="landing.css?v=58" />
+    <script src="app.js?v=28" defer></script>
   </head>
   <body>
     <svg class="icon-sprite" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -99,6 +99,9 @@
             <p id="auth-error" role="alert"></p>
             <button class="primary-button" type="submit" id="auth-submit">Sign in</button>
           </form>
+          <div class="auth-google-divider"><span>or</span></div>
+          <a id="google-login" class="auth-google-button" href="/api/auth/google/start">Continue with Google</a>
+          <p id="google-login-note" class="field-help" hidden>Google login needs setup by the team.</p>
         </section>
       </div>
     </div>
@@ -111,7 +114,7 @@
           <button data-view="tasks" class="nav-item"><svg class="ui-icon nav-icon" aria-hidden="true"><use href="#icon-list"/></svg>Team progress</button>
           <button data-view="check" class="nav-item"><svg class="ui-icon nav-icon" aria-hidden="true"><use href="#icon-check"/></svg>Final check</button>
         </nav>
-        <div class="sidebar-bottom"><button type="button" id="assistant-toggle" class="assistant-toggle sidebar-assistant" aria-label="Ask Threadline" aria-controls="assistant-panel" aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-assistant"/></svg><span>Ask Threadline</span></button><div class="user-chip"><span class="user-avatar" id="sidebar-initial">Y</span><div><strong id="sidebar-name">You</strong><small id="sidebar-role">Project member</small></div><button type="button" class="logout-button" id="logout-button" aria-label="Sign out" title="Sign out"><svg class="ui-icon" aria-hidden="true"><use href="#icon-signout"/></svg></button></div></div>
+        <div class="sidebar-bottom"><button type="button" id="assistant-toggle" class="assistant-toggle sidebar-assistant" aria-label="Ask Threadline" aria-controls="assistant-panel" aria-expanded="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-assistant"/></svg><span>Ask Threadline</span></button><a id="google-connect" class="google-connect-link" href="/api/auth/google/start?mode=link">Connect Google</a><div class="user-chip"><span class="user-avatar" id="sidebar-initial">Y</span><div><strong id="sidebar-name">You</strong><small id="sidebar-role">Project member</small></div><button type="button" class="logout-button" id="logout-button" aria-label="Sign out" title="Sign out"><svg class="ui-icon" aria-hidden="true"><use href="#icon-signout"/></svg></button></div></div>
       </aside>
 
       <div class="main-wrap">

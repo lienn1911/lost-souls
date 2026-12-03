@@ -19,9 +19,20 @@ For AI features, set `ILMU_API_KEY` as an environment variable on the server bef
 
 Without a key, the project, task, and document workflows still work. AI buttons return a clear setup error instead of a fake result.
 
+## Google sign-in
+
+Create a Google Cloud OAuth client of type **Web application**. Configure its consent screen and request only `openid`, `email`, and `profile`. Add the exact authorized redirect URI for each environment:
+
+- Local: `http://localhost:8000/api/auth/google/callback` (use `http://127.0.0.1:8000/api/auth/google/callback` instead if that is the address you open).
+- Render: `https://threadline-re40.onrender.com/api/auth/google/callback`.
+
+Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in the server environment. The redirect URI must exactly match one of the client’s authorized redirect URIs. Keep the secret out of Git and browser code. In Google’s testing mode, add each tester as a test user. Restart the server after setting variables; `/api/health` should return `google_login_configured: true`.
+
+New users can create a Threadline account with Google. Existing email/password users must sign in once and choose **Connect Google** in the sidebar before using it to sign in. Matching email addresses alone do not automatically merge accounts, because Threadline's older password sign-up did not verify email ownership. Google identities are matched by Google’s stable `sub` ID. Team projects and memberships remain on the same Threadline account after linking. The app requests no Google Drive or Microsoft document access.
+
 ## What works in this build
 
-- Register, sign in, create multiple projects, and invite teammates through a project link.
+- Register, sign in with email/password or Google, create multiple projects, and invite teammates through a project link. Google sign-in requires the server credentials above.
 - Add a teacher to a single project. Preview and publish a read-only snapshot; changes only reach the teacher after a new publication. Revoke access from Teacher sharing.
 - Paste a brief or upload TXT, DOCX, PDF, PNG, JPG, or WEBP. Text PDFs and DOCX are parsed on the server; scanned pages and images use the configured ILMU vision model.
 - Ask ILMUcode to propose source-linked requirements, then confirm, edit, or add requirements manually.
@@ -48,7 +59,7 @@ On 2 Dec 2026, the team ran the full suite against its Supabase Session pooler: 
 
 ## Deployment notes
 
-The `render.yaml` Blueprint creates one free Docker web service. In Render, choose **New → Blueprint**, connect this GitHub repository, and select the `main` branch. Render will prompt privately for `DATABASE_URL` (Supabase Session pooler URI, port 5432) and `ILMU_API_KEY`; the Blueprint sets `THREADLINE_SECURE_COOKIE=1` and checks `/api/health`. Never put the secret values into `render.yaml`, code, chat, or Git. The `Dockerfile` packages the app; no local Docker installation is needed because Render builds it remotely. Render's free filesystem is ephemeral, so `DATABASE_URL` must be present for persistent project data. A host with a persistent writable directory can instead keep SQLite by setting `THREADLINE_DATA_DIR` to that directory.
+The `render.yaml` Blueprint creates one free Docker web service. In Render, choose **New → Blueprint**, connect this GitHub repository, and select the `main` branch. Render will prompt privately for `DATABASE_URL` (Supabase Session pooler URI, port 5432), `ILMU_API_KEY`, and the three Google variables above; the Blueprint sets `THREADLINE_SECURE_COOKIE=1` and checks `/api/health`. Never put secret values into `render.yaml`, code, chat, or Git. The `Dockerfile` packages the app; no local Docker installation is needed because Render builds it remotely. Render's free filesystem is ephemeral, so `DATABASE_URL` must be present for persistent project data. A host with a persistent writable directory can instead keep SQLite by setting `THREADLINE_DATA_DIR` to that directory.
 
 The app is live at https://threadline-re40.onrender.com/. On 2 Dec 2026, `/api/health` returned `ok: true`, `ilmu_configured: true`, and `database_backend: postgresql`. This confirms the deployed service is configured for PostgreSQL; it does not prove a real AI request or a complete user flow has succeeded online. Test those flows with actual teammates before competition submission.
 

@@ -9,5 +9,11 @@ services:
         sync: false
       - key: ILMU_API_KEY
         sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
       - key: THREADLINE_SECURE_COOKIE
         value: "1"

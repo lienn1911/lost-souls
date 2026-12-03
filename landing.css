@@ -846,7 +846,14 @@ body{background:var(--background)}
 }
 [data-theme="dark"] .tl-auth #auth-password-toggle:is(:hover,[aria-pressed="true"]){color:var(--text)!important}
 .tl-auth #auth-error:empty{display:none}
-.tl-auth .auth-card #auth-submit{margin-top:8px}
+.tl-auth .auth-card #auth-submit{margin-top:20px}
+.tl-auth .auth-google-divider{display:flex;align-items:center;gap:12px;margin:18px 0 14px;color:#8a95a5;font-size:13px;text-align:center}
+.tl-auth .auth-google-divider::before,.tl-auth .auth-google-divider::after{content:"";flex:1;height:1px;background:#404750}
+.tl-auth .auth-google-button{display:flex;align-items:center;justify-content:center;min-height:52px;border:1px solid #747b86;border-radius:8px;color:inherit;text-decoration:none;font-size:15px;font-weight:700}
+.tl-auth .auth-google-button:hover{background:#ffffff12}
+.tl-auth .auth-google-button[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.tl-auth #google-login-note{margin:8px 0 0}
+.google-connect-link{display:block;margin:8px 14px 14px;color:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px}
 
 
 /* Auth art stays decorative and never competes with the account form. */

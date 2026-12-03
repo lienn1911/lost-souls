@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import asyncio
 import base64
 import hmac
 import io
@@ -15,7 +16,7 @@ import zipfile
 from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlencode
 from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -30,7 +31,7 @@ except ImportError:
     dict_row = None
     PostgresIntegrityError = sqlite3.IntegrityError
 from fastapi import Cookie, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 
@@ -126,6 +127,8 @@ def init_db():
         db.executescript("""
         PRAGMA journal_mode=WAL;
         CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS user_identities(provider TEXT NOT NULL, subject TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL, PRIMARY KEY(provider,subject), UNIQUE(provider,user_id));
+        CREATE TABLE IF NOT EXISTS oauth_states(state_hash TEXT PRIMARY KEY, nonce TEXT NOT NULL, mode TEXT NOT NULL, user_id INTEGER REFERENCES users(id) ON DELETE CASCADE, invite TEXT NOT NULL DEFAULT '', expires_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY, name TEXT NOT NULL, course TEXT NOT NULL DEFAULT '', deadline TEXT NOT NULL DEFAULT '', created_by INTEGER NOT NULL REFERENCES users(id), invite_code TEXT UNIQUE NOT NULL, created_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS members(project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), role TEXT NOT NULL CHECK(role IN ('owner','member','teacher')), PRIMARY KEY(project_id,user_id));
@@ -398,7 +401,7 @@ def auth(token: str | None):
     if not token:
         raise HTTPException(401, "Sign in required")
     with database() as db:
-        row = db.execute("SELECT u.id,u.name,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?", (hashlib.sha256(token.encode()).hexdigest(), now())).fetchone()
+        row = db.execute("SELECT u.id,u.name,u.email,EXISTS(SELECT 1 FROM user_identities gi WHERE gi.user_id=u.id AND gi.provider='google') AS google_connected FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?", (hashlib.sha256(token.encode()).hexdigest(), now())).fetchone()
     if not row:
         raise HTTPException(401, "Session expired")
     return row_dict(row)
@@ -629,6 +632,107 @@ def set_session(response: Response, user_id: int):
     with database() as db:
         db.execute("INSERT INTO sessions VALUES(?,?,?)", (hashlib.sha256(token.encode()).hexdigest(), user_id, now() + 7 * 86400))
     response.set_cookie("threadline_session", token, httponly=True, secure=os.environ.get("THREADLINE_SECURE_COOKIE") == "1", samesite="lax", max_age=7 * 86400)
+
+
+def google_settings():
+    client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+    client_secret = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+    redirect_uri = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
+    if not (client_id and client_secret and redirect_uri):
+        raise HTTPException(503, "Google sign-in is not configured yet")
+    if not (redirect_uri.startswith("https://") or redirect_uri.startswith("http://localhost:") or redirect_uri.startswith("http://127.0.0.1:")):
+        raise HTTPException(503, "Google redirect URI must use HTTPS (except localhost)")
+    if urlsplit(redirect_uri).path != "/api/auth/google/callback":
+        raise HTTPException(503, "Google redirect URI has the wrong callback path")
+    return client_id, client_secret, redirect_uri
+
+
+def verify_google_identity(token: str, client_id: str, nonce: str):
+    from google.auth.transport import requests as google_requests
+    from google.oauth2 import id_token as google_id_token
+
+    claims = google_id_token.verify_oauth2_token(token, google_requests.Request(), client_id)
+    if claims.get("iss") not in {"https://accounts.google.com", "accounts.google.com"} or not hmac.compare_digest(str(claims.get("nonce", "")), nonce):
+        raise ValueError("Invalid Google identity")
+    if claims.get("email_verified") is not True or not claims.get("sub") or not claims.get("email"):
+        raise ValueError("Google email is not verified")
+    return claims
+
+
+@app.get("/api/auth/google/start")
+def google_start(mode: str = "login", invite: str = "", threadline_session: str | None = Cookie(None)):
+    client_id, _, redirect_uri = google_settings()
+    if mode not in {"login", "link"}:
+        raise HTTPException(400, "Invalid Google sign-in mode")
+    user_id = auth(threadline_session)["id"] if mode == "link" else None
+    if invite and not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", invite):
+        raise HTTPException(400, "Invalid invite link")
+    state, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    with database() as db:
+        db.execute("DELETE FROM oauth_states WHERE expires_at<?", (now(),))
+        db.execute("INSERT INTO oauth_states(state_hash,nonce,mode,user_id,invite,expires_at) VALUES(?,?,?,?,?,?)", (hashlib.sha256(state.encode()).hexdigest(), nonce, mode, user_id, invite, now() + 600))
+    parameters = {"client_id": client_id, "redirect_uri": redirect_uri, "response_type": "code", "scope": "openid email profile", "state": state, "nonce": nonce}
+    response = RedirectResponse("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(parameters), status_code=303)
+    response.set_cookie("threadline_google_state", state, httponly=True, secure=os.environ.get("THREADLINE_SECURE_COOKIE") == "1", samesite="lax", max_age=600, path="/api/auth/google/callback")
+    return response
+
+
+@app.get("/api/auth/google/callback")
+async def google_callback(state: str = "", code: str = "", error: str = "", threadline_google_state: str | None = Cookie(None), threadline_session: str | None = Cookie(None)):
+    client_id, client_secret, redirect_uri = google_settings()
+    if not state or not threadline_google_state or not hmac.compare_digest(state, threadline_google_state):
+        raise HTTPException(400, "Google sign-in state did not match. Please try again")
+    with database() as db:
+        row = db.execute("SELECT nonce,mode,user_id,invite,expires_at FROM oauth_states WHERE state_hash=?", (hashlib.sha256(state.encode()).hexdigest(),)).fetchone()
+        db.execute("DELETE FROM oauth_states WHERE state_hash=?", (hashlib.sha256(state.encode()).hexdigest(),))
+    if not row or row["expires_at"] < now():
+        raise HTTPException(400, "Google sign-in expired. Please try again")
+    if error or not code:
+        response = RedirectResponse("/?" + urlencode({"auth_error": "google_cancelled", **({"invite": row["invite"]} if row["invite"] else {})}), status_code=303)
+        response.delete_cookie("threadline_google_state", path="/api/auth/google/callback")
+        return response
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            token_response = await client.post("https://oauth2.googleapis.com/token", data={"code": code, "client_id": client_id, "client_secret": client_secret, "redirect_uri": redirect_uri, "grant_type": "authorization_code"})
+            token_response.raise_for_status()
+            identity_token = token_response.json()["id_token"]
+        claims = await asyncio.to_thread(verify_google_identity, identity_token, client_id, row["nonce"])
+    except (httpx.HTTPError, ValueError, KeyError):
+        response = RedirectResponse("/?" + urlencode({"auth_error": "google_failed", **({"invite": row["invite"]} if row["invite"] else {})}), status_code=303)
+        response.delete_cookie("threadline_google_state", path="/api/auth/google/callback")
+        return response
+    email = claims["email"].strip().lower()
+    subject = str(claims["sub"])
+    name = (claims.get("name") or email.split("@", 1)[0]).strip()[:100] or "Student"
+    current_user = auth(threadline_session) if row["mode"] == "link" else None
+    with database() as db:
+        linked = db.execute("SELECT user_id FROM user_identities WHERE provider='google' AND subject=?", (subject,)).fetchone()
+        if row["mode"] == "link":
+            if current_user["id"] != row["user_id"] or current_user["email"].lower() != email:
+                raise HTTPException(403, "Sign in to the matching Threadline account before connecting Google")
+            if linked and linked["user_id"] != current_user["id"]:
+                raise HTTPException(409, "This Google account is connected to another Threadline account")
+            existing = db.execute("SELECT subject FROM user_identities WHERE provider='google' AND user_id=?", (current_user["id"],)).fetchone()
+            if existing and existing["subject"] != subject:
+                raise HTTPException(409, "A different Google account is already connected")
+            db.execute("INSERT OR IGNORE INTO user_identities(provider,subject,user_id,created_at) VALUES('google',?,?,?)", (subject, current_user["id"], now()))
+            user_id = current_user["id"]
+        elif linked:
+            user_id = linked["user_id"]
+        else:
+            existing = db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+            if existing:
+                response = RedirectResponse("/?" + urlencode({"auth_error": "google_link_required", **({"invite": row["invite"]} if row["invite"] else {})}), status_code=303)
+                response.delete_cookie("threadline_google_state", path="/api/auth/google/callback")
+                return response
+            created = db.execute("INSERT INTO users(name,email,password_hash,created_at) VALUES(?,?,?,?)", (name, email, "google-only:" + secrets.token_urlsafe(32), now()))
+            user_id = created.lastrowid
+            db.execute("INSERT INTO user_identities(provider,subject,user_id,created_at) VALUES('google',?,?,?)", (subject, user_id, now()))
+    destination = "/?google_linked=1" if row["mode"] == "link" else "/?" + urlencode({"invite": row["invite"]}) if row["invite"] else "/"
+    response = RedirectResponse(destination, status_code=303)
+    response.delete_cookie("threadline_google_state", path="/api/auth/google/callback")
+    set_session(response, user_id)
+    return response
 
 
 @app.post("/api/auth/register")
@@ -1729,6 +1833,7 @@ def health():
     return {
         "ok": True,
         "ilmu_configured": bool(os.environ.get("ILMU_API_KEY", "").strip()),
+        "google_login_configured": bool(os.environ.get("GOOGLE_CLIENT_ID", "").strip() and os.environ.get("GOOGLE_CLIENT_SECRET", "").strip() and os.environ.get("GOOGLE_REDIRECT_URI", "").strip()),
         "database_backend": "postgresql" if DATABASE_URL else "sqlite",
     }
 

@@ -7,6 +7,7 @@ import secrets
 import zipfile
 import tempfile
 import unittest
+from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
 
 os.environ["THREADLINE_DATA_DIR"] = tempfile.mkdtemp(prefix="threadline-test-")
@@ -730,6 +731,69 @@ class PostgresEndToEnd(unittest.TestCase):
             logout = owner.post("/api/auth/logout")
             logout.raise_for_status()
             self.assertEqual(owner.get("/api/auth/me").status_code, 401)
+
+
+class GoogleLoginFlow(unittest.TestCase):
+    class TokenResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"id_token": "signed-token"}
+
+    class TokenClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, *args, **kwargs):
+            return GoogleLoginFlow.TokenResponse()
+
+    def setUp(self):
+        self.client = TestClient(server.app)
+        self.settings = patch.dict(os.environ, {"GOOGLE_CLIENT_ID": "client-id", "GOOGLE_CLIENT_SECRET": "test-secret", "GOOGLE_REDIRECT_URI": "http://localhost:8000/api/auth/google/callback"})
+        self.settings.start()
+        self.addCleanup(self.settings.stop)
+
+    def begin(self, mode="login"):
+        response = self.client.get(f"/api/auth/google/start?mode={mode}", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        return parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
+
+    def finish(self, state, email, subject):
+        claims = {"iss": "https://accounts.google.com", "sub": subject, "email": email, "email_verified": True, "name": "Google Student"}
+        with patch.object(server.httpx, "AsyncClient", self.TokenClient), patch.object(server, "verify_google_identity", return_value=claims):
+            return self.client.get(f"/api/auth/google/callback?state={state}&code=auth-code", follow_redirects=False)
+
+    def test_google_creates_account_and_reuses_subject(self):
+        email = f"google-{secrets.token_hex(6)}@gmail.com"
+        state = self.begin()
+        self.assertEqual(self.finish(state, email, "google-sub-" + email).status_code, 303)
+        original = self.client.get("/api/auth/me").json()
+        self.assertTrue(original["google_connected"])
+        self.assertEqual(self.client.get(f"/api/auth/google/callback?state={state}&code=again", follow_redirects=False).status_code, 400)
+        self.client.post("/api/auth/logout").raise_for_status()
+        self.assertEqual(self.finish(self.begin(), email, "google-sub-" + email).status_code, 303)
+        self.assertEqual(self.client.get("/api/auth/me").json()["id"], original["id"])
+
+    def test_existing_password_account_requires_explicit_link(self):
+        email = f"linked-{secrets.token_hex(6)}@gmail.com"
+        self.client.post("/api/auth/register", json={"name": "Existing", "email": email, "password": "long-password-1"}).raise_for_status()
+        existing_id = self.client.get("/api/auth/me").json()["id"]
+        self.client.post("/api/auth/logout").raise_for_status()
+        self.assertIn("google_link_required", self.finish(self.begin(), email, "google-sub-" + email).headers["location"])
+        self.assertEqual(self.client.get("/api/auth/me").status_code, 401)
+        self.client.post("/api/auth/login", json={"email": email, "password": "long-password-1"}).raise_for_status()
+        self.assertEqual(self.finish(self.begin("link"), email, "google-sub-" + email).status_code, 303)
+        self.assertTrue(self.client.get("/api/auth/me").json()["google_connected"])
+        self.client.post("/api/auth/logout").raise_for_status()
+        self.assertEqual(self.finish(self.begin(), email, "google-sub-" + email).status_code, 303)
+        self.assertEqual(self.client.get("/api/auth/me").json()["id"], existing_id)
 
 
 if __name__ == "__main__":
