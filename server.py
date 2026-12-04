@@ -32,7 +32,10 @@ except ImportError:
     PostgresIntegrityError = sqlite3.IntegrityError
 from fastapi import Cookie, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
+from typing import Literal
+
 from pydantic import BaseModel, Field
+from google_docs_source import fetch_selected_google_doc
 
 
 ROOT = Path(__file__).resolve().parent
@@ -48,7 +51,7 @@ VISION_MODEL = os.environ.get("ILMU_VISION_MODEL", "ilmu-glm-5.3-flash")
 app = FastAPI(title="Threadline")
 
 
-IDENTITY_TABLES = {"users", "projects", "sources", "requirements", "tasks", "comments", "issues", "resources", "checks", "activity", "deliverables", "hand_ins", "editions", "task_attachments"}
+IDENTITY_TABLES = {"users", "projects", "sources", "requirements", "tasks", "comments", "issues", "resources", "checks", "activity", "deliverables", "hand_ins", "editions", "task_attachments", "project_direct_messages"}
 
 
 class InsertResult:
@@ -132,6 +135,9 @@ def init_db():
         CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY, name TEXT NOT NULL, course TEXT NOT NULL DEFAULT '', deadline TEXT NOT NULL DEFAULT '', created_by INTEGER NOT NULL REFERENCES users(id), invite_code TEXT UNIQUE NOT NULL, created_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS members(project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), role TEXT NOT NULL CHECK(role IN ('owner','member','teacher')), PRIMARY KEY(project_id,user_id));
+        CREATE TABLE IF NOT EXISTS project_direct_messages(id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, content TEXT NOT NULL, created_at INTEGER NOT NULL, CHECK(sender_id <> recipient_id));
+        CREATE INDEX IF NOT EXISTS project_direct_messages_sent_idx ON project_direct_messages(project_id,sender_id,recipient_id,id);
+        CREATE INDEX IF NOT EXISTS project_direct_messages_received_idx ON project_direct_messages(project_id,recipient_id,sender_id,id);
         CREATE TABLE IF NOT EXISTS sources(id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, kind TEXT NOT NULL, filename TEXT NOT NULL DEFAULT '', content TEXT NOT NULL, created_by INTEGER NOT NULL REFERENCES users(id), created_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS requirements(id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, text TEXT NOT NULL, source_id INTEGER REFERENCES sources(id), source_quote TEXT NOT NULL DEFAULT '', confirmed INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS tasks(id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, requirement_id INTEGER REFERENCES requirements(id) ON DELETE SET NULL, title TEXT NOT NULL, owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL, due TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'Not started', evidence TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL);
@@ -167,6 +173,7 @@ def init_db():
             ("deliverables", "file_data", "TEXT NOT NULL DEFAULT ''"),
             ("deliverables", "file_hash", "TEXT NOT NULL DEFAULT ''"),
             ("sources", "extraction_status", "TEXT NOT NULL DEFAULT 'ready'"),
+            ("sources", "picker_doc_id", "TEXT NOT NULL DEFAULT ''"),
             ("comments", "attachment_id", "INTEGER REFERENCES task_attachments(id)"),
             ("issues", "attachment_id", "INTEGER REFERENCES task_attachments(id)"),
             ("projects", "submission_status", "TEXT NOT NULL DEFAULT 'Draft'"),
@@ -175,6 +182,7 @@ def init_db():
             ("projects", "readiness_status", "TEXT NOT NULL DEFAULT 'Draft'"),
             ("projects", "archived_at", "INTEGER"),
             ("projects", "timezone", "TEXT NOT NULL DEFAULT 'UTC'"),
+            ("projects", "color", "TEXT NOT NULL DEFAULT 'auto'"),
             ("editions", "files_json", "TEXT NOT NULL DEFAULT ''"),
             ("hand_ins", "submitted_at", "TEXT NOT NULL DEFAULT ''"),
             ("hand_ins", "receipt_ref", "TEXT NOT NULL DEFAULT ''"),
@@ -530,11 +538,15 @@ class Credentials(BaseModel):
     password: str
 
 
+ProjectColor = Literal["auto", "blue", "sage", "lavender", "peach", "gold", "cocoa"]
+
+
 class ProjectInput(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     course: str = Field(default="", max_length=100)
     deadline: str = ""
     timezone: str = Field(default="UTC", max_length=100)
+    color: ProjectColor = "auto"
 
 
 class ProjectPatch(BaseModel):
@@ -542,6 +554,7 @@ class ProjectPatch(BaseModel):
     course: str | None = Field(default=None, max_length=100)
     deadline: str | None = None
     timezone: str | None = Field(default=None, max_length=100)
+    color: ProjectColor | None = None
 
 
 class RequirementInput(BaseModel):
@@ -617,6 +630,10 @@ class EmailInput(BaseModel):
 class CommentInput(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
     attachment_id: int | None = None
+
+
+class DirectMessageInput(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
 
 
 class IssuePatch(BaseModel):
@@ -887,7 +904,21 @@ def me(threadline_session: str | None = Cookie(None)):
 def list_projects(threadline_session: str | None = Cookie(None)):
     user = auth(threadline_session)
     with database() as db:
-        rows = db.execute("SELECT p.id,p.name,p.course,p.deadline,p.timezone,p.submission_status,p.readiness_status,p.archived_at,m.role FROM projects p JOIN members m ON m.project_id=p.id WHERE m.user_id=? ORDER BY p.id DESC", (user["id"],)).fetchall()
+        rows = db.execute("SELECT p.id,p.name,p.course,p.deadline,p.timezone,p.color,p.submission_status,p.readiness_status,p.archived_at,m.role FROM projects p JOIN members m ON m.project_id=p.id WHERE m.user_id=? ORDER BY p.id DESC", (user["id"],)).fetchall()
+        team_previews = {}
+        for member in db.execute("""
+            SELECT m.project_id, u.name
+            FROM members viewer
+            JOIN projects p ON p.id=viewer.project_id
+            JOIN members m ON m.project_id=viewer.project_id AND m.role<>'teacher'
+            JOIN users u ON u.id=m.user_id
+            WHERE viewer.user_id=? AND viewer.role IN ('owner','member') AND p.archived_at IS NULL
+            ORDER BY m.project_id, u.name, u.id
+        """, (user["id"],)):
+            team = team_previews.setdefault(member["project_id"], {"count": 0, "initials": []})
+            team["count"] += 1
+            if len(team["initials"]) < 3:
+                team["initials"].append((member["name"].strip() or "?")[0].upper())
         projects = []
         for row in rows:
             project = row_dict(row)
@@ -896,7 +927,7 @@ def list_projects(threadline_session: str | None = Cookie(None)):
             if project["role"] == "teacher":
                 shared = teacher_project(db, project)
                 tasks = shared["tasks"]
-                projects.append(dict(shared, tasks=[], resources=[], task_total=len(tasks),
+                projects.append(dict(shared, tasks=[], resources=[], all_tasks=[], task_total=len(tasks),
                     task_submitted=sum(t["status"] == "Submitted" for t in tasks),
                     task_in_progress=sum(t["status"] == "In progress" for t in tasks),
                     upcoming_tasks=[t for t in tasks if t["due"] and t["status"] != "Submitted"],
@@ -907,7 +938,9 @@ def list_projects(threadline_session: str | None = Cookie(None)):
                 f"SELECT id,title,status,due FROM tasks WHERE project_id=?{visibility} ORDER BY id DESC",
                 (project["id"],),
             )]
+            project["team_preview"] = team_previews.get(project["id"])
             project["task_total"] = len(tasks)
+            project["all_tasks"] = tasks
             project["task_submitted"] = sum(task["status"] == "Submitted" for task in tasks)
             project["task_in_progress"] = sum(task["status"] == "In progress" for task in tasks)
             project["upcoming_tasks"] = [task for task in tasks if task["due"] and task["status"] != "Submitted"]
@@ -925,7 +958,7 @@ def create_project(payload: ProjectInput, request: Request, threadline_session: 
     name = require_text(payload.name, "Project name")
     require_date(payload.deadline)
     with database() as db:
-        cur = db.execute("INSERT INTO projects(name,course,deadline,created_by,invite_code,created_at,timezone) VALUES(?,?,?,?,?,?,?)", (name, payload.course.strip(), payload.deadline, user["id"], secrets.token_urlsafe(18), now(), require_timezone(payload.timezone)))
+        cur = db.execute("INSERT INTO projects(name,course,deadline,created_by,invite_code,created_at,timezone,color) VALUES(?,?,?,?,?,?,?,?)", (name, payload.course.strip(), payload.deadline, user["id"], secrets.token_urlsafe(18), now(), require_timezone(payload.timezone), payload.color))
         db.execute("INSERT INTO members VALUES(?,?,?)", (cur.lastrowid, user["id"], "owner"))
         log_activity(db, cur.lastrowid, user["id"], "project_created", name)
     return {"id": cur.lastrowid}
@@ -985,7 +1018,7 @@ def get_project(project_id: int, threadline_session: str | None = Cookie(None)):
     user = auth(threadline_session)
     with database() as db:
         role = membership(db, project_id, user["id"])
-        p = row_dict(db.execute("SELECT id,name,course,deadline,timezone,invite_code,submission_status,submission_by,submission_where,readiness_status,archived_at FROM projects WHERE id=?", (project_id,)).fetchone())
+        p = row_dict(db.execute("SELECT id,name,course,deadline,timezone,color,invite_code,submission_status,submission_by,submission_where,readiness_status,archived_at FROM projects WHERE id=?", (project_id,)).fetchone())
         if not p:
             raise HTTPException(404, "Project not found")
         if role == "teacher":
@@ -994,6 +1027,8 @@ def get_project(project_id: int, threadline_session: str | None = Cookie(None)):
             p["submission_where"] = ""
             return teacher_project(db, p)
         p["role"] = role
+        if role == "owner" and not p["archived_at"] and p["submission_status"] != "Submitted":
+            p["google_docs_picker"] = google_picker_settings()
         shared = db.execute("SELECT shared_at FROM teacher_shares WHERE project_id=?", (project_id,)).fetchone()
         p["teacher_shared_at"] = shared["shared_at"] if shared else None
         p["hand_ins"] = [row_dict(r) for r in db.execute("SELECT id,report_id,edition_id,submitted_by,submitted_where,submitted_at,receipt_ref,recorded_at FROM hand_ins WHERE project_id=? ORDER BY id DESC", (project_id,))]
@@ -1188,12 +1223,13 @@ def update_project(project_id: int, payload: ProjectPatch, request: Request, thr
     with database() as db:
         if membership(db, project_id, user["id"], write=True) != "owner":
             raise HTTPException(403, "Only the project creator can edit project details")
-        current = db.execute("SELECT name,course,deadline,timezone FROM projects WHERE id=?", (project_id,)).fetchone()
+        current = db.execute("SELECT name,course,deadline,timezone,color FROM projects WHERE id=?", (project_id,)).fetchone()
         name = require_text(payload.name, "Project name") if payload.name is not None else current["name"]
         course = payload.course.strip() if payload.course is not None else current["course"]
         deadline = require_date(payload.deadline) if payload.deadline is not None else current["deadline"]
         timezone_name = require_timezone(payload.timezone) if payload.timezone is not None else current["timezone"]
-        db.execute("UPDATE projects SET name=?,course=?,deadline=?,timezone=? WHERE id=?", (name, course, deadline, timezone_name, project_id))
+        color = payload.color if payload.color is not None else current["color"]
+        db.execute("UPDATE projects SET name=?,course=?,deadline=?,timezone=?,color=? WHERE id=?", (name, course, deadline, timezone_name, color, project_id))
         log_activity(db, project_id, user["id"], "project_updated", name)
     return {"ok": True}
 
@@ -1252,6 +1288,62 @@ def leave_project(project_id: int, request: Request, threadline_session: str | N
     return {"ok": True}
 
 
+def direct_message_peer(db, project_id, user_id, peer_id, write=False):
+    if membership(db, project_id, user_id, write=write) not in ("owner", "member"):
+        raise HTTPException(403, "Only teammates can use private messages")
+    if peer_id == user_id:
+        raise HTTPException(400, "Choose another teammate")
+    if membership(db, project_id, peer_id) not in ("owner", "member"):
+        raise HTTPException(403, "Only teammates can use private messages")
+
+
+@app.get("/api/projects/{project_id}/direct-messages")
+def direct_inbox(project_id: int, threadline_session: str | None = Cookie(None)):
+    user = auth(threadline_session)
+    user_id = user["id"]
+    with database() as db:
+        if membership(db, project_id, user_id) not in ("owner", "member"):
+            raise HTTPException(403, "Only teammates can use private messages")
+        rows = db.execute("""
+            SELECT u.id AS peer_id,u.name,MAX(d.id) AS latest
+            FROM project_direct_messages d
+            JOIN members peer ON peer.project_id=d.project_id
+              AND peer.user_id=CASE WHEN d.sender_id=? THEN d.recipient_id ELSE d.sender_id END
+              AND peer.role IN ('owner','member')
+            JOIN users u ON u.id=peer.user_id
+            WHERE d.project_id=? AND (d.sender_id=? OR d.recipient_id=?)
+            GROUP BY u.id,u.name ORDER BY latest DESC LIMIT 30
+        """, (user_id,project_id,user_id,user_id))
+        return [row_dict(row) for row in rows]
+
+
+@app.get("/api/projects/{project_id}/direct-messages/{peer_id}")
+def direct_read(project_id: int, peer_id: int, before: int | None = None, threadline_session: str | None = Cookie(None)):
+    user = auth(threadline_session)
+    user_id = user["id"]
+    with database() as db:
+        direct_message_peer(db, project_id, user_id, peer_id)
+        params = (project_id,user_id,peer_id,peer_id,user_id)
+        cursor_filter = " AND id < ?" if before is not None else ""
+        rows = [row_dict(row) for row in db.execute("""
+            SELECT id,sender_id,content,created_at FROM project_direct_messages
+            WHERE project_id=? AND ((sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?))
+        """ + cursor_filter + " ORDER BY id DESC LIMIT 51", params + ((before,) if before is not None else ()))]
+        return {"messages": rows[:50][::-1], "has_older": len(rows)>50}
+
+
+@app.post("/api/projects/{project_id}/direct-messages/{peer_id}", status_code=201)
+def direct_send(project_id: int, peer_id: int, payload: DirectMessageInput, request: Request, threadline_session: str | None = Cookie(None)):
+    same_origin(request)
+    user = auth(threadline_session)
+    content = require_text(payload.content, "Message")
+    with database() as db:
+        direct_message_peer(db, project_id, user["id"], peer_id, write=True)
+        created_at = now()
+        result = db.execute("INSERT INTO project_direct_messages(project_id,sender_id,recipient_id,content,created_at) VALUES(?,?,?,?,?)", (project_id,user["id"],peer_id,content,created_at))
+        return {"id":result.lastrowid,"sender_id":user["id"],"content":content,"created_at":created_at}
+
+
 @app.post("/api/projects/{project_id}/rotate-invite")
 def rotate_invite(project_id: int, request: Request, threadline_session: str | None = Cookie(None)):
     same_origin(request)
@@ -1297,6 +1389,63 @@ def teacher_invite(project_id: int, payload: EmailInput, request: Request, threa
         if actual["role"] != "teacher":
             raise HTTPException(409, "This account already has broader team access; remove that membership before inviting as a teacher.")
     return {"ok": True}
+
+
+def google_picker_settings():
+    if os.environ.get("GOOGLE_DOCS_ENABLED") != "1":
+        return None
+    values = {field: os.environ.get(env, "").strip() for field, env in (
+        ("client_id", "GOOGLE_DOCS_BROWSER_CLIENT_ID"),
+        ("api_key", "GOOGLE_DOCS_BROWSER_API_KEY"),
+        ("app_id", "GOOGLE_DOCS_CLOUD_PROJECT_NUMBER"),
+    )}
+    return values if all(values.values()) and values["app_id"].isdigit() else None
+
+
+class GoogleDocsImport(BaseModel):
+    document_id: str = Field(pattern=r"^[A-Za-z0-9_-]{15,160}$")
+    expected_source_id: int = Field(ge=0)
+
+
+@app.post("/api/projects/{project_id}/google-docs/import")
+async def import_google_docs(project_id: int, payload: GoogleDocsImport, request: Request,
+                             authorization: str = Header(""), threadline_session: str | None = Cookie(None)):
+    same_origin(request)
+    if not google_picker_settings():
+        raise HTTPException(404, "Google Docs import is not enabled")
+    owner_id = auth(threadline_session)["id"]
+
+    def check_project(db):
+        if membership(db, project_id, owner_id, write=True) != "owner":
+            raise HTTPException(403, "Only the project owner can import the shared report")
+        status = db.execute("SELECT submission_status FROM projects WHERE id=?", (project_id,)).fetchone()
+        if status["submission_status"] == "Submitted":
+            raise HTTPException(409, "This project has already recorded a hand-in")
+        latest = db.execute("SELECT id,content,extraction_status,picker_doc_id FROM sources WHERE project_id=? AND kind='report' ORDER BY id DESC LIMIT 1", (project_id,)).fetchone()
+        if (latest["id"] if latest else 0) != payload.expected_source_id:
+            raise HTTPException(409, "A teammate saved a newer report. Review it before importing")
+        return latest
+
+    with database() as db:
+        check_project(db)
+    match = re.fullmatch(r"Bearer ([A-Za-z0-9._~-]{20,4096})", authorization)
+    if not match:
+        raise HTTPException(401, "Connect Google Docs first")
+    snapshot = await fetch_selected_google_doc(payload.document_id, match[1])
+
+    with database() as db:
+        if not DATABASE_URL:
+            db.execute("BEGIN IMMEDIATE")
+        else:
+            db.execute("SELECT id FROM projects WHERE id=? FOR UPDATE", (project_id,)).fetchone()
+        latest = check_project(db)
+        if latest and latest["picker_doc_id"] == payload.document_id and latest["content"] == snapshot.text and latest["extraction_status"] == snapshot.status:
+            return {"id": latest["id"], "unchanged": True}
+        source = db.execute("INSERT INTO sources(project_id,kind,filename,content,created_by,created_at,extraction_status,picker_doc_id) VALUES(?,?,?,?,?,?,?,?)",
+                            (project_id, "report", snapshot.title, snapshot.text, owner_id, now(), snapshot.status, payload.document_id))
+        invalidate_submission(db, project_id)
+        log_activity(db, project_id, owner_id, "report_saved", "Imported from Google Docs")
+        return {"id": source.lastrowid, "unchanged": False}
 
 
 @app.post("/api/projects/{project_id}/sources")
@@ -1817,6 +1966,10 @@ def review_check_item(project_id: int, check_id: int, requirement_id: int, paylo
 async def run_check(project_id: int, request: Request, kind: str = Form(...), task_id: int | None = Form(None), expected_source_id: int | None = Form(None), expected_input_hash: str | None = Form(None), threadline_session: str | None = Cookie(None)):
     same_origin(request)
     user = auth(threadline_session)
+    return await run_project_check(project_id, user, kind, task_id, expected_source_id, expected_input_hash)
+
+
+async def run_project_check(project_id, user, kind, task_id, expected_source_id, expected_input_hash):
     if kind not in {"final", "task"}:
         raise HTTPException(400, "Invalid check type")
     with database() as db:

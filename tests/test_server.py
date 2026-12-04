@@ -46,6 +46,85 @@ class ApiFlow(unittest.TestCase):
         self.member.post("/api/auth/register", json={"name": "Daniel", "email": f"d{suffix}@example.com", "password": "long-password-2"}).raise_for_status()
         self.other.post("/api/auth/register", json={"name": "Outsider", "email": f"o{suffix}@example.com", "password": "long-password-3"}).raise_for_status()
 
+    def test_google_picker_owner_snapshot_and_manual_save_conflict(self):
+        endpoint = "/google-docs/import"
+        project_id = self.client.post("/api/projects", json={"name": "Docs picker test"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        data = {"document_id":"synthetic-google-doc-id", "expected_source_id":0}
+        headers = {"Authorization":"Bearer " + "a" * 24}
+        self.member.post("/api/join/" + self.client.get(base).json()["invite_code"]).raise_for_status()
+        with patch.dict(os.environ, {"GOOGLE_DOCS_ENABLED": "0"}):
+            self.assertEqual(self.client.post(base + endpoint,json=data,headers=headers).status_code,404)
+        from google_docs_source import GoogleDocSnapshot
+        config={"GOOGLE_DOCS_ENABLED":"1","GOOGLE_DOCS_BROWSER_CLIENT_ID":"test-client",
+                "GOOGLE_DOCS_BROWSER_API_KEY":"test-public-key","GOOGLE_DOCS_CLOUD_PROJECT_NUMBER":"123"}
+        with patch.dict(os.environ,config), patch.object(server,"fetch_selected_google_doc", return_value=GoogleDocSnapshot("Synthetic text","ready","Sample title")) as google:
+            self.assertTrue(self.client.get(base).json()["google_docs_picker"])
+            self.assertNotIn("google_docs_picker", self.member.get(base).json())
+            self.assertEqual(self.member.post(base+endpoint,json=data,headers=headers).status_code,403)
+            self.assertEqual(self.client.post(base+endpoint,json=data).status_code,401)
+            out=self.client.post(base+endpoint,json=data,headers=headers)
+            out.raise_for_status()
+            source_id=out.json()["id"]
+            self.assertFalse(out.json()["unchanged"])
+            data["expected_source_id"]=source_id
+            dup=self.client.post(base+endpoint,json=data,headers=headers)
+            self.assertEqual(dup.json(),{"id":source_id,"unchanged":True})
+            self.member.post(base+"/sources",data={"kind":"report","text":"Current team write"}).raise_for_status()
+            self.assertEqual(self.client.post(base+endpoint,json=data,headers=headers).status_code,409)
+            self.assertEqual(google.call_count,2)
+            body=self.member.get(base).json()
+            self.assertEqual(body["sources"][0]["content"],"Current team write")
+            self.assertNotIn("picker_doc_id",body["sources"][1])
+            self.assertEqual(body["sources"][1]["content"],"Synthetic text")
+
+    def test_private_project_messages_are_not_team_discussion(self):
+        project_id = self.client.post("/api/projects", json={"name": "Private messages"}).json()["id"]
+        path = f"/api/projects/{project_id}"
+        invite_code = self.client.get(path).json()["invite_code"]
+        other_project = self.client.post("/api/projects", json={"name": "Other project"}).json()["id"]
+        self.member.post(f"/api/join/{invite_code}").raise_for_status()
+        owner_id = self.client.get("/api/auth/me").json()["id"]
+        member_id = self.member.get("/api/auth/me").json()["id"]
+        outsider_id = self.other.get("/api/auth/me").json()["id"]
+        thread = f"{path}/direct-messages"
+        secret = "Synthetic private message"
+        self.assertEqual(self.client.post(f"{thread}/{outsider_id}", json={"content":secret}).status_code, 403)
+        self.assertEqual(self.client.post(f"{thread}/{owner_id}", json={"content":secret}).status_code, 400)
+        self.client.post(f"{thread}/{member_id}", json={"content":secret}).raise_for_status()
+        self.assertEqual(self.member.get(f"{thread}/{owner_id}").json()["messages"][0]["content"], secret)
+        self.assertEqual(self.member.get(thread).json()[0]["peer_id"], owner_id)
+        self.assertNotIn(secret, self.client.get(path).text)
+        self.assertEqual(self.other.get(f"{thread}/{owner_id}").status_code, 403)
+        self.assertEqual(self.other.get(thread).status_code, 403)
+        self.assertEqual(self.member.get(f"/api/projects/{other_project}/direct-messages/{owner_id}").status_code, 403)
+        self.client.post(f"{path}/teacher-invite", json={"email": self.other.get("/api/auth/me").json()["email"]}).raise_for_status()
+        self.assertEqual(self.other.get(f"{thread}/{owner_id}").status_code, 403)
+        self.assertEqual(self.client.post(f"{thread}/{outsider_id}", json={"content":secret}).status_code, 403)
+        self.client.delete(f"{path}/members/{member_id}").raise_for_status()
+        self.assertEqual(self.member.get(f"{thread}/{owner_id}").status_code, 403)
+        self.assertEqual(self.client.get(thread).json(), [])
+
+    def test_team_previews_only_cover_active_member_projects(self):
+        first = self.client.post("/api/projects", json={"name": "Design Research"}).json()["id"]
+        second = self.client.post("/api/projects", json={"name": "Systems Project"}).json()["id"]
+        invite = self.client.get(f"/api/projects/{first}").json()["invite_code"]
+        self.member.post(f"/api/join/{invite}").raise_for_status()
+        email = self.other.get("/api/auth/me").json()["email"]
+        self.client.post(f"/api/projects/{first}/teacher-invite", json={"email": email}).raise_for_status()
+
+        def teams(client):
+            return {p["id"]: p.get("team_preview") for p in client.get("/api/projects").json()}
+
+        self.assertEqual(teams(self.client), {
+            first: {"count": 2, "initials": ["A", "D"]},
+            second: {"count": 1, "initials": ["A"]},
+        })
+        self.assertEqual(teams(self.member), {first: {"count": 2, "initials": ["A", "D"]}})
+        self.assertEqual(teams(self.other), {first: None})
+        self.client.post(f"/api/projects/{second}/archive", json={"enabled": True}).raise_for_status()
+        self.assertIsNone(teams(self.client)[second])
+
     def test_ai_skips_submission_deadline_in_report_requirements(self):
         project_id = self.client.post("/api/projects", json={"name": "Submission logistics"}).json()["id"]
         base = f"/api/projects/{project_id}"
@@ -287,10 +366,15 @@ class ApiFlow(unittest.TestCase):
         self.assertEqual(len(owner_projects[first]["upcoming_tasks"]), 2)
         self.assertEqual(owner_projects[second]["task_submitted"], 1)
         self.assertEqual(owner_projects[second]["upcoming_tasks"], [])
+        self.assertEqual([task["id"] for task in owner_projects[second]["all_tasks"]], [submitted])
+        self.assertEqual({task["title"] for task in owner_projects[first]["all_tasks"]}, {"Private task", "Shared task"})
+        self.assertTrue(all(set(task) == {"id", "title", "status", "due"} for task in owner_projects[first]["all_tasks"]))
+        self.assertEqual(self.other.get("/api/projects").json(), [])
         teacher_projects = teacher.get("/api/projects").json()
         self.assertEqual(len(teacher_projects), 1)
         self.assertEqual(teacher_projects[0]["task_total"], 1)
         self.assertEqual([task["id"] for task in teacher_projects[0]["upcoming_tasks"]], [shared])
+        self.assertEqual(teacher_projects[0]["all_tasks"], [])
 
     def test_readiness_and_immutable_hand_in_are_separate(self):
         project_id = self.client.post("/api/projects", json={"name": "Final report"}).json()["id"]

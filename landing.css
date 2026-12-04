@@ -413,10 +413,14 @@
 }
 @media(max-width:780px){.app-shell .sidebar .theme-toggle{flex-basis:36px;width:36px;height:36px}}
 
+:root{
+ --tl-gold:#ecd7a4;--tl-gold-hover:#d9c38c;--tl-gold-folder:#fffcf6;--tl-gold-tab:#eadbb4;
+ --tl-gold-tint:#f6f4ef;--tl-gold-edge:#c6b99c;--tl-gold-ink:#625341;
+}
 :root[data-theme="dark"]{
  color-scheme:dark;
  --background:#0f0f0f;--surface:#282828;--raised:#323232;--field:#171717;
- --accent:#e1fd09;--accent-hover:#ecff59;--on-accent:#0f0f0f;
+ --accent:var(--tl-gold);--accent-hover:var(--tl-gold-hover);--on-accent:#0f0f0f;
  --text:#f5f5f5;--muted:#b8b8b8;--boundary:#737373;--separator:#505050;
  --success:#b8f0c6;--success-bg:#1c3526;--warning:#ffd888;--warning-bg:#3e2e1b;
  --danger:#ffb9b8;--danger-bg:#462729;
@@ -492,12 +496,12 @@
 .app-shell .welcome-header>div{display:flex;align-items:center;gap:8px;color:#bcbcbc;font-size:13px}
 .app-shell .welcome-header #welcome-name{margin-right:8px}
 .app-shell .welcome-header button{width:40px;height:40px;min-height:40px;border:1px solid #4b4b4b;border-radius:8px;background:#242424;color:#fff;display:grid;place-items:center;cursor:pointer}
-.app-shell .welcome-header button:hover{border-color:#dfff00;color:#dfff00}
+.app-shell .welcome-header button:hover{border-color:var(--tl-gold);color:var(--tl-gold)}
 .app-shell .welcome-header button .ui-icon{width:19px;height:19px}
 .app-shell .topbar .workspace-name:has(#project-switcher:not([hidden])){position:relative;width:min(280px,45vw);max-width:280px;min-width:0;flex:0 1 280px;padding:0}
 .app-shell .topbar .workspace-name:has(#project-switcher:not([hidden]))::after{content:"";position:absolute;right:16px;top:50%;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-70%) rotate(45deg);pointer-events:none}
 .app-shell .topbar #project-switcher:not([hidden]){display:block;width:100%;min-width:0;min-height:40px;appearance:none;padding:0 36px 0 14px!important;border:1px solid #737373!important;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer}
-.app-shell .topbar #project-switcher:not([hidden]):hover{border-color:#dfff00!important}
+.app-shell .topbar #project-switcher:not([hidden]):hover{border-color:var(--tl-gold)!important}
 @media(max-width:560px){.app-shell .topbar .workspace-name:has(#project-switcher:not([hidden])){width:min(200px,48vw);flex:1 1 auto}}
 #project-dialog .required-mark{color:currentColor;font-weight:700}
 [data-theme="dark"] #project-dialog .required-mark{color:#fff!important}
@@ -507,11 +511,11 @@
 .app-shell .welcome-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:40px}
 .app-shell .welcome-card{border:1px solid #4b4b4b;border-radius:14px;background:#242424;min-height:288px;padding:28px;display:flex;flex-direction:column;align-items:flex-start}
 .app-shell .welcome-create{border-color:#777}
-.app-shell .welcome-card-icon{width:38px;height:38px;border-radius:9px;background:#383838;color:#dfff00;display:grid;place-items:center;margin-bottom:24px}
+.app-shell .welcome-card-icon{width:38px;height:38px;border-radius:9px;background:#383838;color:var(--tl-gold);display:grid;place-items:center;margin-bottom:24px}
 .app-shell .welcome-card-icon .ui-icon{width:20px;height:20px}
 .app-shell .welcome-card h2{color:#fff;font-size:24px;letter-spacing:-.035em;margin:0 0 8px}
 .app-shell .welcome-card p{color:#c3c3c3;margin:0 0 28px;font-size:14px}
-.app-shell .welcome-card .primary-button{margin-top:auto;background:#dfff00;color:#111;border-radius:8px;min-height:44px}
+.app-shell .welcome-card .primary-button{margin-top:auto;background:var(--tl-gold);color:#111;border-radius:8px;min-height:44px}
 .app-shell .welcome-card .primary-button:hover{background:#c7e500;color:#111}
 .app-shell .welcome-card form{width:100%;margin-top:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:end}
 .app-shell .welcome-card label{grid-column:1/-1;font-size:12px;color:#ddd}
@@ -1338,12 +1342,30 @@ html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current .fold
 .app-shell .notification-empty{margin:0;padding:15px 12px;color:var(--muted);font-size:13px;line-height:1.5}
 @media(max-width:780px){.app-shell .notification-panel{position:fixed;top:76px;right:12px}}
 
+/* Make project folders feel interactive without changing the palette. */
+.app-shell #view-overview .deadline-row{transition:transform .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row:is(:hover,:focus-visible){transform:translateY(-3px);border-color:var(--accent)!important;box-shadow:inset 3px 0 var(--accent),0 10px 22px rgba(0,0,0,.24)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row:is(:hover,:focus-visible)::before{border-color:var(--accent)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current:is(:hover,:focus-visible){box-shadow:inset 3px 0 var(--accent),0 10px 22px rgba(0,0,0,.24)!important}
+@media(prefers-reduced-motion:reduce){.app-shell #view-overview .deadline-row{transition:none!important}.app-shell #view-overview .deadline-row:is(:hover,:focus-visible){transform:none!important}}
+
+/* Keep the saved brief and its editor in one instruction flow. */
+.app-shell #view-brief #brief-edit{margin:16px 0 0!important;padding:0!important;border:0!important;background:transparent!important}
+.app-shell #view-brief #brief-edit>summary{display:inline-flex;align-items:center;gap:8px;width:auto;min-height:40px;padding:0 14px;border:1px solid var(--separator);border-radius:7px;background:var(--surface);color:var(--text)!important;font-size:13px;font-weight:700!important;list-style:none;cursor:pointer}
+.app-shell #view-brief #brief-edit>summary::-webkit-details-marker{display:none}
+.app-shell #view-brief #brief-edit>summary::before{content:'+';color:var(--accent);font-size:18px;font-weight:500;line-height:1}
+.app-shell #view-brief #brief-edit[open]>summary::before{content:'−'}
+.app-shell #view-brief #brief-edit>summary:is(:hover,:focus-visible){border-color:var(--accent);background:var(--raised)}
+.app-shell #view-brief #brief-edit .brief-editor{margin-top:18px}
+.app-shell #view-brief:not(.has-brief) #brief-edit{margin-top:18px!important}
+.app-shell #view-brief .brief-primary-action{margin-top:18px}
+
 
 /* Assignment brief: document first, actions second. */
 .app-shell #view-brief .content-grid{grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:clamp(28px,4vw,64px)}
 .app-shell #view-brief .panel-heading{margin-bottom:20px}
 .app-shell #view-brief .panel-heading p{margin-top:4px}
-[data-theme="dark"] .app-shell #view-brief .content-grid>.panel+.panel{padding-inline-start:clamp(24px,3vw,44px)}
+[data-theme="dark"] .app-shell #view-brief .content-grid>.panel+.panel{padding-inline-start:0}
 .app-shell #view-brief .source-preview{padding:0 0 22px;margin:0;border:0;border-bottom:1px solid var(--separator);border-radius:0;background:transparent;color:var(--text)}
 .app-shell #view-brief .brief-document-heading{display:flex;align-items:center;gap:14px;min-width:0}
 .app-shell #view-brief .brief-document-icon{display:grid;place-items:center;width:44px;height:52px;flex:none;border:1px solid var(--separator);border-radius:5px;color:var(--accent);font-size:24px}
@@ -1369,3 +1391,1491 @@ html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current .fold
 @media(max-width:560px){.app-shell #view-brief .brief-document-heading{flex-wrap:wrap}.app-shell #view-brief .brief-document-heading button{width:100%;justify-content:flex-start}.app-shell #view-brief .brief-primary-action{display:block}.app-shell #view-brief .brief-primary-action .primary-button{width:100%}.app-shell #view-brief .brief-source-choice{margin-top:14px}}
 
 .app-shell #view-brief .brief-reading-status:not([hidden]){margin:0;padding:10px 0 0;border:0;border-radius:0;background:transparent;color:var(--muted);font-size:12px;line-height:1.5}
+
+/* One editing surface at a time, like a document editor's mode switch. */
+.app-shell #view-brief .brief-input-mode{display:inline-flex;align-self:flex-start;gap:3px;padding:3px;border:1px solid var(--separator);border-radius:9px;background:var(--surface)}
+.app-shell #view-brief .brief-input-mode button{min-height:38px;padding:0 14px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.app-shell #view-brief .brief-input-mode button[aria-pressed="true"]{background:var(--raised);color:var(--text)}
+.app-shell #view-brief .brief-input-mode button:is(:hover,:focus-visible){color:var(--text);outline-color:var(--accent)}
+.app-shell #view-brief .brief-dropzone[hidden],.app-shell #view-brief .brief-paste-option[hidden],.app-shell #view-brief #brief-file-name[hidden]{display:none!important}
+.app-shell #view-brief .brief-paste-option{width:100%;margin-top:16px;padding-top:0;border-top:0}
+.app-shell #view-brief .brief-dropzone{width:100%;margin-top:16px}
+.app-shell #view-brief #teacher-updates[hidden]{display:none!important}
+
+/* The brief and its extracted checklist form one document workflow. */
+.app-shell #view-brief .content-grid,.app-shell #view-brief:not(.has-brief) .content-grid{display:block;width:100%;max-width:none;margin-inline:0}
+.app-shell #view-brief .requirements-panel{min-width:0;margin-top:28px;padding-top:24px;border-top:1px solid var(--separator)}
+.app-shell #view-brief .requirements-panel .panel-heading{display:flex;align-items:baseline;justify-content:space-between;gap:18px;margin-bottom:12px}
+.app-shell #view-brief .requirements-panel .panel-heading p{margin-top:4px}
+.app-shell #view-brief .requirements-panel .count-pill{flex:none}
+.app-shell #view-brief .requirements-panel .empty-state{padding:14px 0 8px;border:0}
+.app-shell #view-brief .requirements-panel .requirement-add{margin-top:14px}
+.app-shell #view-brief .requirements-panel .brief-primary-action{margin:6px 0 12px;align-items:center}
+.app-shell #view-brief .requirements-panel #extract-requirements{min-height:38px;padding-inline:14px;font-size:13px}
+.app-shell #view-brief:not(.has-brief) .requirements-panel{display:none}
+@media(max-width:560px){.app-shell #view-brief .requirements-panel .panel-heading{align-items:flex-start;flex-direction:column;gap:8px}}
+
+/* Folder cards share one shape; the current label is the only selected cue. */
+html[data-theme="dark"] .app-shell #view-overview .deadline-row,
+html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current{border-color:var(--separator)!important;background:var(--surface)!important;box-shadow:none!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row::before,
+html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current::before{border-color:var(--separator)!important;background:var(--surface)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row::after,
+html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current::after{background:var(--surface)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row .folder-icon,
+html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current .folder-icon{background:transparent!important;color:var(--text)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row .folder-current{padding:0;background:transparent!important;color:var(--accent)!important;font-size:12px}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current .deadline-main strong{color:var(--text)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row:is(:hover,:focus-visible),
+html[data-theme="dark"] .app-shell #view-overview .deadline-row.is-current:is(:hover,:focus-visible){border-color:var(--boundary)!important;background:var(--raised)!important;box-shadow:0 8px 18px rgba(0,0,0,.18)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row:is(:hover,:focus-visible)::before{border-color:var(--boundary)!important;background:var(--raised)!important}
+html[data-theme="dark"] .app-shell #view-overview .deadline-row:is(:hover,:focus-visible)::after{background:var(--raised)!important}
+
+/* Separate the all-projects space from navigation inside one project. */
+.app-shell .main-nav .project-nav-heading{margin:20px 10px 4px;padding:18px 8px 0;border-top:1px solid var(--separator);min-width:0}
+.app-shell .main-nav .project-nav-heading[hidden]{display:none!important}
+.app-shell .main-nav .project-nav-heading span{display:block;color:var(--muted);font-size:11px;font-weight:600}
+.app-shell .main-nav .project-nav-heading strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:5px;color:var(--text);font-size:14px;line-height:1.4}
+.app-shell.sidebar-collapsed .main-nav .project-nav-heading{height:1px;margin:14px 8px 6px;padding:0;border-top:1px solid var(--separator)}
+.app-shell.sidebar-collapsed .main-nav .project-nav-heading>*{display:none}
+
+/* Project detail uses the same content width and hierarchy as the workspace. */
+.app-shell #view-project{width:100%;max-width:1100px;margin-inline:auto}
+.app-shell #view-project .project-back{display:inline-flex;align-items:center;margin:0 0 24px;padding:0;border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:600}
+.app-shell #view-project .project-back:hover{color:var(--text)}
+.app-shell #view-project .page-head{align-items:center;gap:24px;margin-bottom:22px}
+.app-shell #view-project .page-head h1{color:var(--text)}
+.app-shell #view-project .page-head .intro{margin-top:7px;color:var(--muted)}
+.app-shell #view-project #project-next-action{flex:none;min-height:44px}
+.app-shell #view-project .project-overview-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0;border:1px solid var(--separator);border-radius:10px;background:var(--surface)}
+.app-shell #view-project .project-overview-stats .panel{min-width:0;gap:6px;padding:18px 20px;border:0;border-radius:0;background:transparent!important;color:var(--text)}
+.app-shell #view-project .project-overview-stats .panel+.panel{border-left:1px solid var(--separator)}
+.app-shell #view-project .project-overview-stats .panel span{font-size:12px;font-weight:600;color:var(--muted)}
+.app-shell #view-project .project-overview-stats .panel strong{font-size:26px;line-height:1.1;color:var(--text)}
+.app-shell #view-project .project-submission-summary{display:flex;align-items:baseline;gap:14px;margin-top:16px;padding:18px 20px;border:1px solid var(--separator);border-radius:10px;background:var(--surface);color:var(--text)}
+.app-shell #view-project .project-submission-summary strong{flex:none;color:var(--text);font-size:15px}
+.app-shell #view-project .project-submission-summary span{color:var(--muted);font-size:13px;line-height:1.5}
+.app-shell #view-project .project-focus{margin-top:16px;padding:20px;border:1px solid var(--separator);border-radius:10px;background:var(--surface)}
+.app-shell #view-project .project-focus h2{margin:0 0 12px;color:var(--text);font-size:17px}
+.app-shell #view-project #project-focus-list{display:grid;gap:0}
+.app-shell #view-project #project-focus-list p{margin:0;padding:11px 0;border-top:1px solid var(--separator);color:var(--muted);font-size:13px;line-height:1.5}
+.app-shell #view-project .share-strip{margin-top:16px;border-color:var(--separator);background:var(--surface);color:var(--text)}
+.app-shell #view-project .share-strip summary{color:var(--muted);font-size:13px}
+@media(max-width:700px){.app-shell #view-project .page-head{align-items:flex-start;flex-direction:column}.app-shell #view-project #project-next-action{width:100%;justify-content:center}.app-shell #view-project .project-submission-summary{align-items:flex-start;flex-direction:column;gap:6px}}
+@media(max-width:480px){.app-shell #view-project .project-overview-stats .panel{padding:13px 9px}.app-shell #view-project .project-overview-stats .panel span{font-size:11px}.app-shell #view-project .project-overview-stats .panel strong{font-size:22px}}
+
+/* A single workspace link, then one compact project navigation group. */
+.app-shell .sidebar .main-nav{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px}
+.app-shell .sidebar .main-nav .nav-item{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 14px;margin:0;border-radius:8px;font-size:14px;line-height:1.25}
+.app-shell .sidebar .main-nav .nav-item[hidden]{display:none!important}
+.app-shell .sidebar .main-nav .nav-item .nav-icon{width:19px;height:19px}
+.app-shell .main-nav .project-nav-heading{width:auto;margin:18px 12px 8px;padding:17px 2px 0;border-top:1px solid var(--separator)}
+.app-shell .main-nav .project-nav-heading strong{margin:0;font-size:12px;font-weight:700;line-height:1.4;color:var(--muted)}
+.app-shell .sidebar .sidebar-bottom{padding-top:12px}
+.app-shell .sidebar .sidebar-assistant{margin-bottom:8px;border-radius:8px}
+@media(min-width:781px){
+ .app-shell .sidebar .main-nav{margin-top:48px}
+ .app-shell.sidebar-collapsed .sidebar .main-nav{margin-top:48px}
+ .app-shell.sidebar-collapsed .sidebar .main-nav .nav-item{justify-content:center;width:52px;height:48px;padding:0}
+ .app-shell.sidebar-collapsed .main-nav .project-nav-heading{width:48px;margin:13px 2px 7px;padding:0;height:1px}
+ .app-shell.sidebar-collapsed .main-nav .project-nav-heading strong{display:none}
+}
+@media(max-width:780px){.app-shell .sidebar .main-nav{margin-top:32px}}
+
+/* Light workspace experiment based on the supplied three-column reference. */
+html[data-theme="dark"] .app-shell.reference-layout{
+ color-scheme:light;
+ --background:#f2f4f8;--surface:#fff;--raised:#e8efff;--field:#f9fbff;
+ --accent:#2865d4;--accent-hover:#1e53b5;--on-accent:#fff;
+ --text:#202c43;--muted:#68778e;--boundary:#c9d3e2;--separator:#e0e6ee;
+ --success:#247454;--success-bg:#e5f5eb;--warning:#925d27;--warning-bg:#fff3e4;
+ --danger:#b63e4d;--danger-bg:#fff0f1;
+ background:var(--background)!important;color:var(--text)!important
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.sidebar,.topbar){background:#fff!important;border-color:var(--separator)!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(.main-wrap,#main-content,#view-overview){background:var(--background)!important}
+.app-shell.reference-layout .sidebar .brand{padding:0 8px 0}
+.app-shell.reference-layout .sidebar .brand strong{font-size:20px}
+.app-shell.reference-layout .sidebar .nav-group-label{display:block;padding:0 14px 8px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.app-shell.reference-layout .main-nav .project-nav-heading{margin-top:22px;padding-top:20px}
+.app-shell.reference-layout .main-nav .project-nav-heading strong{font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .nav-item.active{background:var(--raised)!important;box-shadow:none!important;color:var(--accent)!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .nav-item.active .nav-icon{color:var(--accent)!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .nav-item:hover:not(.active){background:#f3f6fb!important;color:var(--text)!important}
+.app-shell.reference-layout .sidebar .sidebar-assistant{background:#f5f8ff!important;color:var(--accent);border:0}
+.app-shell.reference-layout .sidebar .sidebar-assistant:hover{background:var(--raised)!important}
+.app-shell.reference-layout .topbar{height:76px;padding:0 30px;gap:24px}
+.app-shell.reference-layout .topbar #topbar-date{display:block!important;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)!important;font-size:12px}
+.app-shell.reference-layout .topbar #project-switcher:not([hidden]){background:#fff!important;border-color:var(--separator)!important;color:var(--text)!important}
+.app-shell.reference-layout #main-content{padding:28px clamp(22px,3vw,46px) 56px}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview :is(.panel,.hero-card){background:#fff!important;border-color:var(--separator)!important;box-shadow:0 5px 20px rgb(31 54 89 / 5%)}
+.app-shell.reference-layout #view-overview .page-head h1{font-size:28px}
+.app-shell.reference-layout #view-overview .all-deadlines{padding:22px;border-radius:14px}
+.app-shell.reference-layout #view-overview #all-deadlines-list{grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:18px}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row{background:#f9fbff!important;border-color:var(--separator)!important;color:var(--text)!important;box-shadow:none!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row:is(:hover,:focus-visible){background:var(--raised)!important;border-color:var(--accent)!important;transform:translateY(-2px)}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row::before,
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row::after{background:#f9fbff!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row:is(:hover,:focus-visible)::before,
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row:is(:hover,:focus-visible)::after{background:var(--raised)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row .folder-current{color:var(--accent)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview :is(.stat-card,.stat-card strong,.stat-card span){color:var(--text)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .calendar-days span.has-due{background:var(--accent)!important;color:#fff!important}
+@media(min-width:981px){
+ .app-shell.reference-layout #view-overview.active.has-project{grid-template-columns:minmax(0,1fr) minmax(250px,300px);gap:20px 24px}
+ .app-shell.reference-layout #view-overview.active.has-project>.page-head{grid-column:1/-1;grid-row:1}
+ .app-shell.reference-layout #view-overview.active.has-project>.all-deadlines{grid-column:1;grid-row:2}
+ .app-shell.reference-layout #view-overview.active.has-project>.stat-grid{grid-column:1;grid-row:3}
+ .app-shell.reference-layout #view-overview.active.has-project>.overview-rail{display:block;grid-column:2;grid-row:2/4;align-self:start;min-height:0;padding:22px;border:1px solid var(--separator);border-radius:14px;background:#fff}
+ .app-shell.reference-layout #view-overview.active.has-project .overview-profile{display:none!important}
+ .app-shell.reference-layout #view-overview.active.has-project .overview-calendar{padding:0 0 22px;border-bottom:1px solid var(--separator)}
+ .app-shell.reference-layout #view-overview.active.has-project .overview-reminders{padding:22px 0 0}
+}
+@media(min-width:781px){.app-shell.reference-layout .sidebar .main-nav{margin-top:56px}.app-shell.reference-layout.sidebar-collapsed .sidebar .nav-group-label{display:none}.app-shell.reference-layout.sidebar-collapsed .sidebar .main-nav{margin-top:48px}}
+@media(max-width:780px){.app-shell.reference-layout .sidebar .main-nav{margin-top:36px}.app-shell.reference-layout .topbar{height:68px;padding:0 16px}.app-shell.reference-layout .topbar #topbar-date{display:none!important}.app-shell.reference-layout #main-content{padding:20px 16px 48px}}
+
+/* Project cards carry the reference's stronger visual weight. */
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row:nth-child(3n+1){background:#2865d4!important;border-color:#2865d4!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row:nth-child(3n+2){background:#202b40!important;border-color:#202b40!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row:nth-child(3n){background:#496fab!important;border-color:#496fab!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row :is(.deadline-main strong,.deadline-main small,.deadline-date,.folder-icon,.folder-current){color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row .deadline-date{border-color:rgb(255 255 255 / 28%)}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row::before,
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row::after{display:none!important}
+.app-shell.reference-layout #view-overview .deadline-row{min-height:174px;margin-top:0;border-radius:12px;box-shadow:0 10px 20px rgb(31 54 89 / 10%)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row:is(:hover,:focus-visible){filter:brightness(1.08);box-shadow:0 14px 26px rgb(31 54 89 / 17%)!important}
+@media(prefers-reduced-motion:reduce){.app-shell.reference-layout #view-overview .deadline-row:is(:hover,:focus-visible){transform:none!important}}
+
+/* The team belongs to the current project, below its navigation. */
+.app-shell.reference-layout .sidebar .main-nav{min-height:0;overflow-y:auto;scrollbar-width:thin}
+.app-shell.reference-layout .sidebar-team{margin:22px 12px 0;padding:18px 2px 0;border-top:1px solid var(--separator)}
+.app-shell.reference-layout .sidebar-team[hidden]{display:none!important}
+.app-shell.reference-layout .sidebar-team h2{margin:0 0 13px;color:var(--muted)!important;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.app-shell.reference-layout #sidebar-team-list{display:grid;gap:4px}
+.app-shell.reference-layout .sidebar-team-member{display:flex;align-items:center;gap:10px;min-width:0;padding:7px 2px}
+.app-shell.reference-layout .sidebar-team-member>span{display:grid;place-items:center;width:29px;height:29px;flex:none;border-radius:50%;background:var(--raised);color:var(--accent);font-size:12px;font-weight:700}
+.app-shell.reference-layout .sidebar-team-member>div{min-width:0}
+.app-shell.reference-layout .sidebar-team-member strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)!important;font-size:12px;line-height:1.25}
+.app-shell.reference-layout .sidebar-team-member small{display:block;margin-top:2px;color:var(--muted)!important;font-size:10px}
+@media(min-width:781px){.app-shell.reference-layout.sidebar-collapsed .sidebar-team{height:1px;margin:13px 2px 0;padding:0;border-top:1px solid var(--separator)}.app-shell.reference-layout.sidebar-collapsed .sidebar-team>*{display:none}}
+
+/* Search, clock, messages and notifications follow the reference's header rhythm. */
+.app-shell.reference-layout .sidebar-top-profile{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;margin-top:22px;padding:7px 8px;border:0;border-radius:9px;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.app-shell.reference-layout .sidebar-top-profile:hover{background:var(--raised)}
+.app-shell.reference-layout .sidebar-top-profile>span:last-child{min-width:0}
+.app-shell.reference-layout .sidebar-top-profile strong,.app-shell.reference-layout .sidebar-top-profile small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-shell.reference-layout .sidebar-top-profile strong{font-size:12px;color:var(--text)}
+.app-shell.reference-layout .sidebar-top-profile small{margin-top:3px;font-size:11px;color:var(--muted)}
+.app-shell.reference-layout .sidebar-top-avatar{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;background:var(--raised);color:var(--accent);font-size:15px;font-weight:700}
+.app-shell.reference-layout .sidebar-bottom .profile-entry{display:none}
+.app-shell.reference-layout .sidebar-bottom .user-chip{justify-content:flex-end}
+.app-shell.reference-layout .sidebar-bottom .logout-button{margin:0}
+.app-shell.reference-layout .topbar .global-search{position:relative;flex:1 1 340px;max-width:500px;min-width:160px}
+.app-shell.reference-layout .topbar #global-search-input{width:100%;height:42px;padding:0 16px 0 39px;border:1px solid var(--separator)!important;border-radius:24px;background:var(--field)!important;color:var(--text)!important;font-size:13px}
+.app-shell.reference-layout .topbar .global-search::before{content:"";position:absolute;top:14px;left:16px;width:12px;height:12px;border:2px solid var(--muted);border-radius:50%;pointer-events:none}
+.app-shell.reference-layout .topbar .global-search::after{content:"";position:absolute;top:28px;left:28px;width:7px;height:2px;background:var(--muted);transform:rotate(45deg);pointer-events:none}
+.app-shell.reference-layout .global-search-results{position:absolute;z-index:35;top:calc(100% + 9px);left:0;right:0;max-height:340px;overflow:auto;padding:7px;border:1px solid var(--separator);border-radius:12px;background:#fff;box-shadow:0 12px 30px rgb(31 54 89 / 15%)}
+.app-shell.reference-layout .global-search-results[hidden]{display:none!important}
+.app-shell.reference-layout .global-search-results button{display:block;width:100%;padding:10px 12px;border:0;border-radius:7px;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.app-shell.reference-layout .global-search-results button:hover{background:var(--raised)}
+.app-shell.reference-layout .global-search-results :is(strong,small){display:block;color:var(--text)!important;font-size:12px}
+.app-shell.reference-layout .global-search-results small{margin-top:3px;color:var(--muted)!important;font-size:11px}
+.app-shell.reference-layout .global-search-results p{margin:0;padding:12px;color:var(--muted);font-size:12px}
+.app-shell.reference-layout .topbar .topbar-clock{display:flex;flex-direction:column;align-items:flex-end;min-width:110px;white-space:nowrap}
+.app-shell.reference-layout .topbar #topbar-time{font-size:17px;font-variant-numeric:tabular-nums;color:var(--text)!important}
+.app-shell.reference-layout .topbar #topbar-date{display:block!important;margin-top:2px;max-width:none;font-size:10px}
+.app-shell.reference-layout .message-wrap{position:relative;flex:none}
+.app-shell.reference-layout .message-toggle{display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid var(--separator);border-radius:50%;background:#fff;color:var(--text);cursor:pointer}
+.app-shell.reference-layout .notification-toggle{border-radius:50%}
+.app-shell.reference-layout .message-toggle:hover,.app-shell.reference-layout .message-toggle[aria-expanded="true"]{background:var(--raised);border-color:var(--accent)}
+.app-shell.reference-layout .message-toggle .ui-icon{width:19px;height:19px}
+.app-shell.reference-layout .message-panel{position:absolute;z-index:35;top:calc(100% + 12px);right:0;width:min(360px,calc(100vw - 24px));max-height:min(460px,calc(100vh - 90px));overflow:auto;border:1px solid var(--separator);border-radius:12px;background:#fff;box-shadow:0 12px 30px rgb(31 54 89 / 15%)}
+.app-shell.reference-layout .message-panel[hidden]{display:none!important}
+.app-shell.reference-layout #message-list{padding:6px}
+.app-shell.reference-layout .message-item{display:block;width:100%;padding:12px;border:0;border-radius:8px;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.app-shell.reference-layout .message-item:hover{background:var(--raised)}
+.app-shell.reference-layout .message-item :is(strong,span,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-shell.reference-layout .message-item strong{font-size:12px;color:var(--text)!important}
+.app-shell.reference-layout .message-item span{margin:5px 0;color:var(--text);font-size:12px}
+.app-shell.reference-layout .message-item small{color:var(--muted)!important;font-size:11px}
+.app-shell.reference-layout :is(#view-overview .page-head h1,#view-project .page-head h1){font-size:24px;letter-spacing:-.03em}
+@media(min-width:781px){.app-shell.reference-layout .sidebar .main-nav{margin-top:30px}.app-shell.reference-layout .topbar #top-initial{display:none}}
+@media(max-width:1250px) and (min-width:781px){.app-shell.reference-layout .topbar{gap:12px;padding-inline:20px}.app-shell.reference-layout .topbar .topbar-clock{min-width:84px}.app-shell.reference-layout .topbar #topbar-date{font-size:9px}.app-shell.reference-layout .topbar .workspace-name:has(#project-switcher:not([hidden])){width:190px;flex-basis:190px}}
+@media(max-width:1030px) and (min-width:781px){.app-shell.reference-layout .topbar .topbar-clock{display:none}.app-shell.reference-layout .topbar .workspace-create{min-width:40px;padding-inline:9px}.app-shell.reference-layout .topbar .workspace-create .new-project-label{display:none}}
+@media(max-width:780px){.app-shell.reference-layout .topbar .global-search{min-width:0;flex:1}.app-shell.reference-layout .topbar .topbar-clock{display:none}.app-shell.reference-layout .topbar .top-actions{gap:6px}.app-shell.reference-layout .message-panel{position:fixed;top:76px;right:12px}.app-shell.reference-layout .sidebar .main-nav{margin-top:24px}}
+@media(max-width:560px){.app-shell.reference-layout .topbar{height:112px;flex-wrap:wrap;align-content:center;row-gap:8px}.app-shell.reference-layout .topbar .workspace-name{order:1;flex:1 1 auto}.app-shell.reference-layout .topbar .top-actions{order:2}.app-shell.reference-layout .topbar .global-search{display:block;order:3;flex:0 0 100%;max-width:none}.app-shell.reference-layout .topbar .message-toggle,.app-shell.reference-layout .topbar .notification-toggle{width:36px;height:36px}}
+
+/* Three-colour trial: dark cocoa, muted blue, warm cream. */
+html[data-theme="dark"] .app-shell.reference-layout{
+ --background:#fff7e6;--surface:#fff7e6;--raised:#add3e3;--field:#fff7e6;
+ --accent:#add3e3;--accent-hover:#add3e3;--on-accent:#290f0f;
+ --text:#290f0f;--muted:rgb(41 15 15 / 76%);--boundary:rgb(41 15 15 / 42%);--separator:rgb(41 15 15 / 23%);
+ --brand-ink:#290f0f;--brand-blue:#add3e3;--brand-white:#fff7e6;
+ --success:#290f0f;--success-bg:#fff7e6;--warning:#290f0f;--warning-bg:#fff7e6;
+ --danger:#290f0f;--danger-bg:#fff7e6;
+ background:#fff7e6!important;color:#290f0f!important
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.main-wrap,#main-content,#view-overview){background:#fff7e6!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar{background:#290f0f!important;border-color:rgb(255 247 230 / 28%)!important;color:#fff7e6!important}
+html[data-theme="dark"] .app-shell.reference-layout .topbar{background:#fff7e6!important;border-color:rgb(41 15 15 / 23%)!important;color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.brand strong,.brand small,.nav-group-label,.project-nav-heading strong,.sidebar-top-profile strong,.sidebar-top-profile small,.sidebar-team h2,.sidebar-team-member strong,.sidebar-team-member small){color:#fff7e6!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.brand small,.nav-group-label,.project-nav-heading strong,.sidebar-top-profile small,.sidebar-team h2,.sidebar-team-member small){opacity:.74}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.nav-item,.sidebar-collapse,.logout-button,.sidebar-top-profile){color:#fff7e6!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .nav-item.active{background:#add3e3!important;color:#290f0f!important;box-shadow:none!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .nav-item.active .nav-icon{color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.nav-item:hover:not(.active),.sidebar-top-profile:hover,.sidebar-collapse:hover){background:rgb(173 211 227 / 28%)!important;color:#fff7e6!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.sidebar-top-avatar,.sidebar-team-member>span){background:#add3e3!important;color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-assistant{background:#add3e3!important;color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-assistant:hover{background:#fff7e6!important;color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.sidebar-bottom,.project-nav-heading,.sidebar-team){border-color:rgb(255 247 230 / 28%)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview :is(.panel,.hero-card,.overview-rail){background:#fff7e6!important;border-color:var(--separator)!important;box-shadow:none!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(.notification-panel,.message-panel,.global-search-results){background:#fff7e6!important;border-color:var(--separator)!important;color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(.message-toggle,.notification-toggle,#global-search-input,#project-switcher:not([hidden])){background:#fff7e6!important;border-color:var(--separator)!important;color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(.message-toggle,.notification-toggle):hover{background:#add3e3!important;color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(.global-search-results button:hover,.message-item:hover,.notification-item:hover){background:rgb(173 211 227 / 24%)!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(.primary-button,.workspace-create){background:#add3e3!important;border-color:#add3e3!important;color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(.primary-button,.workspace-create):hover{background:#290f0f!important;border-color:#290f0f!important;color:#fff7e6!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(.text-button,.subtle-button,.history-row,.eyebrow,.project-back,a){color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row:nth-child(odd){background:#add3e3!important;border-color:#290f0f!important;color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row:nth-child(even){background:#290f0f!important;border-color:#290f0f!important;color:#fff7e6!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row:nth-child(odd) :is(.deadline-main strong,.deadline-main small,.deadline-date,.folder-icon,.folder-current){color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row:nth-child(even) :is(.deadline-main strong,.deadline-main small,.deadline-date,.folder-icon,.folder-current){color:#fff7e6!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row .deadline-date{border-color:currentColor!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .calendar-days span.has-due{background:#add3e3!important;color:#290f0f!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .calendar-days span.today{background:#290f0f!important;color:#fff7e6!important}
+
+/* The project cards already communicate the counts; keep the overview focused. */
+@media(min-width:981px){.app-shell.reference-layout #view-overview.active.has-project>.all-deadlines{grid-column:1;grid-row:2}.app-shell.reference-layout #view-overview.active.has-project>.overview-rail{grid-column:2;grid-row:2}}
+@media(max-width:980px){.app-shell.reference-layout #view-overview.active.has-project>.all-deadlines{grid-column:1;grid-row:2}.app-shell.reference-layout #view-overview.active.has-project>.overview-rail{grid-row:3}}
+
+/* Keep the reference-style menu exposed and let search lead the header. */
+.app-shell.reference-layout .topbar .workspace-name:has(#project-switcher[hidden]){display:none!important}
+.app-shell.reference-layout .topbar .global-search{margin-right:auto}
+.app-shell.reference-layout .sidebar .main-nav .nav-item{min-height:44px;font-size:13px;font-weight:600}
+.app-shell.reference-layout .sidebar .main-nav .nav-item .nav-icon{width:18px;height:18px}
+.app-shell.reference-layout .sidebar .main-nav .nav-group-label{margin-top:0;padding-bottom:10px}
+.app-shell.reference-layout .sidebar .main-nav .project-nav-heading{margin-top:23px;padding-top:18px}
+
+/* Keep the profile action legible and align project creation with the list. */
+.app-shell.reference-layout .sidebar .sidebar-top-profile{gap:11px;min-height:62px;margin-top:17px;padding:9px 10px;border:1px solid rgb(255 247 230 / 20%);border-radius:10px;background:rgb(255 247 230 / 7%)}
+.app-shell.reference-layout .sidebar .sidebar-top-profile:hover,.app-shell.reference-layout .sidebar .sidebar-top-profile:focus-visible{background:rgb(173 211 227 / 22%)!important;border-color:#add3e3}
+.app-shell.reference-layout .sidebar-top-profile .sidebar-top-copy{min-width:0;flex:1}
+.app-shell.reference-layout .sidebar-top-profile .sidebar-top-copy strong{font-size:13px}
+.app-shell.reference-layout .sidebar-top-profile .sidebar-top-copy small{display:block!important;font-size:11px;line-height:1.2}
+.app-shell.reference-layout .sidebar-profile-chevron{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.app-shell.reference-layout #view-overview #new-project-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border-radius:8px;font-size:12px;line-height:1;box-shadow:none}
+.app-shell.reference-layout #view-overview #new-project-button .new-project-plus{font-size:18px;font-weight:500;line-height:1}
+@media(min-width:981px){.app-shell.reference-layout #view-overview.active.has-project>.page-head{grid-column:1;grid-row:1}}
+@media(min-width:781px){.app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-top-profile{justify-content:center;width:52px;min-height:52px;margin:20px 0 0;padding:0}.app-shell.reference-layout.sidebar-collapsed .sidebar-top-profile :is(.sidebar-top-copy,.sidebar-profile-chevron){display:none}}
+
+/* A single workspace task destination, with date and project filters. */
+.app-shell.reference-layout .workspace-tasks-view .page-head{margin-bottom:22px}
+.app-shell.reference-layout .workspace-tasks-view .page-head h1{font-size:24px}
+.app-shell.reference-layout .workspace-task-controls{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.app-shell.reference-layout .workspace-task-tabs{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--separator);border-radius:10px}
+.app-shell.reference-layout .workspace-task-tabs button{min-width:74px;padding:9px 14px;border:0;border-radius:7px;background:transparent;color:var(--text);font-size:13px;font-weight:700}
+.app-shell.reference-layout .workspace-task-tabs button[aria-pressed="true"]{background:#add3e3;color:#290f0f}
+.app-shell.reference-layout .workspace-task-tabs button:hover:not([aria-pressed="true"]){background:rgb(173 211 227 / 35%)}
+.app-shell.reference-layout .workspace-task-controls label{display:grid;gap:6px;min-width:220px;font-size:12px;font-weight:700}
+.app-shell.reference-layout .workspace-task-controls select{min-height:38px;border:1px solid var(--separator);background:var(--field);color:var(--text)}
+.app-shell.reference-layout .workspace-task-list{display:grid;gap:10px}
+.app-shell.reference-layout .workspace-task-row{display:flex;align-items:center;justify-content:space-between;gap:22px;width:100%;padding:17px 20px;border:1px solid var(--separator);border-radius:11px;background:var(--surface);color:var(--text);text-align:left}
+.app-shell.reference-layout .workspace-task-row:hover,.app-shell.reference-layout .workspace-task-row:focus-visible{border-color:#80a9bc;background:rgb(173 211 227 / 17%)}
+.app-shell.reference-layout .workspace-task-row strong,.app-shell.reference-layout .workspace-task-row small{display:block}
+.app-shell.reference-layout .workspace-task-row strong{font-size:14px}
+.app-shell.reference-layout .workspace-task-row small{margin-top:5px;color:var(--muted);font-size:12px}
+.app-shell.reference-layout .workspace-task-meta{text-align:right;white-space:nowrap;font-size:12px}
+.app-shell.reference-layout .workspace-task-empty{padding:32px 20px;border:1px solid var(--separator);border-radius:11px}
+.app-shell.reference-layout .workspace-task-empty p{margin:7px 0 0;color:var(--muted);font-size:13px}
+.app-shell.reference-layout #task-list .task-card:focus{outline:2px solid #80a9bc;outline-offset:3px;scroll-margin-top:125px}
+.app-shell.reference-layout .workspace-task-row>span:first-child{min-width:0;overflow-wrap:anywhere}
+@media(max-width:600px){.app-shell.reference-layout .workspace-task-controls label{width:100%}.app-shell.reference-layout .workspace-task-row{align-items:start;flex-direction:column;gap:10px}.app-shell.reference-layout .workspace-task-meta{text-align:left}}
+
+
+/* Project navigation lives with the project, not in the main sidebar. */
+.app-shell.reference-layout .sidebar .sidebar-general{display:grid;gap:7px;padding-top:16px;border-top:1px solid rgb(255 247 230 / 24%)}
+.app-shell.reference-layout .sidebar .sidebar-general h2,.app-shell.reference-layout .sidebar-team-empty{margin:0;padding-inline:10px;color:#fff7e6;font-size:11px}
+.app-shell.reference-layout .sidebar .general-profile-mark{width:18px;flex:none;text-align:center}
+.app-shell.reference-layout .sidebar .sidebar-top-profile{align-items:center;justify-content:flex-start;box-sizing:border-box;margin-inline:0;text-align:left}
+.app-shell.reference-layout .sidebar .sidebar-top-copy{display:grid;align-content:center;gap:3px;text-align:left}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-top-copy small{color:#e7d2c9!important;opacity:1}
+.app-shell.reference-layout .sidebar-profile-chevron{margin-inline-start:auto}
+.app-shell.reference-layout .project-detail-nav{display:flex;gap:6px;align-items:center;overflow:auto;margin:0 0 20px;padding:4px 0 8px;border-bottom:1px solid var(--separator)}
+.app-shell.reference-layout .project-detail-nav[hidden]{display:none!important}
+.app-shell.reference-layout .project-detail-nav button{flex:none;min-height:40px;padding:8px 11px;border:0;border-radius:7px;background:transparent;color:var(--text);white-space:nowrap;font:inherit;font-size:13px;cursor:pointer}
+.app-shell.reference-layout .project-detail-nav button[aria-current="page"]{background:#add3e3;color:#290f0f;font-weight:700}
+.app-shell.reference-layout.sidebar-collapsed :is(.sidebar-general h2,.sidebar-team-empty){display:none}
+[data-project-colour="blue"]{--project-bg:#a8baf6;--project-fg:#202942;--project-dot:#3858b1}
+[data-project-colour="sage"]{--project-bg:#9ed8c1;--project-fg:#202942;--project-dot:#28725c}
+[data-project-colour="lavender"]{--project-bg:#c9b4ee;--project-fg:#202942;--project-dot:#7550a2}
+[data-project-colour="peach"]{--project-bg:#f2bda2;--project-fg:#202942;--project-dot:#a44c32}
+[data-project-colour="gold"]{--project-bg:#eed58e;--project-fg:#202942;--project-dot:#856519}
+[data-project-colour="cocoa"]{--project-bg:#e7adc2;--project-fg:#202942;--project-dot:#9d4167}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]{background:var(--project-bg)!important;color:var(--project-fg)!important;border-color:var(--project-dot)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] :is(.deadline-main strong,.deadline-main small,.deadline-date,.folder-icon,.folder-current){color:var(--project-fg)!important}
+.app-shell.reference-layout .calendar-project-day{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;min-height:40px;padding:2px;border:1px solid var(--separator);border-radius:8px;background:transparent;color:var(--text);cursor:pointer;font:inherit;font-size:12px}
+.app-shell.reference-layout .calendar-project-day[aria-pressed="true"]{border-color:currentColor;background:#fff7e6;color:#290f0f}
+.app-shell.reference-layout .calendar-project-day[aria-current="date"] b{text-decoration:underline;text-underline-offset:3px}
+.app-shell.reference-layout .calendar-project-dots{display:flex;align-items:center;gap:3px;font-style:normal}
+.app-shell.reference-layout :is(.calendar-project-dots>i,.overview-calendar-event>i){width:7px;height:7px;border-radius:50%;background:var(--project-dot);flex:none}
+.app-shell.reference-layout .calendar-date-events{display:grid;gap:4px;padding-top:10px}
+.app-shell.reference-layout .calendar-date-events[hidden]{display:none!important}
+.app-shell.reference-layout .calendar-date-events h3{margin:0 0 3px;font-size:12px}
+.app-shell.reference-layout .overview-calendar-event{display:flex;align-items:flex-start;gap:9px;width:100%;padding:7px 4px;border:0;border-radius:6px;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.app-shell.reference-layout .overview-calendar-event:hover{background:rgb(173 211 227 / 24%)}
+.app-shell.reference-layout .overview-calendar-event>i{margin-top:5px}
+.app-shell.reference-layout .overview-calendar-event span{min-width:0;overflow-wrap:anywhere}
+.app-shell.reference-layout .overview-calendar-event :is(strong,small){display:block}
+.app-shell.reference-layout .overview-calendar-event small{margin-top:2px;color:var(--muted)}
+
+/* Reference navigation: a light profile-led rail, independent of the canvas theme. */
+html[data-theme="dark"] .app-shell.reference-layout .sidebar,
+.app-shell.reference-layout .sidebar {
+  --rail-ink:#321d17; --rail-muted:#634e45; --rail-line:#e6d9c6; --rail-active:#d8eaf2;
+  background:#fffaf0!important; color:var(--rail-ink)!important; border-color:var(--rail-line)!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .brand {display:none}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-top-profile {
+  margin:0; padding:10px 8px; min-height:66px; border:0; border-radius:9px; background:#fffaf0!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-top-profile:is(:hover,:focus-visible,[aria-current="page"]) {background:var(--rail-active)!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.sidebar-top-copy strong,.sidebar-team-preview strong,.nav-item,.sidebar-top-profile,.sidebar-collapse,.logout-button){color:var(--rail-ink)!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.sidebar-top-copy small,.nav-group-label,.sidebar-team h2,.sidebar-general h2,.sidebar-team-empty){color:var(--rail-muted)!important;opacity:1}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-top-avatar {background:#dbe8fb!important;color:#174b87!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.nav-item.active,.nav-item[aria-current="page"]) {background:var(--rail-active)!important;color:#174b87!important;border-color:transparent!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.nav-item:hover:not(.active),.sidebar-collapse:hover,.sidebar-team-preview:hover,.logout-button:hover){background:#edf4f5!important;color:#174b87!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.sidebar-bottom,.sidebar-general,.sidebar-team){border-color:var(--rail-line)!important}
+.app-shell.reference-layout .sidebar .main-nav {gap:4px;margin-top:18px;padding-top:20px;border-top:1px solid var(--rail-line)}
+.app-shell.reference-layout .sidebar .main-nav .nav-group-label {padding:0 10px 6px;font-weight:600}
+.app-shell.reference-layout .sidebar .main-nav .nav-item {gap:11px;border-radius:9px;min-height:40px}
+.app-shell.reference-layout .sidebar .sidebar-team {margin:17px 7px 0;padding:18px 2px 0}
+.app-shell.reference-layout .sidebar .sidebar-general {margin:14px 7px 0;padding-top:16px}
+.app-shell.reference-layout .sidebar-team-preview {display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;min-height:40px;padding:4px 5px;border:0;border-radius:7px;background:none;text-align:left;cursor:pointer}
+.app-shell.reference-layout .sidebar-team-preview strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:12px}
+.app-shell.reference-layout .sidebar-team-avatars {display:flex;align-items:center;justify-content:flex-end;flex:none;padding-inline-start:6px}
+.app-shell.reference-layout .sidebar-team-avatars span {display:grid;place-items:center;width:23px;height:23px;margin-inline-start:-6px;border:1px solid white;border-radius:50%;background:#dbe8fb;color:#174b87;font-size:9px;font-weight:700}
+.app-shell.reference-layout .sidebar-team-avatars span:nth-child(even){background:#e4dbf3;color:#44345c}
+.app-shell.reference-layout .sidebar :is(button,[tabindex]):focus-visible {outline:2px solid #225d9a;outline-offset:-2px}
+@media(min-width:781px) {
+  html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-collapse {top:84px;right:1px;width:28px;height:28px;border:1px solid var(--rail-line);border-radius:50%;background:#fffaf0!important;z-index:1}
+  html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-top-profile {padding:0;min-height:60px;margin:0}
+  .app-shell.reference-layout.sidebar-collapsed .sidebar .main-nav {margin-top:21px}
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-profile :is(.page-head p,.profile-identity p,.profile-provider p) {color:#503b36!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-profile :is(.project-back,.profile-connect) {color:#174b70!important}
+.app-shell.reference-layout #profile-title:focus:not(:focus-visible){outline:none}
+html[data-theme="dark"] .app-shell.reference-layout #profile-title:focus-visible,
+.app-shell.reference-layout #view-profile :is(button,a):focus-visible {outline:2px solid #225d9a;outline-offset:4px}
+html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidden]) {
+  position:fixed;inset:auto max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) auto;
+  display:grid;place-items:center;width:54px;height:54px;padding:0;border:1px solid #aecee4;border-radius:50%;
+  z-index:30;background:#dbe8fb!important;color:#174b87!important;box-shadow:0 8px 22px #18345330
+}
+html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:is(:hover,[aria-expanded="true"]) {background:#c4daf5!important}
+.app-shell.reference-layout #assistant-toggle[hidden] {display:none!important}
+@media(max-width:780px) {
+  html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidden]) {width:48px;height:48px;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}
+  .app-shell.reference-layout #main-content{padding-bottom:82px}
+}
+.app-shell.reference-layout #view-overview .deadline-row .project-task-progress {
+  display:grid;gap:6px;align-self:stretch;margin-top:12px;width:100%;color:var(--project-fg,inherit);min-width:0
+}
+.app-shell.reference-layout .project-progress-meta {display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:11px;font-weight:600}
+.app-shell.reference-layout .project-progress-meta strong {font-size:12px;font-variant-numeric:tabular-nums}
+.app-shell.reference-layout .project-progress-track {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.app-shell.reference-layout .project-progress-track>span {height:5px;overflow:hidden;border-radius:99px;background:color-mix(in srgb,currentColor 23%, transparent)}
+.app-shell.reference-layout .project-progress-track i {display:block;height:100%;background:currentColor;border-radius:inherit}
+/* Project colour identifies the folder without tinting the entire card. */
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] {
+  background:#fffaf0!important;color:#321d17!important;border-color:#d8cab8!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] :is(.deadline-main strong,.deadline-main small,.deadline-date,.folder-current) {
+  color:#321d17!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] .folder-icon {
+  color:#22597b!important;
+}
+.app-shell.reference-layout #view-overview .deadline-row .project-task-progress {color:#245975}
+.app-shell.reference-layout .project-progress-track>span {background:#e1e7e7}
+.app-shell.reference-layout .project-progress-track i {background:#377c9f}
+
+/* Dashboard: current work first, one calendar for deadlines and upcoming work. */
+.app-shell.reference-layout #view-overview .dashboard-today{margin:0 0 20px;padding:0 0 16px;border-bottom:1px solid #d8cab8}
+.app-shell.reference-layout .dashboard-today-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.app-shell.reference-layout .dashboard-today-header h2{margin:0;font-size:17px;line-height:1.25}
+.app-shell.reference-layout .dashboard-today-header p{margin:5px 0 0;color:#59433a;font-size:12px}
+.app-shell.reference-layout .dashboard-today-all{border:0;border-radius:7px;min-height:34px;padding:3px 9px;background:#d8eaf2;color:#174b70;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.app-shell.reference-layout .dashboard-today-all[hidden]{display:none!important}
+.app-shell.reference-layout .dashboard-today-list{display:grid;gap:5px}
+.app-shell.reference-layout .dashboard-today-task{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;min-height:46px;padding:7px 8px;border:1px solid transparent;border-radius:8px;background:#fffaf0;color:#321d17;text-align:left;cursor:pointer}
+.app-shell.reference-layout .dashboard-today-task:is(:hover,:focus-visible){border-color:#8fb9cc;background:#e7f0f3}
+.app-shell.reference-layout .dashboard-today-task>span:first-child{min-width:0;overflow-wrap:anywhere}
+.app-shell.reference-layout .dashboard-today-task :is(strong,small){display:block}
+.app-shell.reference-layout .dashboard-today-task strong{font-size:13px}
+.app-shell.reference-layout .dashboard-today-task small{margin-top:3px;color:#59433a;font-size:11px}
+.app-shell.reference-layout .dashboard-task-due{flex:none;font-size:11px;font-weight:700;color:#204f70}
+.app-shell.reference-layout .dashboard-task-due.is-overdue{color:#82372e}
+.app-shell.reference-layout .dashboard-today-empty{margin:8px 0 0;color:#59433a;font-size:12px}
+@media(max-width:370px){.app-shell.reference-layout .dashboard-today-task{align-items:flex-start;flex-direction:column}}
+
+/* Keep the calendar under Projects and the actionable task rail beside it. */
+.app-shell.reference-layout #view-overview.active.has-project>.dashboard-calendar {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:20px 22px;
+  border:1px solid #d8cab8;border-radius:14px;scroll-margin-top:96px
+}
+.app-shell.reference-layout #view-overview .dashboard-calendar .overview-rail-heading {margin-bottom:12px}
+.app-shell.reference-layout #view-overview .dashboard-calendar #calendar-title {margin:4px 0 0;color:#59433a;font-size:12px}
+.app-shell.reference-layout #view-overview .dashboard-calendar .calendar-date-events {align-content:start;padding-top:0;border:0}
+.app-shell.reference-layout #view-overview .dashboard-calendar .calendar-date-events[hidden] {display:none!important}
+.app-shell.reference-layout #view-overview .overview-rail .overview-reminders {padding:2px 0 0}
+.app-shell.reference-layout #view-overview:not(.has-project)>.dashboard-calendar {display:none}
+@media(min-width:981px) {
+  .app-shell.reference-layout #view-overview.active.has-project>.dashboard-calendar {grid-column:1;grid-row:3}
+  .app-shell.reference-layout #view-overview.active.has-project>.overview-rail{grid-row:1/4}
+}
+@media(min-width:1190px) {
+  .app-shell.reference-layout #view-overview.active.has-project>.dashboard-calendar {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px}
+  .app-shell.reference-layout #view-overview .dashboard-calendar .calendar-date-events {margin-top:0;padding:13px 0 0 20px;border-inline-start:1px solid #d8cab8}
+}
+@media(max-width:980px) {
+  .app-shell.reference-layout #view-overview.active.has-project>.dashboard-calendar {grid-column:1;grid-row:4}
+}
+.app-shell.reference-layout #view-overview .dashboard-calendar .calendar-days>span{aspect-ratio:auto;min-height:38px;height:clamp(38px,4.8vw,52px)}
+.app-shell.reference-layout #view-overview .dashboard-calendar .calendar-days>button{height:clamp(38px,4.8vw,52px)}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:nth-child(n) .folder-icon{color:#22597b!important}
+.app-shell.reference-layout .sidebar .sidebar-general h2{text-transform:uppercase;letter-spacing:.04em}
+
+/* Dashboard grouping uses spacing and surfaces, not nested outlines. */
+.app-shell.reference-layout #view-overview.active.has-project {
+  gap: clamp(22px, 3vw, 34px) clamp(24px, 3vw, 40px);
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .all-deadlines,
+html[data-theme="dark"] .app-shell.reference-layout #view-overview.active.has-project > .overview-rail {
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+}
+.app-shell.reference-layout #view-overview .all-deadlines > .panel-heading {
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 0;
+  border: 0;
+}
+.app-shell.reference-layout #view-overview #all-deadlines-list { gap: 20px; }
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] {
+  border: 0;
+  background: #fffdf7 !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row .deadline-date {
+  border: 0 !important;
+  margin-top: 10px;
+  padding-top: 0;
+}
+.app-shell.reference-layout #view-overview .dashboard-today {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.app-shell.reference-layout #view-overview .dashboard-today-list { gap: 10px; }
+.app-shell.reference-layout #view-overview .dashboard-today-task {
+  padding-inline: 12px;
+  background: #fffdf7;
+}
+.app-shell.reference-layout #view-overview .dashboard-today-task:is(:hover,:focus-visible) {
+  background: #e7f0f3;
+}
+.app-shell.reference-layout #view-overview.active.has-project .overview-rail .overview-reminders {
+  margin-top: 28px;
+  padding: 0;
+  border: 0;
+}
+.app-shell.reference-layout #view-overview.active.has-project > .dashboard-calendar {
+  border: 0;
+  background: #fffaf0;
+}
+.app-shell.reference-layout #view-overview .dashboard-calendar .calendar-date-events {
+  padding-inline: 0;
+  border: 0;
+}
+.app-shell.reference-layout #view-overview .dashboard-calendar .calendar-project-day {
+  border-color: transparent;
+}
+.app-shell.reference-layout #view-overview .dashboard-calendar .calendar-project-day[aria-pressed="true"] {
+  border-color: transparent;
+  background: #d8eaf2;
+  color: #174b70;
+}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.main-nav,.sidebar-team,.sidebar-general,.sidebar-bottom) {
+  border-block: 0;
+}
+.app-shell.reference-layout .sidebar :is(.main-nav,.sidebar-team,.sidebar-general) { margin-top: 22px; }
+@media (min-width: 981px) {
+  .app-shell.reference-layout #view-overview.active.has-project > .overview-rail { grid-row: 2 / 4; }
+}
+@media (max-width: 600px) {
+  .app-shell.reference-layout #view-overview #all-deadlines-list { gap: 14px; }
+  .app-shell.reference-layout #view-overview.active.has-project > .dashboard-calendar { padding: 16px; }
+}
+
+/* One compact account header, with a separate rail toggle. */
+.app-shell.reference-layout .sidebar .sidebar-account {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-account .sidebar-top-profile {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  min-height: 54px;
+  padding: 6px 8px;
+  gap: 9px;
+}
+.app-shell.reference-layout .sidebar .sidebar-account .sidebar-top-copy strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+.app-shell.reference-layout .sidebar .sidebar-account .sidebar-top-copy { gap: 0; }
+.app-shell.reference-layout .sidebar .sidebar-account + .main-nav {
+  margin-top: 22px;
+  padding-top: 0;
+}
+.app-shell.reference-layout .sidebar .main-nav .nav-item { padding-inline: 10px; }
+@media (min-width: 781px) {
+  .app-shell.reference-layout .sidebar { padding-top: 20px; }
+  html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-account .sidebar-collapse {
+    position: static;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 36px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent !important;
+  }
+  html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-account .sidebar-collapse:hover {
+    background: var(--rail-active) !important;
+  }
+  .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-account {
+    flex-direction: column;
+  }
+  html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-account .sidebar-top-profile {
+    padding: 4px;
+    width: 46px;
+    min-height: 46px;
+    justify-content: center;
+  }
+  .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-account .sidebar-collapse { flex: none; }
+}
+
+/* A single warm-white workspace; blue only marks emphasis and interaction. */
+html[data-theme="dark"] .app-shell.reference-layout {
+  --workspace-paper: #faf9f6;
+  --workspace-accent-wash: #dcebf5;
+  --workspace-project-surface: #edf3f7;
+  --workspace-divider: #e7e4df;
+  background: var(--workspace-paper) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.main-wrap,#main-content,#view-overview,.topbar,.sidebar) {
+  background: var(--workspace-paper) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.topbar,.sidebar) {
+  border-color: var(--workspace-divider) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-account .sidebar-top-profile,
+html[data-theme="dark"] .app-shell.reference-layout .topbar :is(#global-search-input,.message-toggle,.notification-toggle) {
+  background: transparent !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-account .sidebar-top-profile:is(:hover,:focus-visible,[aria-current="page"]),
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.nav-item.active,.nav-item[aria-current="page"]) {
+  background: var(--workspace-accent-wash) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] {
+  background: var(--workspace-project-surface) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:is(:hover,:focus-visible) {
+  background: var(--workspace-accent-wash) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview.active.has-project > .dashboard-calendar {
+  background: transparent !important;
+  padding-inline: 0;
+}
+.app-shell.reference-layout #view-overview .dashboard-today-task {
+  background: transparent;
+  padding-inline: 8px;
+}
+.app-shell.reference-layout #view-overview .dashboard-today-task:is(:hover,:focus-visible) {
+  border-color: transparent;
+  background: var(--workspace-accent-wash);
+}
+.app-shell.reference-layout #view-overview .dashboard-calendar .calendar-project-day[aria-pressed="true"],
+.app-shell.reference-layout #view-overview .dashboard-today-all {
+  background: var(--workspace-accent-wash);
+}
+@media (min-width: 981px) {
+  .app-shell.reference-layout #view-overview.active.has-project {
+    max-width: 1420px;
+    margin-inline: auto;
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
+    column-gap: clamp(32px, 4vw, 56px);
+  }
+  .app-shell.reference-layout #view-overview #all-deadlines-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  }
+}
+
+/* Delineate the navigation rail without bringing back panel outlines. */
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-team:not([hidden]) {
+  border-block-start: 1px solid var(--workspace-divider) !important;
+}
+@media (min-width: 781px) {
+  html[data-theme="dark"] .app-shell.reference-layout .sidebar {
+    border-inline-end: 1px solid #dedbd5 !important;
+  }
+  .app-shell.reference-layout:not(.sidebar-collapsed) .sidebar {
+    width: clamp(240px, 17.5vw, 252px);
+    padding-inline: 16px;
+  }
+  html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-team {
+    border-block-start: 0 !important;
+  }
+}
+
+/* Reference palette: Midnight, Navy, Steel, Powder and Ice. */
+html[data-theme="dark"] .app-shell.reference-layout {
+  --palette-midnight: #021024;
+  --palette-navy: #052659;
+  --palette-steel: #5483b3;
+  --palette-powder: #7da0ca;
+  --palette-ice: #c1e8ff;
+  --workspace-paper: #f8fbfe;
+  --workspace-accent-wash: var(--palette-ice);
+  --workspace-project-surface: #edf5fc;
+  --workspace-divider: #d7e3ef;
+  --text: var(--palette-midnight);
+  --muted: #435e7b;
+  --accent: var(--palette-navy);
+  --separator: var(--workspace-divider);
+  color: var(--palette-midnight) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.sidebar,.topbar,#main-content) {
+  color: var(--palette-midnight) !important;
+  border-color: var(--workspace-divider) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar {
+  --rail-ink: var(--palette-midnight);
+  --rail-muted: #435e7b;
+  --rail-active: var(--palette-ice);
+  --rail-line: var(--workspace-divider);
+  border-inline-end-color: var(--workspace-divider) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(#global-search-input,.message-toggle,.notification-toggle) {
+  color: var(--palette-navy) !important;
+  border-color: var(--workspace-divider) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(#new-project-button,.workspace-create) {
+  background: var(--palette-navy) !important;
+  border-color: var(--palette-navy) !important;
+  color: #fff !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(#new-project-button,.workspace-create):hover {
+  background: var(--palette-midnight) !important;
+  border-color: var(--palette-midnight) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview :is(.deadline-row .deadline-main strong,.deadline-row .deadline-date,.dashboard-today-task) {
+  color: var(--palette-midnight) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview :is(.deadline-row .deadline-main small,.deadline-count,.dashboard-today-header p,.dashboard-today-task small,.dashboard-calendar #calendar-title,.calendar-weekdays span,.calendar-days span) {
+  color: var(--muted) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:nth-child(n) .folder-icon {
+  color: var(--palette-navy) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.project-task-progress,.dashboard-today-all,.calendar-project-day[aria-pressed="true"]) {
+  color: var(--palette-navy) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout .project-progress-track > span {
+  background: color-mix(in srgb, var(--palette-powder) 38%, white);
+}
+html[data-theme="dark"] .app-shell.reference-layout .project-progress-track i {
+  background: var(--palette-steel);
+}
+html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidden]) {
+  background: var(--palette-ice) !important;
+  border-color: var(--workspace-divider);
+  color: var(--palette-navy) !important;
+}
+
+.app-shell.reference-layout .sidebar .sidebar-account .sidebar-top-avatar { width: 32px; height: 32px; }
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-account .sidebar-top-profile { padding-inline: 5px; gap: 8px; }
+@media (min-width: 781px) {
+  html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-account .sidebar-collapse { flex-basis: 28px; width: 28px; }
+}
+
+/* Keep search visually separate from both the project selector and actions. */
+.app-shell.reference-layout .topbar .global-search {
+  flex-basis: 420px;
+  max-width: 460px;
+}
+html[data-theme="dark"] .app-shell.reference-layout .topbar #global-search-input {
+  padding-inline-start: 46px;
+  background: #fff !important;
+  border-color: #c5d8e9 !important;
+}
+.app-shell.reference-layout .topbar .global-search::before { top: 13px; left: 17px; }
+.app-shell.reference-layout .topbar .global-search::after { top: 27px; left: 29px; }
+@media (min-width: 781px) {
+  .app-shell.reference-layout .topbar { column-gap: 20px; }
+  .app-shell.reference-layout .topbar .global-search { min-width: 112px; }
+}
+@media (max-width: 560px) {
+  .app-shell.reference-layout .topbar { height: auto; min-height: 112px; row-gap: 12px; padding-block: 12px; }
+  .app-shell.reference-layout .topbar .global-search { flex-basis: 100%; max-width: none; }
+}
+
+html[data-theme="dark"] .app-shell.reference-layout .sidebar {background:#eef6fc!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-team-avatars span {
+  width:28px;height:28px;margin-inline-start:-5px;font-size:11px;background:#c1e8ff;color:#052659;
+}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-team-avatars span:nth-child(even) {background:#dceaf7;color:#052659}
+.app-shell.reference-layout #view-overview .dashboard-task-rail {min-width:0}
+.app-shell.reference-layout #view-overview .dashboard-task-rail > summary {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;
+  list-style:none;cursor:pointer;color:var(--palette-midnight);font-size:17px;font-weight:700;
+}
+.app-shell.reference-layout .dashboard-task-rail > summary::-webkit-details-marker {display:none}
+.app-shell.reference-layout .dashboard-task-rail > summary .ui-icon {width:18px;height:18px;flex:none;transition:transform .16s}
+.app-shell.reference-layout .dashboard-task-rail[open] > summary .ui-icon {transform:rotate(180deg)}
+.app-shell.reference-layout .dashboard-rail-tabs {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:6px 0;
+  margin:0 0 10px;border-bottom:1px solid var(--workspace-divider);
+}
+.app-shell.reference-layout .dashboard-rail-tabs button {
+  border:0;border-radius:7px;background:transparent;color:var(--palette-navy);
+  min-height:34px;padding:4px 3px;font-size:12px;font-weight:650;cursor:pointer
+}
+.app-shell.reference-layout .dashboard-rail-tabs button[aria-selected="true"] {background:var(--workspace-accent-wash)}
+.app-shell.reference-layout .dashboard-rail-toolbar {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;
+  margin-bottom:4px;color:var(--muted);font-size:12px
+}
+.app-shell.reference-layout .dashboard-rail-toolbar p {margin:0}
+.app-shell.reference-layout .dashboard-task-rail [hidden] {display:none!important}
+.app-shell.reference-layout #view-overview .dashboard-today-list {gap:0}
+.app-shell.reference-layout #view-overview .dashboard-today-task + .dashboard-today-task,
+.app-shell.reference-layout #view-overview #overview-reminders-list > button + button {
+  border-top:1px solid var(--workspace-divider);border-start-start-radius:0;border-start-end-radius:0
+}
+@media (min-width:981px) {
+ .app-shell.reference-layout #view-overview.active.has-project > .overview-rail {
+   border-inline-start:1px solid var(--workspace-divider)!important;padding-inline-start:18px
+ }
+}
+@media (max-width:980px) {
+ .app-shell.reference-layout #view-overview.active.has-project > .overview-rail {
+   border-block-start:1px solid var(--workspace-divider)!important;padding-block-start:8px
+ }
+}
+
+/* Header menus share the page palette. Counter text stays legible on navy. */
+html[data-theme="dark"] .app-shell.reference-layout :is(.notification-panel,.message-panel,.global-search-results) {
+  background: var(--workspace-paper) !important;
+  color: var(--palette-midnight) !important;
+  border-color: var(--workspace-divider) !important;
+  box-shadow: 0 10px 28px rgb(5 38 89 / 13%);
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.notification-item,.notification-head,.notification-heading) {
+  color: var(--palette-midnight) !important;
+  border-color: var(--workspace-divider);
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.notification-item,.message-item,.global-search-results button):is(:hover,:focus-visible) {
+  background: var(--workspace-project-surface) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout .notification-count:not([hidden]) {
+  top: -5px;
+  right: -5px;
+  min-width: 20px;
+  height: 20px;
+  background: var(--tl-gold) !important;
+  color: #121212 !important;
+  border: 1px solid var(--workspace-paper);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+/* Calendar identity is readable as a label, not just a tiny dot. */
+.app-shell.reference-layout .dashboard-calendar .calendar-project-dots { gap: 5px; }
+.app-shell.reference-layout .dashboard-calendar .calendar-project-dots > i { width: 9px; height: 9px; }
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .dashboard-calendar .calendar-project-day[aria-pressed="true"] {
+  background: var(--palette-navy);
+  color: #fff !important;
+}
+.app-shell.reference-layout .dashboard-calendar .calendar-project-day[aria-pressed="true"] .calendar-project-dots > i {
+  outline: 1px solid #fff;
+}
+/* Calendar agenda groups entries by project rather than repeating colored chips. */
+.app-shell.reference-layout #view-overview .dashboard-calendar .calendar-date-events { gap:14px; }
+.app-shell.reference-layout .calendar-agenda-project { min-width:0; position:relative; padding-inline-start:15px; }
+.app-shell.reference-layout .calendar-agenda-project::before {
+  content:""; position:absolute; inset:5px auto auto 0; width:7px; height:7px; border-radius:50%; background:var(--project-dot);
+}
+html[data-theme="dark"] .app-shell.reference-layout .calendar-agenda-project h4 {
+  color:#172b42!important; margin:0 0 3px; font-size:13px; font-weight:725; overflow-wrap:anywhere;
+}
+.app-shell.reference-layout .calendar-agenda-project ul { list-style:none; margin:0; padding:0; }
+.app-shell.reference-layout .calendar-agenda-project .overview-calendar-event {
+  display:block; margin:0 0 0 -5px; width:calc(100% + 5px); padding:5px; font-size:12px; color:#435e7b; overflow-wrap:anywhere;
+}
+.app-shell.reference-layout .calendar-agenda-project .overview-calendar-event:is(:hover,:focus-visible) {
+  background:#eef5fc; color:#052659;
+}
+/* Projects library and project header: Classroom navigation, Threadline palette. */
+.app-shell.reference-layout .project-library-view.active{display:block}
+.app-shell.reference-layout .project-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:18px}
+.app-shell.reference-layout .project-classroom-card{display:flex;min-width:0;flex-direction:column;text-align:left;overflow:hidden;width:100%;padding:0;border:1px solid #dae4ee;border-radius:13px;background:#fff;color:#172b42;cursor:pointer;font:inherit}
+.app-shell.reference-layout .project-classroom-card:is(:hover,:focus-visible){border-color:#2c6686;box-shadow:0 6px 16px #24344518}
+.app-shell.reference-layout .project-classroom-cover{display:flex;align-items:start;justify-content:space-between;gap:12px;width:100%;min-height:102px;padding:16px;background:#e2eef8;color:#1d3a54;border-bottom:1px solid #d0dfec}
+.app-shell.reference-layout .project-classroom-cover>span{min-width:0}
+.app-shell.reference-layout .project-classroom-cover :is(strong,small){display:block;overflow-wrap:anywhere;color:inherit!important}
+.app-shell.reference-layout .project-classroom-cover strong{font-weight:730;font-size:17px;line-height:1.25}
+.app-shell.reference-layout .project-classroom-cover small{font-size:12px;margin-top:6px}
+.app-shell.reference-layout .project-classroom-cover .ui-icon{width:19px;height:19px;flex:none;color:#245975}
+.app-shell.reference-layout .project-classroom-card-body{display:grid;gap:17px;width:100%;padding:14px 16px 17px;margin-top:auto}
+.app-shell.reference-layout .project-classroom-card-meta{display:flex;justify-content:space-between;gap:9px;color:#4a6075;font-size:12px}
+.app-shell.reference-layout .project-classroom-card .project-task-progress{display:grid;gap:6px;color:#245975}
+.app-shell.reference-layout .project-library-empty{grid-column:1/-1;padding:24px}
+.app-shell.reference-layout .project-library-empty p{margin:8px 0 16px}
+.app-shell.reference-layout .project-library-back{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:-6px 0 0 -6px;padding:4px 6px;border:0;border-radius:6px;background:transparent;color:#194b6d;font-weight:700;font-size:12px;cursor:pointer}
+.app-shell.reference-layout .project-library-back:is(:hover,:focus-visible){background:#c5e1ed}
+.app-shell.reference-layout .project-detail-nav button{min-height:44px}
+.app-shell.reference-layout .project-people-list{list-style:none;margin:0;padding:0;border:1px solid #dae4ee;border-radius:12px;background:#fff}
+.app-shell.reference-layout .project-people-list li{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 14px;color:#172b42}
+.app-shell.reference-layout .project-people-list li+li{border-top:1px solid #e7eef5}
+.app-shell.reference-layout .project-people-list strong{min-width:0;overflow-wrap:anywhere;color:#172b42!important}
+.app-shell.reference-layout .project-person-avatar{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#e2eef8;color:#174b70;font-size:13px;font-weight:700}
+.app-shell.reference-layout .project-person-role{margin-inline-start:auto;color:#4a6075;font-size:12px}
+@media(max-width:580px){
+ .app-shell.reference-layout .project-library-grid{gap:12px}
+ .app-shell.reference-layout .project-classroom-cover{min-height:77px}
+ .app-shell.reference-layout #view-projects .page-head,.app-shell.reference-layout #view-people .page-head{gap:10px;align-items:flex-start}
+ .app-shell.reference-layout #view-projects .primary-button,.app-shell.reference-layout #view-people .primary-button{min-height:40px;padding-inline:10px}
+}
+
+/* Use one consistent inset from the sidebar, even on wide displays. */
+html[data-theme="dark"] .app-shell.reference-layout {
+  --workspace-gutter: clamp(20px, 2vw, 30px);
+}
+html[data-theme="dark"] .app-shell.reference-layout .topbar {
+  padding-inline: var(--workspace-gutter) !important;
+}
+.app-shell.reference-layout .topbar .global-search { margin-inline-start: 0; }
+@media (min-width: 781px) {
+  .app-shell.reference-layout #main-content {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+    padding-inline: var(--workspace-gutter);
+  }
+  .app-shell.reference-layout #view-overview.active.has-project {
+    max-width: none;
+    margin-inline: 0;
+  }
+}
+@media (min-width: 981px) {
+  .app-shell.reference-layout #view-overview.active.has-project { column-gap: 28px; }
+}
+@media (max-width: 780px) {
+  html[data-theme="dark"] .app-shell.reference-layout { --workspace-gutter: 16px; }
+}
+
+@media (min-width: 781px) {
+  .app-shell.reference-layout:not(.sidebar-collapsed) {
+    --workspace-rail: clamp(240px, 17.5vw, 252px);
+    grid-template-columns: var(--workspace-rail) minmax(0, 1fr);
+  }
+  .app-shell.reference-layout:not(.sidebar-collapsed) .sidebar { width: 100%; }
+}
+
+/* Workspace chrome, task heading and shared project colour cues. */
+html[data-theme="dark"] .app-shell.reference-layout {
+  --workspace-paper: #fff;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.main-wrap,#main-content,#view-overview,.topbar) {
+  background: var(--workspace-paper) !important;
+}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar { background: #f7fafc !important; }
+.app-shell.reference-layout .sidebar .sidebar-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 40px;
+}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-heading .brand {
+  display:flex; min-width:0; margin:0; padding:0 5px;
+}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-heading .brand strong {
+  color:var(--rail-ink)!important; font-size:19px;
+}
+.app-shell.reference-layout .sidebar .sidebar-heading .brand small {display:none}
+.app-shell.reference-layout .sidebar .sidebar-heading + .main-nav {margin-top:18px; padding-top:0}
+.app-shell.reference-layout .sidebar .sidebar-bottom .sidebar-account {gap:6px}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-bottom .sidebar-top-profile {min-height:44px}
+.app-shell.reference-layout .sidebar .sidebar-bottom .logout-button {flex:0 0 36px}
+html[data-theme="dark"] .app-shell.reference-layout .topbar {border-block-end:1px solid var(--workspace-divider)!important}
+@media (min-width:781px) {
+  html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-heading .sidebar-collapse {
+    position:static; flex:0 0 28px; width:28px; height:32px;
+    border:0; background:transparent!important;
+  }
+  html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-heading .sidebar-collapse:hover {
+    background:var(--rail-active)!important;
+  }
+  .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-heading {flex-direction:column}
+  html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-heading .brand {padding:0}
+}
+@media (min-width:981px) {
+  html[data-theme="dark"] .app-shell.reference-layout #view-overview.active.has-project > .overview-rail {
+    grid-row:1 / 5; align-self:stretch; border-radius:0;
+    border-inline-start:1px solid #c5d7e9!important; padding-inline-start:20px; padding-block-end:82px;
+  }
+  .app-shell.reference-layout #view-overview .dashboard-task-rail > summary {min-height:48px}
+}
+@media (max-width:980px) {
+  html[data-theme="dark"] .app-shell.reference-layout #view-overview.active.has-project > .overview-rail {
+    border-block-start:1px solid #c5d7e9!important; padding-block-start:8px;
+  }
+}
+/* The folder and Projects cover share one solid project colour. */
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour],
+.app-shell.reference-layout .project-classroom-card[data-project-colour] .project-classroom-cover {
+  background:var(--project-bg)!important;
+  color:var(--project-fg)!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:is(:hover,:focus-visible),
+.app-shell.reference-layout .project-classroom-card[data-project-colour]:is(:hover,:focus-visible) .project-classroom-cover {
+  --project-light:rgb(255 255 255 / 23%);
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] :is(.deadline-main strong,.deadline-main small,.deadline-date,.project-task-progress),
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:nth-child(n) .folder-icon,
+.app-shell.reference-layout .project-classroom-card[data-project-colour] .project-classroom-cover .ui-icon {
+  color:var(--project-fg)!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview #all-deadlines-list .deadline-row[data-project-colour] :is(.deadline-main small,.project-progress-meta strong,.project-progress-meta > span) {
+  color:var(--project-fg)!important; opacity:1;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] .deadline-date.is-overdue {
+  color:#542342!important; background:transparent!important; font-weight:700;
+}
+html[data-theme="dark"] .app-shell.reference-layout .deadline-row[data-project-colour] .project-progress-track > span {
+  background:color-mix(in srgb,var(--project-dot) 25%,var(--project-bg));
+}
+html[data-theme="dark"] .app-shell.reference-layout .deadline-row[data-project-colour] .project-progress-track i {
+  background:var(--project-dot);
+}
+.app-shell.reference-layout .project-classroom-card[data-project-colour] .project-progress-track i {
+  background:var(--project-dot);
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(#new-project-button,.workspace-create),
+html[data-theme="dark"] #project-dialog .primary-button {
+  background:var(--tl-gold)!important; border-color:var(--tl-gold-edge)!important; color:#171b04!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(#new-project-button,.workspace-create):hover,
+html[data-theme="dark"] #project-dialog .primary-button:hover:not(:disabled) {
+  background:var(--tl-gold-hover)!important; color:#171b04!important;
+}
+
+/* White create form; keep the original lime action instead of a dark panel. */
+html[data-theme="dark"] #project-dialog {
+  color-scheme:light; background:#fff!important; color:#021024!important; border-color:#d7e3ef!important;
+}
+html[data-theme="dark"] #project-dialog :is(h2,label,.required-mark) {color:#021024!important}
+html[data-theme="dark"] #project-dialog :is(.field-help,.modal-close) {color:#435e7b!important}
+html[data-theme="dark"] #project-dialog :is(input,select,.secondary-button) {
+  background:#fff!important; color:#021024!important; border-color:#abbdd0!important;
+}
+html[data-theme="dark"] #project-dialog input::placeholder {color:#526780; opacity:1}
+html[data-theme="dark"] #project-dialog::backdrop {background:rgb(2 16 36 / 40%)}
+
+/* A full-height task sidebar on desktop, an ordinary section on phones. */
+@media (min-width:981px) {
+  .app-shell.reference-layout .main-wrap:has(#view-overview.active.has-project) {
+    display:flex; flex-direction:column;
+  }
+  .app-shell.reference-layout #main-content:has(> #view-overview.active.has-project) {
+    display:flex; flex:1; flex-direction:column; padding-block-end:0;
+  }
+  .app-shell.reference-layout #view-overview.active.has-project {
+    flex:1; grid-template-rows:auto auto auto minmax(28px,1fr);
+  }
+}
+html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidden]) {
+  width:60px; height:60px; border:1px solid #b9cce0; background:#eef6ff!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:is(:hover,[aria-expanded="true"]) {
+  background:#dbeeff!important;
+}
+.app-shell.reference-layout #assistant-toggle .assistant-avatar {
+  position:relative; display:block; width:100%; height:100%; border-radius:inherit; overflow:hidden;
+  pointer-events:none;
+}
+.app-shell.reference-layout #assistant-toggle img {
+  position:absolute; inset-block-start:-14%; inset-inline-start:50%;
+  width:146%; max-width:none; height:auto; transform:translateX(-50%);
+}
+@media (max-width:780px) {
+  html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidden]) {
+    width:52px; height:52px;
+  }
+}
+
+/* Threadline palette: white, graphite and a restrained yellow accent. */
+html[data-theme="dark"] .app-shell.reference-layout {
+  --palette-midnight:#242424;--palette-navy:#393939;--palette-steel:#777771;
+  --palette-powder:#c8c8c2;--palette-ice:#f3f3ef;
+  --background:#fafaf8;--surface:#ffffff;--raised:#f1f1ed;--field:#ffffff;
+  --text:#242424;--muted:#62625e;--accent:var(--tl-gold);--accent-hover:var(--tl-gold-hover);
+  --on-accent:#242424;--workspace-paper:#fafaf8;--workspace-project-surface:#ffffff;
+  --workspace-divider:#deded8;--separator:#deded8;
+  background:#fafaf8!important;color:#242424!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.main-wrap,#main-content,#view-overview,#view-workspace-tasks){background:#fafaf8!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar{background:#f3f3f0!important;border-color:#deded8!important;--rail-ink:#242424;--rail-muted:#62625e;--rail-active:var(--tl-gold-tint);--rail-line:#deded8}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.sidebar-top-profile,.sidebar-top-profile:hover){background:transparent!important;border-color:transparent!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .nav-item.active{background:var(--tl-gold-tint)!important;color:#242424!important;box-shadow:inset 3px 0 0 var(--tl-gold-hover)!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .nav-item.active .nav-icon{color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.sidebar-top-avatar,.sidebar-team-member>span){background:#e5e5e0!important;color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(#new-project-button,.workspace-create),
+html[data-theme="dark"] #project-dialog .primary-button{background:var(--tl-gold)!important;border-color:var(--tl-gold)!important;color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(#new-project-button,.workspace-create):hover,
+html[data-theme="dark"] #project-dialog .primary-button:hover:not(:disabled){background:var(--tl-gold-hover)!important;border-color:var(--tl-gold-hover)!important;color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout .workspace-task-tabs button[aria-pressed="true"],
+html[data-theme="dark"] .app-shell.reference-layout .project-detail-nav button[aria-current="page"]{background:var(--tl-gold-tint)!important;color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .calendar-days span.has-due{background:var(--tl-gold-tint)!important;color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .calendar-days span.today{background:#242424!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidden]){background:var(--tl-gold-tint)!important;border-color:#deded8!important}
+[data-project-colour="blue"]{--project-bg:#83e9d6;--project-fg:#242424;--project-dot:#236b63}
+[data-project-colour="sage"]{--project-bg:#b2ef86;--project-fg:#242424;--project-dot:#4c702d}
+[data-project-colour="lavender"]{--project-bg:#d4b5ff;--project-fg:#242424;--project-dot:#694695}
+[data-project-colour="peach"]{--project-bg:#ffad9c;--project-fg:#242424;--project-dot:#8b4537}
+[data-project-colour="gold"]{--project-bg:#ffe274;--project-fg:#242424;--project-dot:#78611b}
+[data-project-colour="cocoa"]{--project-bg:#ffb786;--project-fg:#242424;--project-dot:#86502b}
+/* Calendar markers use the same project fill as the cards above. */
+.app-shell.reference-layout .dashboard-calendar .calendar-project-dots>i[data-project-colour],
+.app-shell.reference-layout .dashboard-calendar .calendar-agenda-project[data-project-colour]::before{background:var(--project-bg)!important;border:1px solid var(--project-dot);box-sizing:border-box}
+.app-shell.reference-layout .dashboard-calendar .calendar-project-dots>i[data-project-colour]{width:11px;height:11px}
+.app-shell.reference-layout .dashboard-calendar .calendar-agenda-project[data-project-colour]::before{width:10px;height:10px;inset-block-start:4px}
+html[data-theme="dark"] .app-shell.reference-layout .dashboard-calendar .calendar-agenda-project h4{color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout .dashboard-calendar .calendar-agenda-project .overview-calendar-event{color:#50504c!important}
+html[data-theme="dark"] .app-shell.reference-layout .dashboard-calendar .calendar-agenda-project .overview-calendar-event:is(:hover,:focus-visible){background:color-mix(in srgb,var(--project-bg) 28%,white)!important;color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-team-avatars span{background:#e5e5e0;color:#242424}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-team-avatars span:nth-child(even){background:var(--tl-gold-tint);color:#242424}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.nav-item:hover:not(.active),.sidebar-collapse:hover,.sidebar-team-preview:hover,.logout-button:hover){background:#e9e9e5!important;color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(button,[tabindex]):focus-visible{outline-color:#777771}
+html[data-theme="dark"] .app-shell.reference-layout #view-profile :is(.page-head p,.profile-identity p,.profile-provider p){color:#62625e!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-profile :is(.project-back,.profile-connect){color:#393939!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] .deadline-date.is-overdue{color:#393939!important}
+html[data-theme="dark"] .app-shell.reference-layout .topbar{background:#fff!important;border-bottom:1px solid #deded8!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .overview-rail,
+html[data-theme="dark"] .app-shell.reference-layout #view-workspace-tasks .workspace-task-row{background:#fff!important;border-color:#deded8!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .all-deadlines{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour],
+.app-shell.reference-layout .project-classroom-card[data-project-colour] .project-classroom-cover{border:1px solid #deded8!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:is(:hover,:focus-visible),
+.app-shell.reference-layout .project-classroom-card[data-project-colour]:is(:hover,:focus-visible){border-color:#c4cb83!important;box-shadow:0 6px 18px rgb(36 36 36 / 9%)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview #all-deadlines-list .deadline-row[data-project-colour] .deadline-main strong{font-size:17px;line-height:1.3}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:nth-child(n) .folder-icon,
+.app-shell.reference-layout .project-classroom-card[data-project-colour] .project-classroom-cover .ui-icon{color:var(--project-dot)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:is(:hover,:focus-visible),
+.app-shell.reference-layout .project-classroom-card[data-project-colour]:is(:hover,:focus-visible) .project-classroom-cover{background:var(--project-bg)!important}
+html[data-theme="dark"] .app-shell.reference-layout .topbar #global-search-input{background:#fff!important;border-color:#d6d6d0!important;color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(.message-toggle,.notification-toggle,.global-search-results,.message-panel,.notification-panel){background:#fff!important;border-color:#deded8!important;color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(.message-toggle,.notification-toggle):hover{background:var(--tl-gold-tint)!important}
+html[data-theme="dark"] #project-dialog{background:#fff!important;color:#242424!important;border-color:#deded8!important}
+html[data-theme="dark"] #project-dialog :is(h2,label,.required-mark){color:#242424!important}
+html[data-theme="dark"] #project-dialog :is(.field-help,.modal-close){color:#62625e!important}
+html[data-theme="dark"] #project-dialog :is(input,select,.secondary-button){background:#fff!important;color:#242424!important;border-color:#c8c8c2!important}
+html[data-theme="dark"] #project-dialog input::placeholder{color:#777771!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(.project-library-back,.project-people-list strong,.project-people-list li){color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout .project-person-avatar{background:#e5e5e0!important;color:#242424!important}
+/* Reserve saturated yellow for the primary action; navigation uses its quiet tint. */
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .main-nav .nav-item:is(.active,[aria-current="page"],:hover,:focus-visible){background:#f1f4d5!important;color:#242424!important;box-shadow:none!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .main-nav .nav-item:is(.active,[aria-current="page"],:hover,:focus-visible) .nav-icon{color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .main-nav .nav-item:is(.active,[aria-current="page"]){background:var(--accent)!important;box-shadow:none!important}
+/* Project folders use the available width and keep room around the tab. */
+.app-shell.reference-layout #view-overview #all-deadlines-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));max-width:1060px;gap:28px 30px}
+.app-shell.reference-layout #view-overview .deadline-row[data-project-colour]{position:relative;min-height:186px;margin-top:13px;padding:20px 22px;gap:15px;border-radius:0 12px 12px 12px}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]{border:1px solid var(--project-dot)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]::before{content:"";display:block!important;position:absolute;top:-14px;left:-1px;width:92px;height:14px;border:1px solid var(--project-dot)!important;border-bottom:0!important;border-radius:9px 9px 0 0;background:var(--project-bg)!important;pointer-events:none}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]::after{content:"";display:block!important;position:absolute;top:0;left:0;width:92px;height:2px;background:var(--project-bg)!important;pointer-events:none}
+@media(max-width:620px){.app-shell.reference-layout #view-overview #all-deadlines-list{grid-template-columns:minmax(0,1fr)}.app-shell.reference-layout #view-overview .page-head{align-items:center}}
+/* A softer graphite folder carries one clean project-colour underline. */
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour],
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:is(:hover,:focus-visible){--project-fg:#f6f7f5;background:#4b514e!important;color:#f6f7f5!important;border-color:#69716c!important;border-bottom:4px solid var(--project-bg)!important;box-shadow:none!important;filter:none!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:hover{transform:translateY(-3px);box-shadow:0 12px 22px rgb(30 35 32 / 14%)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:focus-visible{outline:2px solid var(--tl-gold-ink);outline-offset:3px}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]::before,
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]::after{background:#4b514e!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]::before{border-color:#69716c!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:nth-child(n) .folder-icon{color:var(--project-bg)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] :is(.deadline-main strong,.deadline-main small,.deadline-date,.project-task-progress),
+html[data-theme="dark"] .app-shell.reference-layout #view-overview #all-deadlines-list .deadline-row[data-project-colour] :is(.project-progress-meta strong,.project-progress-meta>span){color:#f6f7f5!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview #all-deadlines-list .deadline-row[data-project-colour] .deadline-main strong{font-size:18px;line-height:1.3}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] .deadline-main small{color:#e0e3df!important;font-size:13px}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] .project-progress-track>span{background:#737b75!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] .project-progress-track i{background:var(--project-bg)!important}
+/* A medium graphite tint keeps the navigation distinct and its text legible. */
+html[data-theme="dark"] .app-shell.reference-layout .sidebar{--rail-ink:#202322;--rail-muted:#525955;--rail-line:#c6cbc6;--rail-active:#d2d8d2;background-color:#e3e6e2!important;border-color:#c6cbc6!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .main-nav .nav-item:not(.active):not([aria-current="page"]){color:#202322!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .main-nav .nav-item:not(.active):not([aria-current="page"]):is(:hover,:focus-visible){background:#d2d8d2!important;color:#202322!important;box-shadow:none!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .main-nav .nav-item:not(.active):not([aria-current="page"]):is(:hover,:focus-visible) .nav-icon{color:#202322!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.nav-group-label,.sidebar-team h2,.sidebar-general h2){color:#525955!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.sidebar-top-avatar,.sidebar-team-member>span){background:#444b46!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.sidebar-collapse,.logout-button,.sidebar-team-preview){color:#202322!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.sidebar-collapse,.logout-button,.sidebar-team-preview):hover{background:#d2d8d2!important;color:#202322!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-heading .sidebar-collapse:hover{background:#d2d8d2!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(button,[tabindex]):focus-visible{outline-color:#202322!important}
+html[data-theme="dark"] .app-shell.reference-layout :is(#new-project-button,.workspace-create):hover,
+html[data-theme="dark"] #project-dialog .primary-button:hover:not(:disabled){background:var(--accent)!important;border-color:var(--accent)!important;color:#242424!important;box-shadow:0 3px 0 rgb(36 36 36 / 18%)!important}
+
+/* Tasks: one clear toolbar and calm, scannable groups. */
+.app-shell.reference-layout #view-workspace-tasks{max-width:1120px;margin-inline:auto}
+.app-shell.reference-layout #view-workspace-tasks .page-head{margin:0 0 24px}
+.app-shell.reference-layout #view-workspace-tasks .page-head h1{font-size:30px;letter-spacing:-.035em}
+.app-shell.reference-layout #view-workspace-tasks .page-head .intro{margin-top:5px;font-size:14px}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-controls{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 25px;padding:12px 14px;border:1px solid #deded8;border-radius:12px;background:#fff}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-tabs{padding:3px;border:0;border-radius:8px;background:#f1f1ed}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-tabs button{min-width:85px;min-height:37px;border-radius:6px;font-size:13px}
+html[data-theme="dark"] .app-shell.reference-layout #view-workspace-tasks .workspace-task-tabs button[aria-pressed="true"]{background:var(--tl-gold)!important;color:#242424!important;box-shadow:0 1px 3px rgb(36 36 36 / 10%)}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-tabs button:hover:not([aria-pressed="true"]){background:#e5e5e0}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-controls label{display:flex;align-items:center;gap:10px;min-width:0;color:#62625e;font-size:12px}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-controls select{width:min(250px,35vw);min-height:38px;padding:8px 32px 8px 12px;border-color:#deded8;border-radius:7px;background:#fff;color:#242424;font-size:13px}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-count{margin:0 0 15px;color:#62625e;font-size:12px;font-variant-numeric:tabular-nums}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-list{display:grid;gap:27px}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-group h2{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:#242424;font-size:15px;font-weight:700}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-group h2 span{display:grid;place-items:center;min-width:21px;height:21px;padding:0 5px;border-radius:11px;background:#e9e9e5;color:#555;font-size:11px}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-group-list{overflow:hidden;border:1px solid #deded8;border-radius:11px;background:#fff}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto 12px;align-items:center;gap:15px;width:100%;min-height:74px;padding:13px 18px;border:0!important;border-radius:0;background:#fff!important;text-align:left;box-shadow:none!important}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-row+.workspace-task-row{border-top:1px solid #e9e9e5!important}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-row:is(:hover,:focus-visible){background:#f8f8f5!important;outline:0;box-shadow:inset 3px 0 0 var(--tl-gold)!important}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-project-mark{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:var(--project-bg);color:#242424}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-project-mark .ui-icon{width:17px;height:17px}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-main{min-width:0}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-main strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#242424;font-size:14px;line-height:1.3}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-main small{margin-top:5px;color:#62625e;font-size:12px}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-meta{display:grid;justify-items:end;gap:5px;text-align:right}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-status{padding:3px 7px;border:1px solid #deded8;border-radius:5px;color:#393939;font-size:11px;font-weight:700}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-meta small{margin:0;color:#62625e;font-size:11px}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-arrow{color:#777771;font-size:21px;line-height:1}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-empty{padding:35px 24px;background:#fff}
+@media(max-width:620px){.app-shell.reference-layout #view-workspace-tasks .workspace-task-controls{align-items:stretch;flex-direction:column}.app-shell.reference-layout #view-workspace-tasks .workspace-task-controls label{justify-content:space-between}.app-shell.reference-layout #view-workspace-tasks .workspace-task-controls select{width:min(250px,62vw)}.app-shell.reference-layout #view-workspace-tasks .workspace-task-row{grid-template-columns:32px minmax(0,1fr) 12px;gap:10px;padding:12px}.app-shell.reference-layout #view-workspace-tasks .workspace-task-project-mark{width:32px;height:32px}.app-shell.reference-layout #view-workspace-tasks .workspace-task-meta{grid-column:2;grid-row:2;justify-items:start;text-align:left}.app-shell.reference-layout #view-workspace-tasks .workspace-task-arrow{grid-column:3;grid-row:1}}
+
+/* Keep detailed progress available without pushing the task list below the fold. */
+.app-shell.reference-layout #view-tasks .task-chart-disclosure{margin:0 0 17px;border-bottom:1px solid #deded8}
+.app-shell.reference-layout #view-tasks .task-chart-disclosure>summary{width:fit-content;min-height:40px;padding:10px 0;color:#393939;font-size:13px;font-weight:700;cursor:pointer}
+.app-shell.reference-layout #view-tasks .task-chart-disclosure .task-visuals{gap:22px;margin:8px 0 21px}
+.app-shell.reference-layout #view-tasks #task-search{max-width:430px;min-height:42px;margin:0 0 17px;border-color:#deded8;background:#fff;color:#242424;font-size:13px}
+.app-shell.reference-layout #view-tasks #task-list{display:grid;gap:10px;border:0}
+html[data-theme="dark"] .app-shell.reference-layout #view-tasks #task-list .task-card{padding:16px 18px;border:1px solid #deded8!important;border-radius:10px;background:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-tasks #task-list .task-card+.task-card{border-top:1px solid #deded8!important}
+.app-shell.reference-layout #view-tasks .task-card .task-card-body{display:flex;flex-wrap:wrap;gap:8px 10px}
+.app-shell.reference-layout #view-tasks .task-card .task-card-body select{min-height:36px;border-color:#deded8;background:#fff;color:#242424}
+.app-shell.reference-layout #view-tasks .task-card details>summary{color:#393939!important}
+@media(max-width:700px){.app-shell.reference-layout #view-tasks #task-search{max-width:none}.app-shell.reference-layout #view-tasks .task-chart-disclosure .task-visuals{grid-template-columns:1fr}}
+
+/* Give the Dashboard centre a shared measure and keep the task rail independent. */
+.app-shell.reference-layout #view-overview .all-deadlines #all-deadlines-list:has(> .deadline-row:only-child){max-width:520px}
+.app-shell.reference-layout #view-overview.active.has-project > .dashboard-calendar{width:100%;max-width:1060px}
+.app-shell.reference-layout #view-overview .dashboard-calendar .calendar-date-events{gap:18px;border-block-start:1px solid #929c94;padding-top:16px}
+@media(min-width:1190px){
+ .app-shell.reference-layout #view-overview.active.has-project > .dashboard-calendar{grid-template-columns:minmax(0,2fr) minmax(210px,1fr);gap:30px}
+ .app-shell.reference-layout #view-overview.active.has-project > .dashboard-calendar:has(> .calendar-date-events[hidden]){grid-template-columns:minmax(0,1fr)}
+ .app-shell.reference-layout #view-overview .dashboard-calendar .calendar-date-events{border-block-start:0;border-inline-start:1px solid #929c94;padding:8px 0 0 24px}
+}
+@media(max-width:620px){.app-shell.reference-layout #view-overview #all-deadlines-list{gap:22px}}
+
+/* Carry the folder palette into the project, with a single header across its tabs. */
+.app-shell.reference-layout .project-detail-nav{max-width:1100px;margin:0 auto 26px;flex-wrap:wrap;gap:5px 8px}
+html[data-theme="dark"] .app-shell.reference-layout .project-detail-nav button[aria-current="page"]{background:color-mix(in srgb,var(--workspace-paper,#f7f7f5) 78%,#808981)!important}
+.app-shell.reference-layout #view-project .project-overview-stats .panel span{overflow-wrap:anywhere}
+.app-shell.reference-layout #view-project :is(.project-submission-summary,.project-focus,.share-strip){margin-top:22px}
+@media(max-width:620px){
+ .app-shell.reference-layout .project-detail-nav{margin-bottom:20px;gap:2px 4px}
+ .app-shell.reference-layout .project-detail-nav button{padding-inline:9px}
+}
+
+.app-shell.reference-layout .calendar-agenda-due{display:flex;align-items:baseline;gap:8px;max-width:100%;padding:0;border:0;border-radius:4px;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.app-shell.reference-layout .calendar-agenda-due span{min-width:0;overflow-wrap:anywhere}
+.app-shell.reference-layout .calendar-agenda-due:hover span{text-decoration:underline}
+.app-shell.reference-layout .calendar-agenda-due small{flex:none;padding:2px 6px;border-radius:4px;background:#e9e9e5;color:#393939;font-size:10px;font-weight:700;line-height:1.2}
+
+/* Projects library uses the same folder system as the Dashboard. */
+.app-shell.reference-layout .project-library-grid{grid-template-columns:repeat(auto-fill,minmax(280px,320px));justify-content:start;gap:22px 18px}
+.app-shell.reference-layout .project-classroom-card[data-project-colour]{position:relative;overflow:visible;min-height:164px;margin-top:13px;padding:16px;gap:12px;border:1px solid #69716c!important;border-bottom:4px solid var(--project-bg)!important;border-radius:0 12px 12px 12px;background:#4b514e!important;color:#f6f7f5!important;box-shadow:none!important;transition:transform .18s ease,box-shadow .18s ease}
+.app-shell.reference-layout .project-classroom-card[data-project-colour]::before{content:"";position:absolute;top:-14px;left:-1px;width:92px;height:14px;border:1px solid #69716c;border-bottom:0;border-radius:9px 9px 0 0;background:#4b514e;pointer-events:none}
+.app-shell.reference-layout .project-classroom-card[data-project-colour]::after{content:"";position:absolute;top:0;left:0;width:92px;height:2px;background:#4b514e;pointer-events:none}
+.app-shell.reference-layout .project-classroom-card[data-project-colour] .project-classroom-cover,
+.app-shell.reference-layout .project-classroom-card[data-project-colour]:is(:hover,:focus-visible) .project-classroom-cover{min-height:0;padding:0;border:0!important;background:transparent!important;color:#f6f7f5!important}
+.app-shell.reference-layout .project-classroom-card[data-project-colour] .project-classroom-cover strong{font-size:18px;line-height:1.3}
+.app-shell.reference-layout .project-classroom-card[data-project-colour] .project-classroom-cover small{margin-top:3px;color:#e0e3df!important;font-size:13px}
+.app-shell.reference-layout .project-classroom-card[data-project-colour] .project-classroom-card-body{gap:12px;margin-top:auto;padding:0}
+.app-shell.reference-layout .project-classroom-card[data-project-colour] :is(.project-classroom-card-meta,.project-task-progress,.project-progress-meta){color:#f6f7f5!important}
+.app-shell.reference-layout .project-classroom-card[data-project-colour] .project-progress-track>span{background:#737b75!important}
+.app-shell.reference-layout .project-classroom-card[data-project-colour] .project-progress-track i{background:var(--project-bg)!important}
+.app-shell.reference-layout .project-classroom-card[data-project-colour]:hover{transform:translateY(-3px);border-color:#69716c!important;box-shadow:0 12px 22px rgb(30 35 32 / 14%)!important}
+.app-shell.reference-layout .project-classroom-card[data-project-colour]:focus-visible{outline:2px solid var(--tl-gold-ink);outline-offset:3px}
+@media(max-width:620px){.app-shell.reference-layout .project-library-grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.app-shell.reference-layout .project-classroom-card[data-project-colour]{transition:none}.app-shell.reference-layout .project-classroom-card[data-project-colour]:hover{transform:none}}
+
+/* One workspace rail, then a class-style project header and horizontal tabs. */
+.app-shell.reference-layout #main-content:has(> #project-detail-nav:not([hidden])){display:block;min-height:calc(100vh - 76px);padding:28px clamp(20px,2vw,32px) 72px!important;background:#fff!important}
+.app-shell.reference-layout #main-content:has(> #project-detail-nav:not([hidden])) > .view.active{width:100%;max-width:none;margin:0!important;padding:30px 0 60px!important}
+@media(max-width:720px){
+ .app-shell.reference-layout #main-content:has(> #project-detail-nav:not([hidden])){padding:16px 16px 48px!important}
+}
+
+/* The project library has roomier folders and readable secondary text. */
+.app-shell.reference-layout #view-projects{width:100%;max-width:none;margin-inline:0}
+.app-shell.reference-layout #view-projects .page-head{align-items:center;margin-bottom:30px}
+.app-shell.reference-layout #view-projects .page-head h1{font-size:30px;line-height:1.2}
+.app-shell.reference-layout #view-projects .project-library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),440px));gap:30px 24px}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]{min-height:208px;padding:23px 24px;gap:18px}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]::before,
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]::after{width:112px}
+html[data-theme="dark"] .app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour] .project-classroom-cover strong{color:#fff!important;font-size:20px}
+html[data-theme="dark"] .app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour] .project-classroom-cover small{color:#e5e9e5!important;opacity:1!important;font-size:13px}
+html[data-theme="dark"] .app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour] :is(.project-progress-meta,.project-progress-meta strong,.project-progress-meta span,.project-classroom-card-meta,.project-classroom-card-meta span){color:#f4f6f3!important;opacity:1!important}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour] .project-classroom-card-meta{padding-top:13px;border-top:1px solid #747d76;font-size:12px}
+@media(max-width:620px){.app-shell.reference-layout #view-projects .project-library-grid{grid-template-columns:minmax(0,1fr)}.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]{min-height:185px}}
+
+/* Projects page: yellow folders and quiet graphite details. */
+.app-shell.reference-layout #view-projects #new-project-button{background:#4b514e!important;border-color:#4b514e!important;color:#fff!important}
+.app-shell.reference-layout #view-projects #new-project-button:is(:hover,:focus-visible){background:#242826!important;border-color:#242826!important;color:#fff!important;box-shadow:0 5px 14px rgb(36 40 38 / 18%)}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]{background:var(--tl-gold-folder)!important;border-color:var(--tl-gold-edge)!important;border-bottom-color:var(--project-bg)!important;color:#242424!important}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]::before{background:var(--tl-gold-folder);border-color:var(--tl-gold-edge)}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]::after{background:var(--tl-gold-folder)}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour] .project-classroom-cover,
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]:is(:hover,:focus-visible) .project-classroom-cover{color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour] .project-classroom-cover strong{color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour] .project-classroom-cover small,
+html[data-theme="dark"] .app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour] :is(.project-progress-meta,.project-progress-meta strong,.project-progress-meta span,.project-classroom-card-meta,.project-classroom-card-meta span){color:#353b38!important}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour] .project-classroom-card-meta{border-top-color:var(--tl-gold-edge)}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour] .project-progress-track>span{background:#e6dfd1!important}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour] .project-progress-track i{background:#353b38!important}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]:hover{border-color:var(--tl-gold-ink)!important;border-bottom-color:var(--project-bg)!important;box-shadow:0 12px 24px rgb(36 36 36 / 13%)!important}
+
+.app-shell.reference-layout .sidebar-team-glyph{display:none}
+@media(min-width:781px){
+ .app-shell.reference-layout.sidebar-collapsed .sidebar .main-nav{overflow-x:hidden}
+ .app-shell.reference-layout.sidebar-collapsed .sidebar .nav-item{width:100%;max-width:52px;margin-inline:auto}
+ .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-team{height:auto;min-width:0;margin:9px 0 0;padding:9px 0 0}
+ .app-shell.reference-layout.sidebar-collapsed .sidebar #sidebar-team-list{display:grid;gap:5px}
+ .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-team:has(.sidebar-team-empty){display:none}
+ .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-team-preview{width:100%;max-width:52px;min-height:42px;margin-inline:auto;justify-content:center;padding:0}
+ .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-team-preview :is(strong,.sidebar-team-avatars){display:none}
+ .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-team-glyph{display:grid;place-items:center;width:29px;height:29px;border-radius:7px;background:var(--tl-gold);color:#242424}
+ .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-team-glyph .ui-icon{width:15px;height:15px}
+ .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-team-preview[aria-current="true"]{background:var(--rail-active,#d2d8d2)}
+ .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-general{margin:7px 0 0;padding:3px 0 0}
+}
+
+@media(min-width:781px){
+ .app-shell.reference-layout.sidebar-collapsed .sidebar :is(.nav-item,.sidebar-team-preview,.sidebar-collapse,.sidebar-top-profile,.logout-button){border-radius:8px}
+ html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar :is(.nav-item:not(.active),.sidebar-team-preview,.sidebar-heading .sidebar-collapse,.sidebar-top-profile,.logout-button):is(:hover,:focus-visible){background:#e5e8e4!important}
+ .app-shell.reference-layout.sidebar-collapsed .sidebar :is(.nav-item,.sidebar-team-preview,.sidebar-collapse,.sidebar-top-profile,.logout-button):focus-visible{outline:2px solid #3d473f;outline-offset:-2px}
+}
+
+@media(min-width:781px){
+ html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar .main-nav .nav-item:not(.active):not([aria-current="page"]):is(:hover,:focus-visible){background:#e5e8e4!important}
+ html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar :is(.sidebar-team,.sidebar-bottom){border-block-start:1px solid #aeb5af!important}
+ html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-team{margin-top:12px;padding-top:11px}
+ html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-bottom{padding-top:12px}
+ html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-heading .sidebar-monogram{background:var(--tl-gold-tint);color:#30382f}
+ html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar .sidebar-bottom .sidebar-account .sidebar-top-avatar{width:38px;height:38px;background:#303b34!important;color:#fff!important;box-shadow:0 0 0 2px #d2d8d2;font-size:15px}
+}
+
+/* Shared graphite treatment for the selected navigation and project actions. */
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .main-nav .nav-item.active{background:#353b38!important;color:#fff!important;box-shadow:none!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .main-nav .nav-item.active .nav-icon{color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-projects #new-project-button{background:#353b38!important;border-color:#353b38!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-projects #new-project-button:is(:hover,:focus-visible){background:#242826!important;border-color:#242826!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout .notification-count:not([hidden]){background:var(--tl-gold)!important;border-color:#fff!important;color:#181a18!important}
+
+/* Dashboard folders match the yellow project library folders. */
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour],
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:is(:hover,:focus-visible){--project-fg:#242424;background:var(--tl-gold-folder)!important;border-color:var(--tl-gold-edge)!important;border-bottom:4px solid var(--project-bg)!important;color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]::before{background:var(--tl-gold-folder)!important;border-color:var(--tl-gold-edge)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]::after{background:var(--tl-gold-folder)!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] :is(.deadline-main strong,.deadline-main small,.deadline-date,.project-task-progress),
+html[data-theme="dark"] .app-shell.reference-layout #view-overview #all-deadlines-list .deadline-row[data-project-colour] :is(.project-progress-meta strong,.project-progress-meta>span){color:#242424!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] .project-progress-track>span{background:#e6dfd1!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour] .project-progress-track i{background:#353b38!important}
+
+/* The Add project action has the same graphite colour on both pages. */
+html[data-theme="dark"] .app-shell.reference-layout #view-overview #new-project-button{background:#353b38!important;border-color:#353b38!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview #new-project-button:is(:hover,:focus-visible){background:#242826!important;border-color:#242826!important;color:#fff!important}
+
+/* Project view actions use the same graphite as Add project elsewhere. */
+html[data-theme="dark"] .app-shell.reference-layout .topbar #workspace-create,
+html[data-theme="dark"] .app-shell.reference-layout #view-people #project-people-invite{background:#353b38!important;border-color:#353b38!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout .topbar #workspace-create:is(:hover,:focus-visible),
+html[data-theme="dark"] .app-shell.reference-layout #view-people #project-people-invite:is(:hover,:focus-visible){background:#242826!important;border-color:#242826!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout .topbar #workspace-create .new-project-label{background:transparent!important;color:#fff!important}
+
+/* Use the same restrained project tint on folder edges and calendar markers. */
+.app-shell.reference-layout [data-project-colour]{--project-soft-accent:color-mix(in srgb,var(--project-bg) 58%,#737a74)}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour],
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:is(:hover,:focus-visible){border-bottom-color:var(--project-soft-accent)!important}
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour],
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]:hover{border-bottom-color:var(--project-soft-accent)!important}
+.app-shell.reference-layout .dashboard-calendar .calendar-project-dots>i[data-project-colour],
+.app-shell.reference-layout .dashboard-calendar .calendar-agenda-project[data-project-colour]::before{background:var(--project-soft-accent)!important;border-color:color-mix(in srgb,var(--project-soft-accent) 75%,#353b38)!important}
+
+/* Project header and overview: readable graphite text, restrained colour accents. */
+html[data-theme="dark"] .app-shell.reference-layout #view-project #project-next-action{background:#353b38!important;border-color:#353b38!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-project #project-next-action:is(:hover,:focus-visible){background:#242826!important;border-color:#242826!important;color:#fff!important}
+
+/* Light workspace: neutral chrome, with project colour on the project mark only. */
+.app-shell .topbar #workspace-create[hidden]{display:none!important}
+html[data-theme="dark"] .app-shell.reference-layout .topbar #project-switcher:not([hidden]){background:#fff!important;border-color:#b7bfb8!important;color:#242a26!important}
+html[data-theme="dark"] .app-shell.reference-layout .topbar #project-switcher:not([hidden]):is(:hover,:focus-visible){background:#f1f4f1!important;border-color:#68756c!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar :is(.sidebar-team,.sidebar-bottom){border-top:1px solid #aeb8b0!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-bottom .sidebar-account .sidebar-top-avatar,
+html[data-theme="dark"] .app-shell.reference-layout .topbar #top-initial{background:#303b34!important;color:#fff!important}
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .sidebar-bottom .sidebar-account .sidebar-top-avatar{width:38px;height:38px;font-size:15px}
+
+/* Team members and the private conversation stay in the white workspace palette. */
+.app-shell.reference-layout #view-people .project-people-list li{grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:12px}
+.app-shell.reference-layout #view-people .project-people-list li strong{overflow-wrap:anywhere}
+html[data-theme="dark"] .app-shell.reference-layout #view-people .project-person-message{min-height:38px;background:#f3f5f3!important;border:1px solid #b7bfb8!important;color:#272e29!important}
+html[data-theme="dark"] .app-shell.reference-layout #view-people .project-person-message:is(:hover,:focus-visible){background:#e6eae6!important;border-color:#657069!important}
+html[data-theme="dark"] #direct-dialog{width:min(550px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:22px;background:#fff!important;color:#242a26!important;border:1px solid #b7bfb8!important;border-radius:14px;overflow:auto}
+html[data-theme="dark"] #direct-dialog :is(h2,p,label,small,.modal-close){color:#242a26!important}
+#direct-dialog .direct-heading{position:relative;padding-right:32px}
+#direct-dialog .direct-heading h2{margin:0 0 4px;overflow-wrap:anywhere}
+#direct-dialog .direct-heading p,#direct-status{font-size:13px;margin:0 0 12px}
+#direct-status:empty{display:none}
+#direct-history{height:min(300px,40dvh);margin:14px 0;overflow:auto;padding:12px;border:1px solid #bcc5bd;border-radius:8px;background:#f5f7f5}
+#direct-log{display:flex;flex-direction:column;gap:8px;list-style:none;margin:0;padding:0}
+#direct-log li{max-width:86%;border-radius:10px;background:#e4eae5;padding:8px 12px;align-self:flex-start;overflow-wrap:anywhere}
+#direct-log li.mine{align-self:flex-end;background:#dce8c7}
+#direct-log li.direct-empty{background:none;padding:4px}
+#direct-log p{margin:0 0 2px;white-space:pre-wrap}
+#direct-log small{font-size:11px}
+#direct-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+html[data-theme="dark"] #direct-form textarea{width:100%;resize:vertical;background:#fff!important;border:1px solid #78867b!important;color:#242a26!important}
+html[data-theme="dark"] #direct-form textarea::placeholder{color:#556057!important}
+html[data-theme="dark"] #direct-dialog #direct-send{background:#353b38!important;color:white!important;border-color:#353b38!important}
+#direct-inbox h3{padding:8px 12px 3px;margin:0;font-size:12px}
+#direct-inbox .message-item{min-height:36px}
+@media(max-width:480px){.app-shell.reference-layout #view-people .project-people-list li{column-gap:7px}.app-shell.reference-layout #view-people .project-person-message{padding-inline:8px}}
+
+/* Weekly due dates, status and actual contribution progress. */
+#view-tasks .team-progress-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,260px);align-items:start;gap:26px;margin:0 0 24px}
+#view-tasks .task-week{min-width:0;border:1px solid #b9c3ba;border-radius:12px;background:#fff;padding:16px}
+#view-tasks .task-week-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+#view-tasks :is(.task-week h2,.team-progress-side h2,.task-list-heading h2){font-size:16px;margin:0 0 4px;color:#222b25!important}
+#view-tasks :is(.task-week-head p,.team-progress-side p,.task-week-empty){font-size:13px;margin:0;color:#4c5b51!important}
+#view-tasks .task-week-controls{display:flex;gap:6px}
+#view-tasks .task-week-controls button{border:1px solid #a6b2a8;background:#fff;color:#252e28;border-radius:6px;padding:5px 9px;min-height:36px;min-width:36px;font:inherit;cursor:pointer}
+#view-tasks .task-week-controls button:is(:hover,:focus-visible){background:#e9ede9;border-color:#627166}
+#view-tasks :is(.task-week-days,.task-week-row){width:100%;display:grid;grid-template-columns:minmax(110px,30%) minmax(0,1fr);gap:8px;align-items:center;text-align:start}
+#view-tasks .task-week-days{font-size:12px;color:#4c5b51;background:#f0f3f0;border-radius:6px 6px 0 0;padding:4px 8px}
+#view-tasks :is(.task-week-days>div,.task-week-track){display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+#view-tasks .task-week-days>div>span{text-align:center;display:grid;gap:1px;padding:5px 1px;border-radius:5px}
+#view-tasks .task-week-days .today{background:var(--tl-gold);color:#20291f}
+#view-tasks .task-week-row{background:#fff;color:#242b25;border:0;border-bottom:1px solid #c5cfc6;border-radius:0;padding:0 8px;cursor:pointer;min-height:56px;font:inherit}
+#view-tasks .task-week-row:is(:hover,:focus-visible){background:#f0f4ef;outline-color:#526358}
+#view-tasks .task-week-title{display:grid;gap:3px;min-width:0;padding:6px 0}
+#view-tasks .task-week-title strong{font-size:13px;overflow-wrap:anywhere;color:#242b25!important}
+#view-tasks .task-week-title small,#view-tasks .task-week-days small{font-size:11px;color:#4c5b51!important;overflow-wrap:anywhere}
+#view-tasks .task-week-track>span{display:grid;place-items:center;min-height:48px;border-inline-start:1px solid #c8d1ca;padding:3px}
+#view-tasks .task-week-track>span:last-child{border-inline-end:1px solid #c8d1ca}
+#view-tasks .task-week-row{--week-marker:#e4e9e5;--week-ink:#324137;--week-edge:#65746a}
+#view-tasks .task-week-row.working{--week-marker:#e1ebf8;--week-ink:#1f4565;--week-edge:#50708d}
+#view-tasks .task-week-row.blocked{--week-marker:#f8e4df;--week-ink:#70372e;--week-edge:#995549}
+#view-tasks .task-week-row.submitted{--week-marker:#e4eedc;--week-ink:#304f25;--week-edge:#557c48}
+#view-tasks .task-week-track b{display:grid;place-items:center;min-height:28px;width:100%;max-width:68px;padding:1px;border-inline-start:3px solid var(--week-edge);background:var(--week-marker);color:var(--week-ink)!important;border-radius:4px;font-size:11px}
+#view-tasks .task-week-mobile-date{display:none}
+#view-tasks .team-progress-side{min-width:0;padding-inline-start:20px;border-inline-start:1px solid #929c94}
+#view-tasks .team-progress-side>section+section{border-top:1px solid #b9c3ba;padding-top:14px;margin-top:16px}
+#view-tasks #team-progress-ring{display:grid;place-items:center;width:84px;aspect-ratio:1;border-radius:50%;margin:10px 0;background:conic-gradient(#3d5143 0 var(--team-progress,0%),#d7e0d8 0)}
+#view-tasks #team-progress-ring b{display:grid;place-items:center;width:67px;aspect-ratio:1;border-radius:50%;background:#fff;color:#24372a!important;font-size:19px}
+#view-tasks .team-progress-side .task-summary{gap:6px 10px;margin:9px 0;font-size:12px}
+#view-tasks #activity-list .resource-item{display:block;margin:0;padding:6px 0;border:0;border-bottom:1px solid #cbd4cc;background:transparent!important;color:#253127!important;font-size:12px;overflow-wrap:anywhere}
+#view-tasks #activity-list .resource-item small{display:block;color:#48584d!important;font-size:11px}
+#view-tasks .task-list-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #929c94;padding-top:14px;margin-bottom:8px}
+@media(max-width:960px){#view-tasks .team-progress-layout{grid-template-columns:minmax(0,1fr)}#view-tasks .team-progress-side{display:grid;grid-template-columns:1fr 1fr;gap:18px;border:0;padding:0}#view-tasks .team-progress-side>section+section{border-top:0;border-inline-start:1px solid #929c94;padding:0 0 0 14px;margin:0}}
+@media(max-width:540px){#view-tasks .task-week{padding:12px}#view-tasks :is(.task-week-days,.task-week-row){grid-template-columns:minmax(82px,31%) minmax(0,1fr);gap:4px;padding-inline:4px}#view-tasks .task-week-track>span{padding:1px}#view-tasks .task-week-days small{font-size:9px}#view-tasks .task-week-mobile-date{display:inline}#view-tasks .team-progress-side{grid-template-columns:minmax(0,1fr);gap:12px}#view-tasks .team-progress-side>section+section{border-inline-start:0;border-top:1px solid #929c94;padding:12px 0 0}}
+
+/* Project tabs: a single ink marker, like section tabs in an assignment folder. */
+html[data-theme="dark"] .app-shell.reference-layout #project-detail-nav:not([hidden]){
+ display:flex;flex-direction:row;flex-wrap:nowrap;align-items:stretch;gap:4px;
+ width:100%;max-width:none;margin:16px 0 0!important;padding:0!important;
+ border:0!important;border-bottom:1px solid #929c94!important;border-radius:0!important;
+ background:transparent!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #project-detail-nav button{
+ position:relative;box-sizing:border-box;flex:0 0 auto;width:auto;min-width:0;min-height:44px;
+ padding:0 16px!important;border:0!important;border-radius:6px 6px 0 0!important;
+ background:transparent!important;color:#465149!important;
+ font-size:14px;font-weight:600;line-height:1.25;text-align:center;white-space:nowrap;box-shadow:none!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #project-detail-nav button[aria-current="page"]{color:#232b25!important;background:#f0f3f0!important}
+.app-shell.reference-layout #project-detail-nav button[aria-current="page"]::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:#37473c}
+html[data-theme="dark"] .app-shell.reference-layout #project-detail-nav button:not([aria-current="page"]):hover{background:#f4f6f4!important;color:#232b25!important}
+.app-shell.reference-layout #project-detail-nav button:focus-visible{outline:2px solid #394b3e;outline-offset:-4px}
+.app-shell.reference-layout #project-detail-nav .project-tab-short{display:none}
+@media(max-width:640px){
+ html[data-theme="dark"] .app-shell.reference-layout #project-detail-nav:not([hidden]){display:grid;grid-template-columns:minmax(0,1.17fr) repeat(5,minmax(0,1fr));gap:0;margin-top:12px!important}
+ html[data-theme="dark"] .app-shell.reference-layout #project-detail-nav button{padding-inline:2px!important;font-size:12px}
+ .app-shell.reference-layout #project-detail-nav .project-tab-label{display:none}
+ .app-shell.reference-layout #project-detail-nav .project-tab-short{display:inline}
+}
+
+/* Amber ink stays legible when an accent is an icon rather than a filled button. */
+html[data-theme="dark"] .app-shell.reference-layout #view-brief :is(.brief-dropzone>.ui-icon,.brief-document-icon,#brief-edit>summary::before){color:var(--tl-gold-ink)}
+html[data-theme="dark"] .app-shell.reference-layout #view-brief .brief-dropzone:focus-visible{outline-color:var(--tl-gold-ink)}
+
+#view-tasks .task-week-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+#view-tasks .task-week-actions :is(.task-week-controls button,#new-task-button){min-height:40px}
+#view-tasks .task-week-actions #new-task-button{padding:0 12px;white-space:nowrap}
+@media(max-width:540px){#view-tasks .task-week-actions{width:100%;justify-content:space-between}}
+
+#view-activity .project-activity-list{list-style:none;margin:0;padding:0;border-block-start:1px solid #aeb8b0}
+#view-activity .project-activity-list li{display:flex;justify-content:space-between;gap:6px 24px;flex-wrap:wrap;align-items:baseline;padding:14px 0;border-block-end:1px solid #ccd3cd;overflow-wrap:anywhere}
+html[data-theme="dark"] #view-activity .project-activity-list strong{color:#242a26!important}
+#view-activity .project-activity-list span,#view-activity .project-activity-list time{display:block;color:#4c5b51;font-size:13px}
+#view-activity .project-activity-list strong{display:block;font-size:15px;margin:0 0 2px}
+#view-tasks .task-visuals{grid-template-columns:minmax(0,1fr)}
+
+/* Warm paper, with muted colour limited to the folder tabs and unread count. */
+html[data-theme="dark"] .app-shell.reference-layout {
+  --accent:#353b38;
+  --accent-hover:#262b28;
+  --on-accent:#fff;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.primary-button,.welcome-card .primary-button,.workspace-create,#new-project-button),
+html[data-theme="dark"] #project-dialog .primary-button {
+  background:#353b38!important;
+  border-color:#353b38!important;
+  color:#fff!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout :is(.primary-button,.welcome-card .primary-button,.workspace-create,#new-project-button):hover:not(:disabled),
+html[data-theme="dark"] #project-dialog .primary-button:hover:not(:disabled) {
+  background:#262b28!important;
+  border-color:#262b28!important;
+  color:#fff!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-workspace-tasks .workspace-task-tabs button[aria-pressed="true"],
+html[data-theme="dark"] .app-shell.reference-layout #view-tasks .task-week-days .today {
+  background:#eeefeb!important;
+  color:#252925!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:is(:hover,:focus-visible),
+html[data-theme="dark"] .app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]:is(:hover,:focus-visible) {
+  background:#f8f5ed!important;
+}
+html[data-theme="dark"] .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]::before,
+html[data-theme="dark"] .app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]::before {
+  background:var(--tl-gold-tab)!important;
+}
