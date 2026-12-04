@@ -38,7 +38,14 @@ The original brief, AI-extracted requirements, work tasks, and final deliverable
 4. A timeline records meaningful updates. The dashboard highlights unowned, blocked, overdue, and soon-due work. Members can search within a project.
 5. A calendar shows deadlines and can export `.ics`. In-app reminders are planned; browser or email notifications follow only if the core flow is stable.
 
+**Team progress layout:** Show a week of real due dates, with an owner and status per task. The project progress number is submitted contributions divided by total tasks, not submission readiness. Recent project activity remains separate from private conversations. Tasks without a due date still appear under All tasks. No start dates or effort estimates are inferred.
+
+**Team details:** Members can review their teammates and start a project-scoped, one-to-one conversation. Only the two active team members can read it, not teachers or other teammates. Private messages are not part of task discussions, project exports, or AI input.
+
 Pasting a private document link stores the link for people who already have access. It does not give our app permission to read that document. AI checks require content a member uploads, pastes, or explicitly authorizes the app to access.
+
+**Planned automatic Word review (approved 4 Dec 2026):** A member opts in per selected OneDrive Word document and links it to a task or the main report. Connect OneDrive separately from Threadline sign-in. After a document changes, wait 15 minutes from its most recent observed revision before inspecting it. At 8 p.m. in the project time zone, catch up on missed eligible revisions; do not bypass the quiet period or rerun unchanged revisions. Record the exact checked revision and time, show source passages and possible gaps, and never mark a task submitted or automatically approve a report. Keep a clear 'Unable to read' state if permission fails. See [OneDrive integration and acceptance checklist](docs/WORD-AUTO-REVIEW.md).
+
 
 ### Stage 3 — Find gaps while work is in progress
 
@@ -83,7 +90,7 @@ ILMUcode must power a real, visible feature: requirement extraction and evidence
 
 **Build status (2 Dec 2026):** The app supports accounts, team invitations, brief/report uploads, confirmed requirements, tasks, comments, issues, evidence uploads, shared links, activity, due-date alerts, `.ics` export, and AI check calls. The team ran 12 tests against Supabase PostgreSQL, including the full project flow; all passed. AI responses in those tests were simulated. The project creator can edit details, remove members, and rotate invitations in the app; members can reassign task owners. The current local work adds project folders, an all-project deadline view, a month calendar, and a fixed Ask Threadline panel scoped to the selected project; these changes still need deployment and a real ILMU response test. The deployed app is at https://threadline-re40.onrender.com/; its earlier health check confirmed PostgreSQL storage and an ILMU API key. Image OCR and use with real teammates still need end-to-end validation. Project search and backup import remain pending.
 
-**Outside the first release:** editing Word or Google Docs inside the app; automatic cloud-file sync; both Google and Microsoft OAuth integrations; teacher administration across groups; a free-rider ranking; automatic grading; university submission; private-chat integration; deleted-item recovery.
+**Outside the first release:** editing Word or Google Docs inside the app; automatic cloud-file sync; both Google and Microsoft OAuth integrations; teacher administration across groups; a free-rider ranking; automatic grading; university submission; external chat integration; deleted-item recovery.
 
 ## 7. Minimum data model
 
