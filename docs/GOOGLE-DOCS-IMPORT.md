@@ -1,0 +1,11 @@
+# Google Docs in Final check
+
+The local product can import a version through Google Picker. This is separate from the Apps Script proof and from Google sign-in. It is disabled unless all four settings are configured.
+
+- In a dedicated staging Google Cloud project, enable Google Drive API, Google Docs API and Google Picker API. Create a Web client for this feature with authorized JavaScript origins set to the exact staging origin (plus the developer’s localhost origin when needed), and a browser API key restricted to the same origins and Google Picker API.
+- Configure `GOOGLE_DOCS_ENABLED=1`, `GOOGLE_DOCS_BROWSER_CLIENT_ID`, `GOOGLE_DOCS_BROWSER_API_KEY`, and `GOOGLE_DOCS_CLOUD_PROJECT_NUMBER`. The browser key, client ID and project number identify the frontend; never expose any OAuth client secret. Pilot/staging test accounts belong in the consent screen's test audience.
+- In **Final check**, the project owner selects a Google Doc and imports a text snapshot into the project. The team can see the imported text like a manually uploaded report. No Drive listing by Threadline, no changes to the original, no Google token stored. Google describes `drive.file` as per-file access, which can technically allow edits; Threadline requests only GET operations. Format, image and layout claims need human verification.
+- Before release, verify real consent + Picker using private synthetic docs, owner/member/teacher boundaries, identical import, edited document, rejected consent, mid-import edits, and final check results with the real model. Manual file upload still works.
+- Automatic refresh is not part of this snapshot import. Add a separate offline-code grant and encrypted refresh credentials for a single selected document per project; provide a clear Disconnect, store exact last observed and checked versions, prevent duplicate concurrent reviews, and require confirmation before a service reads real team documents or sends their text to the model. Verify that scheduling works even when nobody has Threadline open. Track 15 minutes of observed stability, and consider a project-time-zone evening catch-up only if the doc changed.
+
+[Google Picker setup](https://developers.google.com/workspace/drive/picker/guides/web-picker) · [Docs read endpoint](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/get)
