@@ -756,10 +756,55 @@ function renderTasks() {
 }
 
 let pickerLoading, pickerReady = false, pickerBusy = false;
+let sharedImportBusy = false, sharedImportProject = null;
+function canImportGoogleReport() {
+  return canEdit() && current?.role === 'owner' && current.submission_status !== 'Submitted';
+}
+function renderSharedGoogleReport() {
+  const panel = $('#shared-google-report');
+  if (sharedImportProject !== currentId) {
+    sharedImportProject = currentId;
+    $('#shared-google-report-form').reset();
+    $('#shared-google-report-status').textContent = '';
+    panel.open = false;
+  }
+  panel.hidden = !canImportGoogleReport();
+  $('#shared-google-report-button').disabled = sharedImportBusy || pickerBusy;
+}
+$('#shared-google-report-form').onsubmit = async (event) => {
+  event.preventDefault();
+  if (!canImportGoogleReport() || sharedImportBusy || pickerBusy) return;
+  const form = event.currentTarget, projectId = currentId;
+  if (readDraft('report') || $('#report-file').files.length) {
+    $('#shared-google-report-status').textContent = 'Save or discard your current report edits first.';
+    return;
+  }
+  const status = (text) => { if (currentId === projectId) $('#shared-google-report-status').textContent = text; };
+  sharedImportBusy = true;
+  renderGoogleReportImport();
+  status('Reading the shared report…');
+  try {
+    const result = await api('/projects/' + projectId + '/google-docs/import-link', {
+      method: 'POST', body: json({url: $('#shared-google-report-url').value.trim(),
+        consent: $('#shared-google-report-consent').checked, expected_source_id: latestSource('report')?.id || 0}),
+    });
+    if (currentId !== projectId) return;
+    await loadCurrent(false);
+    if (currentId !== projectId) return;
+    form.reset();
+    status(result.unchanged ? 'The saved report text is unchanged.' : 'Report text saved. You can now run Final check. Images and formatting were not imported.');
+  } catch (error) {
+    status(error.message);
+  } finally {
+    sharedImportBusy = false;
+    renderGoogleReportImport();
+  }
+};
 function renderGoogleReportImport() {
   const panel = $('#google-report-import');
-  panel.hidden = !(current?.google_docs_picker && canEdit());
-  $('#pick-google-report').disabled = pickerBusy;
+  panel.hidden = !(current?.google_docs_picker && canImportGoogleReport());
+  $('#pick-google-report').disabled = pickerBusy || sharedImportBusy;
+  renderSharedGoogleReport();
 }
 function loadGooglePicker() {
   const load = (url) => new Promise((resolve, reject) => {
@@ -778,7 +823,7 @@ function loadGooglePicker() {
 }
 function pickGoogleReport() {
   const settings = current?.google_docs_picker, projectId = currentId;
-  if (!settings || !canEdit() || pickerBusy) return;
+  if (!settings || !canImportGoogleReport() || pickerBusy || sharedImportBusy) return;
   const dirty = () => Boolean(readDraft('report') || $('#report-file').files.length);
   if (dirty()) return toast('Save or discard the current report edits first.');
   const status = (text) => { if (currentId === projectId) $('#google-report-status').textContent = text; };
