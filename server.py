@@ -167,6 +167,7 @@ def init_db():
             ("deliverables", "file_data", "TEXT NOT NULL DEFAULT ''"),
             ("deliverables", "file_hash", "TEXT NOT NULL DEFAULT ''"),
             ("sources", "extraction_status", "TEXT NOT NULL DEFAULT 'ready'"),
+            ("sources", "pilot_google_doc_id", "TEXT NOT NULL DEFAULT ''"),
             ("comments", "attachment_id", "INTEGER REFERENCES task_attachments(id)"),
             ("issues", "attachment_id", "INTEGER REFERENCES task_attachments(id)"),
             ("projects", "submission_status", "TEXT NOT NULL DEFAULT 'Draft'"),
@@ -1817,6 +1818,10 @@ def review_check_item(project_id: int, check_id: int, requirement_id: int, paylo
 async def run_check(project_id: int, request: Request, kind: str = Form(...), task_id: int | None = Form(None), expected_source_id: int | None = Form(None), expected_input_hash: str | None = Form(None), threadline_session: str | None = Cookie(None)):
     same_origin(request)
     user = auth(threadline_session)
+    return await run_project_check(project_id, user, kind, task_id, expected_source_id, expected_input_hash)
+
+
+async def run_project_check(project_id, user, kind, task_id, expected_source_id, expected_input_hash):
     if kind not in {"final", "task"}:
         raise HTTPException(400, "Invalid check type")
     with database() as db:
@@ -1932,6 +1937,74 @@ async def run_check(project_id: int, request: Request, kind: str = Form(...), ta
         cur = db.execute("INSERT INTO checks(project_id,kind,source_id,task_id,result_json,model,created_by,created_at,input_hash,requirements_hash,requirements_snapshot,coverage_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (project_id, kind, source_id, task_id, json.dumps(items), TEXT_MODEL, user["id"], now(), input_hash, requirements_version(requirements), json.dumps(requirements, ensure_ascii=False), json.dumps(coverage)))
         log_activity(db, project_id, user["id"], "check_run", kind)
     return {"id": cur.lastrowid, "items": items, "model": TEXT_MODEL, "source_id": source_id, "requirements_hash": requirements_version(requirements), "requirements_snapshot": requirements, "coverage": coverage}
+
+
+# Private, opt-in pilot for one synthetic project and one bound Google Doc.
+# Run a single worker for the pilot; the periodic Apps Script also serializes its runs.
+_google_docs_pilot_lock = asyncio.Lock()
+
+
+@app.post("/api/pilot/google-docs/check")
+async def google_docs_pilot_check(request: Request, authorization: str = Header("")):
+    secret = os.environ.get("THREADLINE_DOCS_PILOT_TOKEN", "")
+    doc_id = os.environ.get("THREADLINE_DOCS_PILOT_DOC_ID", "")
+    project = os.environ.get("THREADLINE_DOCS_PILOT_PROJECT_ID", "")
+    owner = os.environ.get("THREADLINE_DOCS_PILOT_OWNER_ID", "")
+    if not (re.fullmatch(r"[a-f0-9]{64}", secret) and re.fullmatch(r"[A-Za-z0-9_-]{15,160}", doc_id)
+            and re.fullmatch(r"[1-9][0-9]{0,9}", project) and re.fullmatch(r"[1-9][0-9]{0,9}", owner)):
+        raise HTTPException(404, "Google Docs pilot is disabled")
+    if not hmac.compare_digest(authorization.encode(), ("Bearer " + secret).encode()):
+        raise HTTPException(401, "Invalid pilot credential")
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > 1_000_000:
+            raise HTTPException(413, "Report text is too large")
+        raw.extend(chunk)
+    try:
+        payload = json.loads(raw)
+        content = payload["text"].strip()
+        if not isinstance(content, str) or "\x00" in content:
+            raise ValueError
+    except (UnicodeError, ValueError, AttributeError, TypeError, KeyError):
+        raise HTTPException(400, "Invalid report payload")
+    if payload.get("document_id") != doc_id:
+        raise HTTPException(403, "Document not enabled for this pilot")
+    if not content or len(content) > 150000:
+        raise HTTPException(400, "No readable report text, or report is too large")
+    project_id, owner_id = int(project), int(owner)
+    async with _google_docs_pilot_lock:
+        with database() as db:
+            if not DATABASE_URL:
+                db.execute("BEGIN IMMEDIATE")
+            else:
+                db.execute("SELECT id FROM projects WHERE id=? FOR UPDATE", (project_id,)).fetchone()
+            if membership(db, project_id, owner_id, write=True) != "owner":
+                raise HTTPException(403, "Project owner is not active")
+            current = db.execute("SELECT submission_status FROM projects WHERE id=?", (project_id,)).fetchone()
+            if current["submission_status"] == "Submitted":
+                raise HTTPException(409, "Submitted projects are not updated by the pilot")
+            requirements = report_content_requirements([row_dict(r) for r in db.execute(
+                "SELECT id,text,source_quote FROM requirements WHERE project_id=? AND confirmed=1 AND active=1 ORDER BY id",
+                (project_id,))])
+            if not requirements:
+                raise HTTPException(400, "Confirm at least one requirement first")
+            latest = db.execute("SELECT id,content,pilot_google_doc_id FROM sources WHERE project_id=? AND kind='report' ORDER BY id DESC LIMIT 1", (project_id,)).fetchone()
+            if latest and latest["pilot_google_doc_id"] != doc_id:
+                raise HTTPException(409, "A manually saved report is current; pilot will not replace it")
+            if latest and latest["content"] == content:
+                source_id = latest["id"]
+            else:
+                source_id = db.execute(
+                    "INSERT INTO sources(project_id,kind,filename,content,created_by,created_at,pilot_google_doc_id) VALUES(?,?,?,?,?,?,?)",
+                    (project_id, "report", "Google Docs pilot", content, owner_id, now(), doc_id)).lastrowid
+                invalidate_submission(db, project_id)
+                log_activity(db, project_id, owner_id, "report_saved", "Google Docs pilot")
+            input_hash = final_check_hash(requirements, content, final_materials(db, project_id, source_id, content))
+            existing = db.execute("SELECT id FROM checks WHERE project_id=? AND kind='final' AND source_id=? AND input_hash=? ORDER BY id DESC LIMIT 1", (project_id, source_id, input_hash)).fetchone()
+            if existing:
+                return {"status": "unchanged", "source_id": source_id, "check_id": existing["id"]}
+        result = await run_project_check(project_id, {"id": owner_id}, "final", None, source_id, input_hash)
+        return {"status": "checked", "source_id": source_id, "check_id": result["id"]}
 
 
 @app.get("/api/health")
