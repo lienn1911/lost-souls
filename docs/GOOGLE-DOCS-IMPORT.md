@@ -9,3 +9,9 @@ The local product can import a version through Google Picker. This is separate f
 - Automatic refresh is not part of this snapshot import. Add a separate offline-code grant and encrypted refresh credentials for a single selected document per project; provide a clear Disconnect, store exact last observed and checked versions, prevent duplicate concurrent reviews, and require confirmation before a service reads real team documents or sends their text to the model. Verify that scheduling works even when nobody has Threadline open. Track 15 minutes of observed stability, and consider a project-time-zone evening catch-up only if the doc changed.
 
 [Google Picker setup](https://developers.google.com/workspace/drive/picker/guides/web-picker) · [Docs read endpoint](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/get)
+
+## Import a shared link without Google sign-in
+
+In Final check, the project owner can import a Google Docs link that is already accessible anonymously and permits text export. The owner must confirm sharing the imported text with the project team. Threadline does not change the source file's permissions or send content to ILMUcode until a person runs Final check. Use Picker or upload for private reports. A shared link can be forwarded beyond the team.
+
+Shared-link imports save a plain-text snapshot; images, layout and possibly other document elements are not inspected. Identical reimports do not create a new report version, and a newer team draft blocks a stale import. Reimport the link after editing the original. Automated refresh remains separate and disabled on production.
