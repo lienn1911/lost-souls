@@ -35,7 +35,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from typing import Literal
 
 from pydantic import BaseModel, Field
-from google_docs_source import fetch_selected_google_doc
+from google_docs_source import fetch_selected_google_doc, fetch_shared_google_doc, parse_google_docs_share_link
 
 
 ROOT = Path(__file__).resolve().parent
@@ -1402,6 +1402,26 @@ def google_picker_settings():
     return values if all(values.values()) and values["app_id"].isdigit() else None
 
 
+class SharedGoogleDocsImport(BaseModel):
+    url: str = Field(min_length=20, max_length=2048)
+    expected_source_id: int = Field(ge=0)
+    consent: bool
+
+
+@app.post("/api/projects/{project_id}/google-docs/import-link")
+async def import_shared_google_doc(project_id: int, payload: SharedGoogleDocsImport, request: Request,
+                                   threadline_session: str | None = Cookie(None)):
+    same_origin(request)
+    owner_id = auth(threadline_session)["id"]
+    if not payload.consent:
+        raise HTTPException(422, "Confirm that you may share this report with the project")
+    doc_id, resource_key = parse_google_docs_share_link(payload.url.strip())
+    return await save_google_snapshot(
+        project_id, owner_id, doc_id, payload.expected_source_id,
+        lambda: fetch_shared_google_doc(doc_id, resource_key),
+    )
+
+
 class GoogleDocsImport(BaseModel):
     document_id: str = Field(pattern=r"^[A-Za-z0-9_-]{15,160}$")
     expected_source_id: int = Field(ge=0)
@@ -1414,7 +1434,16 @@ async def import_google_docs(project_id: int, payload: GoogleDocsImport, request
     if not google_picker_settings():
         raise HTTPException(404, "Google Docs import is not enabled")
     owner_id = auth(threadline_session)["id"]
+    match = re.fullmatch(r"Bearer ([A-Za-z0-9._~-]{20,4096})", authorization)
+    if not match:
+        raise HTTPException(401, "Connect Google Docs first")
+    return await save_google_snapshot(
+        project_id, owner_id, payload.document_id, payload.expected_source_id,
+        lambda: fetch_selected_google_doc(payload.document_id, match[1]),
+    )
 
+
+async def save_google_snapshot(project_id, owner_id, doc_id, expected_source_id, fetch_snapshot):
     def check_project(db):
         if membership(db, project_id, owner_id, write=True) != "owner":
             raise HTTPException(403, "Only the project owner can import the shared report")
@@ -1422,16 +1451,13 @@ async def import_google_docs(project_id: int, payload: GoogleDocsImport, request
         if status["submission_status"] == "Submitted":
             raise HTTPException(409, "This project has already recorded a hand-in")
         latest = db.execute("SELECT id,content,extraction_status,picker_doc_id FROM sources WHERE project_id=? AND kind='report' ORDER BY id DESC LIMIT 1", (project_id,)).fetchone()
-        if (latest["id"] if latest else 0) != payload.expected_source_id:
+        if (latest["id"] if latest else 0) != expected_source_id:
             raise HTTPException(409, "A teammate saved a newer report. Review it before importing")
         return latest
 
     with database() as db:
         check_project(db)
-    match = re.fullmatch(r"Bearer ([A-Za-z0-9._~-]{20,4096})", authorization)
-    if not match:
-        raise HTTPException(401, "Connect Google Docs first")
-    snapshot = await fetch_selected_google_doc(payload.document_id, match[1])
+    snapshot = await fetch_snapshot()
 
     with database() as db:
         if not DATABASE_URL:
@@ -1439,10 +1465,10 @@ async def import_google_docs(project_id: int, payload: GoogleDocsImport, request
         else:
             db.execute("SELECT id FROM projects WHERE id=? FOR UPDATE", (project_id,)).fetchone()
         latest = check_project(db)
-        if latest and latest["picker_doc_id"] == payload.document_id and latest["content"] == snapshot.text and latest["extraction_status"] == snapshot.status:
+        if latest and latest["picker_doc_id"] == doc_id and latest["content"] == snapshot.text and latest["extraction_status"] == snapshot.status:
             return {"id": latest["id"], "unchanged": True}
         source = db.execute("INSERT INTO sources(project_id,kind,filename,content,created_by,created_at,extraction_status,picker_doc_id) VALUES(?,?,?,?,?,?,?,?)",
-                            (project_id, "report", snapshot.title, snapshot.text, owner_id, now(), snapshot.status, payload.document_id))
+                            (project_id, "report", snapshot.title, snapshot.text, owner_id, now(), snapshot.status, doc_id))
         invalidate_submission(db, project_id)
         log_activity(db, project_id, owner_id, "report_saved", "Imported from Google Docs")
         return {"id": source.lastrowid, "unchanged": False}

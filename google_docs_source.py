@@ -1,5 +1,7 @@
 """Read one explicitly selected Google Docs snapshot; never list Drive or write to Docs."""
+import asyncio
 from dataclasses import dataclass
+from urllib.parse import parse_qs, urlsplit
 import json
 import re
 
@@ -91,3 +93,62 @@ async def fetch_selected_google_doc(doc_id, token, *, transport=None):
             return GoogleDocSnapshot(content, status, title)
     except (ValueError, RecursionError, httpx.HTTPError):
         raise HTTPException(502, "Google Docs could not be read right now") from None
+
+def parse_google_docs_share_link(url):
+    """Return only the Google document ID and optional resource key, never a target URL."""
+    if any(ord(c) < 33 or ord(c) == 127 for c in url):
+        raise HTTPException(422, "Paste a valid Google Docs sharing link")
+    try:
+        parsed = urlsplit(url)
+        doc = re.fullmatch(r"/document/(?:u/[0-9]+/)?d/([A-Za-z0-9_-]{15,160})(?:/(?:edit|view|preview))?/?", parsed.path)
+        values = parse_qs(parsed.query, keep_blank_values=True, max_num_fields=20)
+        keys = values.get("resourcekey", [])
+    except ValueError:
+        doc, keys, parsed = None, [], None
+    if not doc or parsed.scheme != "https" or parsed.netloc != "docs.google.com":
+        raise HTTPException(422, "Paste a Google Docs link such as https://docs.google.com/document/d/…/edit")
+    if len(keys) > 1 or (keys and not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", keys[0])):
+        raise HTTPException(422, "The Google Docs sharing link is not valid")
+    return doc[1], keys[0] if keys else ""
+
+
+async def fetch_shared_google_doc(doc_id, resource_key="", *, transport=None):
+    """Anonymous, bounded plain-text export; never sends Google or Threadline credentials."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{15,160}", doc_id):
+        raise HTTPException(422, "Invalid Google Docs document ID")
+    params = {"format": "txt"}
+    if resource_key:
+        params["resourcekey"] = resource_key
+    url = f"https://docs.google.com/document/d/{doc_id}/export"
+    try:
+        async with asyncio.timeout(15), httpx.AsyncClient(
+            timeout=8, follow_redirects=False, transport=transport, trust_env=False
+        ) as client:
+            for hop in range(2):
+                async with client.stream("GET", url, params=params, headers={"Accept": "text/plain"}) as response:
+                    if response.status_code in {301, 302, 303, 307, 308}:
+                        target = urlsplit(response.headers.get("location", ""))
+                        if hop or target.scheme != "https" or not re.fullmatch(
+                            r"doc-[a-z0-9-]+-docstext\.googleusercontent\.com", target.netloc
+                        ):
+                            break
+                        url, params = target.geturl(), None
+                        continue
+                    if response.status_code == 429 or response.status_code >= 500:
+                        raise HTTPException(502, "Google Docs could not be read right now. Try again later.")
+                    if response.status_code != 200 or response.headers.get("content-type","").split(";")[0].strip().lower() != "text/plain":
+                        break
+                    raw = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        if len(raw) + len(chunk) > MAX_TEXT * 4 + 3:
+                            raise HTTPException(413, "Google Doc is too large to import")
+                        raw.extend(chunk)
+                    content = raw.decode("utf-8-sig").strip()
+                    if not content or "\x00" in content:
+                        raise HTTPException(422, "This Google Doc has no readable text")
+                    if len(content) > MAX_TEXT:
+                        raise HTTPException(413, "Google Doc is too large to import")
+                    return GoogleDocSnapshot(content, "partial", "Google Docs shared report")
+    except (ValueError, TimeoutError, httpx.HTTPError):
+        raise HTTPException(502, "Google Docs could not be read right now. Try again later.") from None
+    raise HTTPException(422, "Cannot read this Google Doc. Allow Anyone with the link and downloads, or upload the report instead.")

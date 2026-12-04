@@ -78,6 +78,32 @@ class ApiFlow(unittest.TestCase):
             self.assertNotIn("picker_doc_id",body["sources"][1])
             self.assertEqual(body["sources"][1]["content"],"Synthetic text")
 
+    def test_shared_google_doc_requires_owner_and_consent_and_pins_version(self):
+        from google_docs_source import GoogleDocSnapshot
+        project = self.client.post("/api/projects", json={"name":"Shared link test"}).json()
+        path = f"/api/projects/{project['id']}"
+        self.member.post("/api/join/" + self.client.get(path).json()["invite_code"]).raise_for_status()
+        data = {"url":"https://docs.google.com/document/d/synthetic-shared-doc-000/edit?resourcekey=0-secret",
+                "expected_source_id":0, "consent":False}
+        route = path + "/google-docs/import-link"
+        with patch.object(server,"fetch_shared_google_doc", return_value=GoogleDocSnapshot("Demo report", "partial", "Google Docs shared report")) as google:
+            self.assertEqual(self.client.post(route,json=data).status_code,422)
+            data["consent"] = True
+            self.assertEqual(self.member.post(route,json=data).status_code,403)
+            self.assertEqual(google.call_count,0)
+            response = self.client.post(route,json=data)
+            response.raise_for_status()
+            doc_id = response.json()["id"]
+            google.assert_awaited_once_with("synthetic-shared-doc-000","0-secret")
+            data["expected_source_id"] = doc_id
+            self.assertEqual(self.client.post(route,json=data).json(), {"id":doc_id,"unchanged":True})
+            state = self.member.get(path)
+            self.assertIn("Demo report",state.text)
+            self.assertNotIn("0-secret",state.text)
+            self.member.post(path+"/sources",data={"kind":"report","text":"A newer report"}).raise_for_status()
+            self.assertEqual(self.client.post(route,json=data).status_code,409)
+            self.assertEqual(google.call_count,2)
+
     def test_private_project_messages_are_not_team_discussion(self):
         project_id = self.client.post("/api/projects", json={"name": "Private messages"}).json()["id"]
         path = f"/api/projects/{project_id}"
