@@ -46,6 +46,84 @@ class ApiFlow(unittest.TestCase):
         self.member.post("/api/auth/register", json={"name": "Daniel", "email": f"d{suffix}@example.com", "password": "long-password-2"}).raise_for_status()
         self.other.post("/api/auth/register", json={"name": "Outsider", "email": f"o{suffix}@example.com", "password": "long-password-3"}).raise_for_status()
 
+    def test_captioned_task_links_are_unreadable_without_verified_text(self):
+        project_id = self.client.post("/api/projects", json={"name": "Task link review"}).json()["id"]
+        path = f"/api/projects/{project_id}"
+        self.client.post(path + "/requirements", json={"text": "Include a clear research question.", "confirmed": True}).raise_for_status()
+        task_id = self.client.post(path + "/tasks", json={"title": "Draft question"}).json()["id"]
+        task_path = path + f"/tasks/{task_id}"
+        check = {"kind": "task", "task_id": task_id}
+        link = "https://docs.google.com/document/d/synthetic-private-doc/edit"
+        with patch.object(server, "ilmu", side_effect=fake_ilmu) as ai:
+            for evidence in (link, f"Survey report:\n{link}", f"[Survey report]({link})", "Draft: onedrive.live.com/edit?id=sample"):
+                self.client.patch(task_path, json={"evidence": evidence}).raise_for_status()
+                response = self.client.post(path + "/checks", data=check)
+                response.raise_for_status()
+                result = response.json()
+                self.assertEqual(result["coverage"]["status"], "unreadable")
+                self.assertEqual(result["items"][0]["status"], "unable_to_determine")
+                self.assertIn("Unable to check document content", result["items"][0]["reason"])
+                self.assertEqual(ai.call_count, 0)
+                current = self.client.get(path).json()
+                saved = next(c for c in current["checks"] if c["id"] == result["id"])
+                self.assertFalse(saved["stale"])
+
+            self.client.patch(task_path, json={"evidence": "Our research question is how students commute."}).raise_for_status()
+            result = self.client.post(path + "/checks", data=check).json()
+            self.assertEqual(result["coverage"]["status"], "full")
+            self.assertEqual(result["items"][0]["status"], "evidence_found")
+            self.assertEqual(ai.call_count, 1)
+
+            self.client.patch(task_path, json={"evidence": f"Survey report:\n{link}"}).raise_for_status()
+            self.client.post(task_path + "/evidence-file", files={"file": ("draft.txt", b"Our research question is how students commute.", "text/plain")}).raise_for_status()
+            result = self.client.post(path + "/checks", data=check).json()
+            self.assertEqual(result["coverage"]["status"], "partial")
+            self.assertEqual([m["status"] for m in result["coverage"]["materials"]], ["full", "external"])
+            self.assertEqual(result["items"][0]["status"], "evidence_found")
+            sent = json.loads(ai.call_args.args[0][1]["content"])
+            self.assertEqual(sent["materials"][0]["text"], "Our research question is how students commute.")
+            self.assertNotIn(link, json.dumps(sent))
+
+    def test_google_visual_snapshot_sends_rendered_pages_and_reports_unchecked_pages(self):
+        project_id = self.client.post("/api/projects", json={"name": "Visual document"}).json()["id"]
+        path = f"/api/projects/{project_id}"
+        self.client.post(path + "/requirements", json={"text": "Include a clear research question.", "confirmed": True}).raise_for_status()
+        from google_docs_source import GoogleDocSnapshot
+        with server.fitz.open() as doc:
+            page = doc.new_page()
+            page.insert_text((60, 70), "Our research question is how students commute.")
+            page.draw_rect(server.fitz.Rect(80, 120, 180, 200), fill=(.2,.5,.7))
+            doc.new_page().insert_text((60,70), "Page two.")
+            pdf = doc.tobytes()
+        with patch.object(server, "fetch_shared_google_doc", return_value=GoogleDocSnapshot("", "partial", "Visual report.pdf", pdf)) as fetch:
+            self.client.post(path + "/google-docs/import-link", json={
+                "url": "https://docs.google.com/document/d/synthetic-shared-doc-000/edit",
+                "expected_source_id": 0, "consent": True, "include_visuals": True,
+            }).raise_for_status()
+            self.assertTrue(fetch.call_args.kwargs["include_visuals"])
+        calls = []
+        async def vision_model(messages, model=server.TEXT_MODEL, json_mode=True):
+            if not json_mode:
+                calls.append(messages[1]["content"][1]["image_url"]["url"])
+                if len(calls) == 2:
+                    raise server.HTTPException(502, "Synthetic failure")
+                return "A blue rectangle is visible in the upper half of the page."
+            return await fake_ilmu(messages)
+        with patch.object(server, "ilmu", side_effect=vision_model):
+            response = self.client.post(path + "/checks", data=final_check_args(self.client, project_id))
+        response.raise_for_status()
+        result = response.json()
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all(call.startswith("data:image/jpeg;base64,") for call in calls))
+        visual = result["coverage"]["visual_review"]
+        self.assertEqual(visual["status"], "partial")
+        self.assertEqual(visual["total_pages"], 2)
+        self.assertIn("blue rectangle", visual["pages"][0]["note"])
+        self.assertEqual(visual["pages"][1]["status"], "not_checked")
+        state = self.client.get(path).json()
+        self.assertTrue(state["sources"][0]["has_original"])
+        self.assertEqual(state["checks"][0]["coverage"]["visual_review"], visual)
+
     def test_google_picker_owner_snapshot_and_manual_save_conflict(self):
         endpoint = "/google-docs/import"
         project_id = self.client.post("/api/projects", json={"name": "Docs picker test"}).json()["id"]
@@ -269,6 +347,19 @@ class ApiFlow(unittest.TestCase):
         source_id = upload.json()["id"]
         self.assertEqual(self.client.get(path + f"/sources/{source_id}/file").content, b"synthetic-file")
         self.assertEqual(self.client.post(path + f"/requirements/suggest?source_id={source_id}").status_code, 409)
+
+    def test_brief_file_preview_does_not_save_and_submit_keeps_reviewed_text(self):
+        project_id = self.client.post("/api/projects", json={"name": "Brief preview"}).json()["id"]
+        path = f"/api/projects/{project_id}"
+        attachment = {"file": ("brief.txt", b"Original instructions", "text/plain")}
+        preview = self.client.post(path + "/sources/preview", files=attachment)
+        preview.raise_for_status()
+        self.assertEqual(preview.json()["content"], "Original instructions")
+        self.assertEqual(self.client.get(path).json()["sources"], [])
+        submitted = self.client.post(path + "/sources", data={"kind": "brief", "text": "Reviewed instructions"}, files=attachment)
+        submitted.raise_for_status()
+        self.assertEqual(submitted.json()["content"], "Reviewed instructions")
+        self.assertEqual(self.client.get(path + f"/sources/{submitted.json()['id']}/file").content, b"Original instructions")
 
     def test_package_and_archive_keep_version_and_privacy(self):
         project_id = self.client.post("/api/projects", json={"name": "Package"}).json()["id"]

@@ -18,6 +18,19 @@ def tab(text, children=None, visual=False):
 
 
 class SelectedGoogleDoc(unittest.IsolatedAsyncioTestCase):
+    async def test_visual_picker_exports_only_selected_file(self):
+        paths = []
+        def handle(request):
+            paths.append(request.url.path)
+            self.assertEqual(request.headers["Authorization"], "Bearer fake-test-credential")
+            if request.url.path.endswith("/export"):
+                self.assertEqual(request.url.params["mimeType"], "application/pdf")
+                return httpx.Response(200, content=b"%PDF-1.7 synthetic", headers={"content-type": "application/pdf"})
+            return httpx.Response(200, json=META)
+        snapshot = await fetch_selected_google_doc(DOC, "fake-test-credential", transport=httpx.MockTransport(handle), include_visuals=True)
+        self.assertEqual(paths, [f"/drive/v3/files/{DOC}", f"/drive/v3/files/{DOC}/export", f"/drive/v3/files/{DOC}"])
+        self.assertEqual(snapshot.pdf, b"%PDF-1.7 synthetic")
+
     async def test_reads_only_selected_doc_with_nested_tabs(self):
         calls = []
         def handle(request):
@@ -64,6 +77,14 @@ class SelectedGoogleDoc(unittest.IsolatedAsyncioTestCase):
 
 
 class SharedGoogleDoc(unittest.IsolatedAsyncioTestCase):
+    async def test_visual_link_uses_anonymous_pdf_export(self):
+        def handle(request):
+            self.assertNotIn("Authorization", request.headers)
+            self.assertEqual(request.url.params["format"], "pdf")
+            return httpx.Response(200, content=b"%PDF-1.7 synthetic", headers={"content-type": "application/pdf"})
+        snapshot = await fetch_shared_google_doc(DOC, transport=httpx.MockTransport(handle), include_visuals=True)
+        self.assertEqual(snapshot.pdf, b"%PDF-1.7 synthetic")
+
     def test_only_accepts_canonical_docs_links(self):
         root = "https://docs.google.com/document/d/" + DOC
         self.assertEqual(parse_google_docs_share_link(root + "/edit?usp=sharing&resourcekey=0-key"), (DOC, "0-key"))
