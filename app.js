@@ -107,7 +107,7 @@ async function loadProjects(preferredId) {
   return joinedFromLink;
 }
 async function loadCurrent(refreshProjects = true) { const requestedId = currentId; const newProjects = refreshProjects ? await api('/projects') : projects; const newCurrent = requestedId ? await api(`/projects/${requestedId}`) : null; if (currentId !== requestedId) return; const changed = JSON.stringify(newProjects) !== JSON.stringify(projects) || JSON.stringify(newCurrent) !== JSON.stringify(current) || lastRenderedDay !== localToday(); projects = newProjects; current = newCurrent; if (user && currentId) localStorage.setItem(`threadline-project-${user.id}`, String(currentId)); if (changed) renderAll(); }
-const projectViews = ['project','brief','tasks','check','people','activity','teacher'];
+const projectViews = ['project','brief','tasks','draft','check','people','activity','teacher'];
 function syncNavigationContext() {
   const insideProject = !!current && projectViews.includes(activeView);
   const localNav = $('#project-detail-nav');
@@ -130,7 +130,7 @@ function syncNavigationContext() {
   $('#project-switcher').hidden = !insideProject;
   $('#workspace-current').hidden = true;
 }
-function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'check' && view !== 'check' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view && (!el.dataset.taskNav || el.dataset.taskNav === workspaceTaskTab)); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
+function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view && (!el.dataset.taskNav || el.dataset.taskNav === workspaceTaskTab)); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
 function renderAll() { lastRenderedDay = localToday(); renderOverview(); renderWorkspaceTasks(); renderNotifications(); renderMessages(); renderGlobalSearch(); renderProjectOverview(); renderBrief(); renderTasks(); renderCheck(); renderTeacherView(); syncAssistantProject(); document.querySelectorAll('#new-task-button,#save-brief,#save-announcement,#add-requirement,#save-report,#add-resource,#add-deliverable').forEach((el) => { el.disabled = !canEdit() || Array.from(savingSources).some((kind) => el.id === `save-${kind}`); }); for (const kind of draftKinds) { $(`#${kind}-input`).readOnly = !canEdit() || savingSources.has(kind); $(`#${kind}-file`).disabled = !canEdit() || savingSources.has(kind); } }
 function renderMessages() {
   const comments = current?.role === 'teacher' ? [] : (current?.comments || []);
@@ -767,6 +767,7 @@ function renderSharedGoogleReport() {
     $('#shared-google-report-form').reset();
     $('#shared-google-report-status').textContent = '';
     panel.open = false;
+    $('#report-google-methods').open = false;
   }
   panel.hidden = !canImportGoogleReport();
   $('#shared-google-report-button').disabled = sharedImportBusy || pickerBusy;
@@ -805,6 +806,7 @@ function renderGoogleReportImport() {
   panel.hidden = !(current?.google_docs_picker && canImportGoogleReport());
   $('#pick-google-report').disabled = pickerBusy || sharedImportBusy;
   renderSharedGoogleReport();
+  $('#report-google-methods').hidden = panel.hidden && $('#shared-google-report').hidden;
 }
 function loadGooglePicker() {
   const load = (url) => new Promise((resolve, reject) => {
@@ -886,7 +888,7 @@ function renderCheck() {
   $('#check-time').textContent = report ? `Latest saved report: version #${report.id} · ${formatTimestamp(report.created_at)}${report.filename ? ` · ${report.filename}` : ''}` : 'No report version saved yet.';
   $('#report-extraction').textContent = extractionHint(report);
   renderAIAction('final', !canEdit() || pendingRequirementSaves.size > 0 || !current?.final_input_hash || !!readDraft('report') || !!$('#report-file').files.length);
-  $('#report-check-hint').textContent = pendingRequirementSaves.size ? 'Saving requirement choices…' : !report ? 'First save a report version to enable the check.' : readDraft('report') || $('#report-file').files.length ? 'Save these changes before checking the latest version.' : !current?.final_input_hash ? 'Confirm at least one report content requirement and save readable report text.' : 'The check will use the latest saved version.';
+  $('#report-check-hint').textContent = pendingRequirementSaves.size ? 'Saving requirement choices…' : !report ? 'No saved report yet. Open Report draft to add one.' : readDraft('report') || $('#report-file').files.length ? 'Open Report draft and save your changes before checking.' : !current?.final_input_hash ? 'Confirm at least one report content requirement and save readable report text.' : 'The check will use the latest saved version.';
   const check = current?.checks?.find((c) => c.kind === 'final');
   if (readDraft('report') || $('#report-file').files.length) {
     $('#check-results').className = 'empty-state';
@@ -1159,8 +1161,129 @@ $('#workspace-empty').addEventListener('click', () => $('#project-dialog').showM
 $('#workspace-create').addEventListener('click', () => $('#project-dialog').showModal());
 $('#hero-open').addEventListener('click', () => $('#project-dialog').showModal());
 $('#new-task-button').addEventListener('click', () => { if (requireProject()) { if ((current?.members || []).filter((m) => m.role !== 'teacher').length === 1) $('#task-owner').value = String(user.id); $('#task-dialog').showModal(); } });
+function installProjectColour(select, index) {
+  const label = select.parentElement;
+  const picker = document.createElement('div');
+  picker.className = 'project-colour-picker';
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'project-colour-trigger';
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-controls', 'project-colours-' + index);
+  trigger.innerHTML = '<i class="project-colour-chip" aria-hidden="true"></i><span></span><i class="project-colour-chevron" aria-hidden="true"></i>';
+  const list = document.createElement('div');
+  list.id = 'project-colours-' + index;
+  list.className = 'project-colour-options';
+  list.setAttribute('role','listbox');
+  list.setAttribute('aria-label','Project colour');
+  list.hidden = true;
+  const options = [...select.options].map(option => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('role', 'option');
+    button.tabIndex = -1;
+    button.dataset.projectColour = option.value;
+    button.innerHTML = '<i class="project-colour-chip" aria-hidden="true"></i><span></span><i class="project-colour-tick" aria-hidden="true">&#10003;</i>';
+    button.querySelector('span').textContent = option.text;
+    button.addEventListener('click', () => {
+      select.value = option.value;
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      close(true);
+    });
+    list.append(button);
+    return button;
+  });
+  function refresh() {
+    const label = select.selectedOptions[0]?.text || 'Automatic';
+    trigger.dataset.projectColour = select.value;
+    trigger.querySelector('span').textContent = label;
+    trigger.setAttribute('aria-label', 'Project colour: ' + label);
+    options.forEach(button => button.setAttribute('aria-selected', String(button.dataset.projectColour === select.value)));
+  }
+  function close(focus = false) {
+    list.hidden = true;
+    trigger.setAttribute('aria-expanded','false');
+    if (focus) trigger.focus();
+  }
+  function open() {
+    refresh();
+    list.hidden = false;
+    trigger.setAttribute('aria-expanded','true');
+    (options[select.selectedIndex] || options[0]).focus();
+  }
+  trigger.addEventListener('click', () => list.hidden ? open() : close());
+  trigger.addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); open(); }
+  });
+  picker.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !list.hidden) { event.preventDefault(); event.stopPropagation(); close(true); }
+    if (list.hidden) return;
+    const selected = options.indexOf(document.activeElement);
+    const next = ({ArrowDown: (selected+1)%options.length, ArrowUp: (selected+options.length-1)%options.length,
+      Home: 0, End: options.length-1})[event.key];
+    if (next !== undefined) { event.preventDefault(); options[next].focus(); }
+  });
+  picker.addEventListener('focusout', event => { if (event.relatedTarget && !picker.contains(event.relatedTarget)) close(); });
+  document.addEventListener('pointerdown', event => { if (!picker.contains(event.target)) close(); });
+  select.addEventListener('change', refresh);
+  select.form.addEventListener('reset', () => queueMicrotask(refresh));
+  select.closest('dialog').addEventListener('close', () => close());
+  picker.append(trigger,list);
+  label.insertAdjacentElement('afterend',picker);
+  label.insertAdjacentElement('beforebegin',select);
+  select.hidden = true;
+  label.classList.add('project-colour-caption');
+  refresh();
+}
+document.querySelectorAll('[data-colour-select]').forEach(installProjectColour);
 $('#project-form').elements.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-$('#project-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const form = event.currentTarget, data = new FormData(form); const result = await api('/projects',{method:'POST',body:json({name:data.get('name'),course:data.get('course'),deadline:data.get('deadline'),timezone:data.get('timezone'),color:data.get('color')})}); $('#project-dialog').close(); form.reset(); form.elements.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; await loadProjects(result.id); navigate('brief'); toast('Project created. Add the assignment brief, then invite your team.'); }); });
+let projectCreateBusy = false;
+$('#project-dialog').addEventListener('cancel', event => { if (projectCreateBusy) event.preventDefault(); });
+$('#project-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (projectCreateBusy) return;
+  const form = event.currentTarget, data = new FormData(form);
+  const button = form.querySelector('[type="submit"]'), status = $('#project-create-status');
+  const closeButtons = [...form.querySelectorAll('[data-close]')];
+  projectCreateBusy = true;
+  button.disabled = true;
+  closeButtons.forEach(control => control.disabled = true);
+  button.textContent = 'Creating…';
+  status.hidden = false;
+  status.textContent = 'Saving your project…';
+  let result;
+  try {
+    result = await api('/projects',{method:'POST',body:json({name:data.get('name'),course:data.get('course'),deadline:data.get('deadline'),timezone:data.get('timezone'),color:data.get('color')})});
+    status.textContent = 'Project saved. Opening it…';
+    const [nextProjects, nextProject] = await Promise.all([api('/projects'), api('/projects/' + result.id)]);
+    projects = nextProjects;
+    current = nextProject;
+    currentId = result.id;
+    localStorage.setItem('threadline-project-' + user.id, String(currentId));
+    renderAll();
+    navigate('brief');
+    toast('Project created. Add the assignment brief, then invite your team.');
+  } catch(error) {
+    if (result) {
+      navigate('projects');
+      toast('Project created. Reload Projects to open it; no need to create it again.');
+    } else {
+      status.textContent = error.message;
+    }
+  } finally {
+    if (result) {
+      $('#project-dialog').close();
+      form.reset();
+      form.elements.timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      status.hidden = true;
+    }
+    projectCreateBusy = false;
+    button.disabled = false;
+    closeButtons.forEach(control => control.disabled = false);
+    button.textContent = 'Create project';
+  }
+});
 $('#task-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const form = event.currentTarget, data = new FormData(form); if (current?.requirements?.some((r) => r.active && r.confirmed) && !data.getAll('requirement_ids').length && !confirm('This task is not linked to a brief requirement. Add it anyway?')) return; await api(`/projects/${currentId}/tasks`,{method:'POST',body:json({title:data.get('title'),owner_id:data.get('owner_id') ? Number(data.get('owner_id')) : null,participant_ids:data.getAll('participant_ids').map(Number),requirement_ids:data.getAll('requirement_ids').map(Number),due:data.get('due'),blocker_note:data.get('blocker_note') || '',teacher_visible:data.has('teacher_visible')})}); $('#task-dialog').close(); form.reset(); await loadCurrent(); toast('Task added for your team.'); }); });
 $('#save-brief').addEventListener('click', () => handle(() => saveSource('brief')));
 $('#save-announcement').addEventListener('click', () => handle(() => saveSource('announcement')));
@@ -1224,7 +1347,7 @@ $('#lock-edition').addEventListener('click', () => handle(async () => {
 }));
 $('#invite-teacher').addEventListener('click', () => handle(async () => { if (current?.role !== 'owner') return; const email = prompt('Teacher email (they must create an account first)'); if (!email?.trim()) return; await api(`/projects/${currentId}/teacher-invite`,{method:'POST',body:json({email:email.trim()})}); await loadCurrent(); toast('Teacher added to this project.'); }));
 function renderManageMembers() { $('#manage-members').innerHTML = (current?.members || []).map((m) => `<div class="resource-item"><span>${escapeHtml(m.name)} · ${escapeHtml(m.role)}</span>${m.role !== 'owner' ? `<button type="button" class="subtle-button" data-remove-member="${m.id}">Remove</button>` : ''}</div>`).join(''); $('#transfer-owner').innerHTML = '<option value="">Choose team member</option>' + (current?.members || []).filter((m) => m.role === 'member').map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join(''); }
-$('#manage-project').addEventListener('click', () => { if (current?.role !== 'owner') return; const form = $('#manage-form'); form.elements.name.value = current.name; form.elements.course.value = current.course || ''; form.elements.deadline.value = current.deadline || ''; form.elements.color.value = current.color || 'auto'; form.elements.timezone.value = current.timezone || 'UTC'; renderManageMembers(); form.querySelector('[type="submit"]').disabled = !!current.archived_at; $('#manage-dialog').showModal(); });
+$('#manage-project').addEventListener('click', () => { if (current?.role !== 'owner') return; const form = $('#manage-form'); form.elements.name.value = current.name; form.elements.course.value = current.course || ''; form.elements.deadline.value = current.deadline || ''; form.elements.color.value = current.color || 'auto'; form.elements.color.dispatchEvent(new Event('change')); form.elements.timezone.value = current.timezone || 'UTC'; renderManageMembers(); form.querySelector('[type="submit"]').disabled = !!current.archived_at; $('#manage-dialog').showModal(); });
 $('#manage-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const form = event.currentTarget, data = new FormData(form); await api(`/projects/${currentId}`,{method:'PATCH',body:json({name:data.get('name'),course:data.get('course'),deadline:data.get('deadline'),timezone:data.get('timezone'),color:data.get('color')})}); await loadProjects(currentId); $('#manage-dialog').close(); toast('Project details saved.'); }); });
 $('#rotate-invite').addEventListener('click', () => handle(async () => { if (!confirm('Reset the invite link? The old link will stop working.')) return; await api(`/projects/${currentId}/rotate-invite`,{method:'POST'}); await loadCurrent(); toast('Invite link reset. Copy the new link from the overview.'); }));
 $('#transfer-owner-button').addEventListener('click', () => handle(async () => { const id = Number($('#transfer-owner').value); if (!id) return toast('Choose a team member first.'); const name = current.members.find((m) => m.id === id)?.name; if (!confirm(`Transfer project ownership to ${name}?`)) return; await api(`/projects/${currentId}/owner`,{method:'POST',body:json({user_id:id})}); $('#manage-dialog').close(); await loadCurrent(); toast(`Ownership transferred to ${name}.`); }));
@@ -1328,7 +1451,7 @@ $('#project-search-results').addEventListener('click', (event) => {
   $('#project-search-dialog').close();
   if (view === 'source') {
     const source = current?.sources?.find((s) => s.id === Number(id));
-    if (source) { navigate(source.kind === 'report' ? 'check' : 'brief'); document.querySelector(`[data-open-source="${id}"]`)?.click(); }
+    if (source) { navigate(source.kind === 'report' ? 'draft' : 'brief'); document.querySelector(`[data-open-source="${id}"]`)?.click(); }
     return;
   }
   navigate(view === 'brief' ? 'brief' : 'tasks');
