@@ -672,3 +672,20 @@
  .app-shell.reference-layout #view-tasks #task-list .task-card-body{justify-content:flex-end;align-items:center;margin-top:0;max-width:520px}
  .app-shell.reference-layout #view-tasks #task-list .task-card>details{grid-column:1/-1;min-width:0}
 }
+
+/* Quick tour: compact, keyboard-contained and usable at narrow mobile widths. */
+.threadline-tour{position:fixed;inset:auto 24px 24px auto;margin:0;width:min(390px,calc(100% - 48px));max-width:none;max-height:calc(100dvh - 48px);box-sizing:border-box;padding:20px;border:1px solid #cbd4cb;border-radius:16px;background:#fff;color:#182720;box-shadow:0 16px 48px #18272026;overflow:auto}
+.threadline-tour::backdrop{background:#19282045}
+.threadline-tour .tour-top,.threadline-tour .tour-controls{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.threadline-tour #tour-count{font-size:.8125rem;font-weight:700;color:#495b50;font-variant-numeric:tabular-nums}
+.threadline-tour .tour-meter{height:4px;background:#e6ebe6;margin:6px 0 18px;border-radius:8px;overflow:hidden}
+.threadline-tour .tour-meter span{height:100%;display:block;background:#435b4c}
+.threadline-tour h2{margin:0;font-size:1.3rem;line-height:1.25}
+.threadline-tour p{margin:8px 0 10px;font-size:.9375rem;line-height:1.5;color:#34463c}
+.threadline-tour .tour-link{min-height:36px;padding:4px 0;border:0;background:none;color:#2d4939;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:.875rem;cursor:pointer}
+.threadline-tour .tour-open{margin-bottom:8px;text-align:left}
+.threadline-tour .tour-controls{margin-top:8px;padding-top:12px;border-top:1px solid #e6ebe6}
+.threadline-tour button:focus-visible{outline:2px solid #345341;outline-offset:3px}
+@media(max-width:560px){.threadline-tour{inset:auto 12px max(12px,env(safe-area-inset-bottom)) 12px;width:auto;max-height:calc(100dvh - 24px);padding:16px}}
+
+.threadline-tour h2:focus{outline:none}

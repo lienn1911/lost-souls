@@ -1177,7 +1177,7 @@ $('#login-tab').addEventListener('click', () => setAuthMode('login'));
 $('#register-tab').addEventListener('click', () => setAuthMode('register'));
 $('#auth-back').addEventListener('click', showLanding);
 $('#auth-password-toggle').addEventListener('click', () => setAuthPasswordVisibility($('#auth-password').type === 'password'));
-$('#auth-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const data = new FormData(event.currentTarget); $('#auth-error').textContent = ''; try { await api(`/auth/${authMode}`,{method:'POST',body:json({name:data.get('name') || '',email:data.get('email'),password:data.get('password')})}); user = await api('/auth/me'); showApp(); navigate(await loadProjects() ? 'people' : 'overview'); } catch (error) { $('#auth-error').textContent = error.message; } }); });
+$('#auth-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const data = new FormData(event.currentTarget); $('#auth-error').textContent = ''; try { await api(`/auth/${authMode}`,{method:'POST',body:json({name:data.get('name') || '',email:data.get('email'),password:data.get('password')})}); user = await api('/auth/me'); showApp(); navigate(await loadProjects() ? 'people' : 'overview'); maybeOpenTour(); } catch (error) { $('#auth-error').textContent = error.message; } }); });
 $('#google-login').addEventListener('click', (event) => { if (!googleAvailable) { event.preventDefault(); $('#auth-error').textContent = 'Google login is not configured yet. Use your email and password for now.'; } });
 const signOut = () => handle(async () => { await api('/auth/logout',{method:'POST'}); user = null; projects = []; current = null; currentId = null; workspaceTaskTab = 'today'; selectedCalendarDate = ''; $('#workspace-task-project').value = ''; showLanding(); });
 const closeAccountMenu = () => { $('#sidebar-account-menu').hidden = true; $('#sidebar-profile-top').setAttribute('aria-expanded','false'); };
@@ -1188,6 +1188,73 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && 
 $('#logout-button').addEventListener('click', signOut);
 $('#sidebar-collapse').addEventListener('click', () => setSidebarCollapsed(!$('#app-shell').classList.contains('sidebar-collapsed')));
 $('#welcome-signout').addEventListener('click', signOut);
+const tourSteps = [
+  {view:'project', title:'Start with a project', copy:'Create a project for one assignment, or use a link from a teammate to join theirs.', open:'Open project overview'},
+  {view:'brief', title:'Bring in the assignment brief', copy:'Upload the teacher’s instructions or paste the text. Review the checklist ILMUcode suggests, then create tasks from the confirmed requirements.', open:'Open assignment brief'},
+  {view:'tasks', title:'Give every task an owner', copy:'Assign work and set deadlines. Open a task to add a Google Docs link, upload evidence or show the team what’s blocking you.', open:'Open team progress'},
+  {view:'draft', title:'Save the report you want to check', copy:'Connect the group’s Google Doc or add a report file. Save the version you want the team to review.', open:'Open report draft'},
+  {view:'check', title:'Check for gaps before handing in', copy:'Run Final check against the teacher’s requirements. Review what might be missing and what the AI couldn’t verify. Submit in your course portal yourself.', open:'Open final check'}
+];
+const tourDialog = $('#threadline-tour');
+let tourStep = 0, tourAfterCreate = false;
+const tourSeenKey = () => `threadline-tour-v1-${user?.id}`;
+function tourCanNavigate() { return !!current && current.role !== 'teacher'; }
+function renderTour() {
+  const step = tourSteps[tourStep];
+  $('#tour-count').textContent = `Step ${tourStep + 1} of ${tourSteps.length}`;
+  $('#tour-fill').style.width = `${(tourStep + 1) * 100 / tourSteps.length}%`;
+  $('#tour-title').textContent = step.title;
+  $('#tour-copy').textContent = step.copy;
+  const canCreate = !projects.length && tourStep === 0;
+  const open = $('#tour-open');
+  open.hidden = !canCreate && !tourCanNavigate();
+  open.textContent = canCreate ? 'Create a project now' : step.open;
+  $('#tour-back').disabled = tourStep === 0;
+  $('#tour-next').textContent = tourStep === tourSteps.length - 1 ? 'Done' : 'Next';
+}
+function openTour(step = 0) {
+  if (!user || tourDialog.open || $('#app-shell').hidden) return;
+  tourStep = step;
+  renderTour();
+  tourDialog.showModal();
+  $('#tour-title').focus({preventScroll:true});
+}
+function markTourSeen() { if (user) localStorage.setItem(tourSeenKey(), '1'); }
+function maybeOpenTour() {
+  if (user && !projects.length && !new URLSearchParams(location.search).has('invite') &&
+      activeView === 'overview' && !localStorage.getItem(tourSeenKey())) openTour();
+}
+function moveTour(step) {
+  tourStep = step;
+  if (tourCanNavigate()) navigate(tourSteps[step].view);
+  renderTour();
+  $('#tour-title').focus({preventScroll:true});
+}
+document.querySelectorAll('[data-start-tour]').forEach(button => button.addEventListener('click', () => openTour()));
+$('#tour-skip').addEventListener('click', () => { markTourSeen(); tourDialog.close(); });
+tourDialog.addEventListener('cancel', () => markTourSeen());
+$('#tour-back').addEventListener('click', () => { if (tourStep > 0) moveTour(tourStep - 1); });
+$('#tour-next').addEventListener('click', () => {
+  if (tourStep === tourSteps.length - 1) { markTourSeen(); tourDialog.close(); }
+  else moveTour(tourStep + 1);
+});
+$('#tour-open').addEventListener('click', () => {
+  if (!projects.length && tourStep === 0) {
+    tourAfterCreate = true;
+    tourDialog.close();
+    $('#project-dialog').showModal();
+  } else if (tourCanNavigate()) {
+    markTourSeen();
+    tourDialog.close();
+    navigate(tourSteps[tourStep].view);
+  }
+});
+$('#project-dialog').addEventListener('close', () => {
+  if (!tourAfterCreate) return;
+  tourAfterCreate = false;
+  if (current && activeView === 'brief' && tourCanNavigate()) openTour(1);
+  else if (user && !projects.length) openTour();
+});
 $('#welcome-create').addEventListener('click', () => $('#project-dialog').showModal());
 $('#welcome-join-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => {
   const input = $('#welcome-invite');
@@ -1453,7 +1520,7 @@ async function start() {
     if (error === 'microsoft_cancelled') return 'Microsoft sign-in did not finish. Your school may require admin approval.';
     return params.get('auth_error') === 'google_link_required' ? 'This email already has a Threadline account. Sign in with its password, then choose Connect Google in your profile.' : params.get('auth_error') === 'google_failed' ? 'Google sign-in could not be verified. Please try again.' : 'Google sign-in was cancelled. Please try again.';
   };
-  try { user = await api('/auth/me'); showApp(); const joinedFromLink = await loadProjects(); const savedView = sessionStorage.getItem(`threadline-view-${user.id}`); if (joinedFromLink) navigate('people'); else if ((params.has('google_linked') || params.has('microsoft_linked')) || savedView === 'profile') navigate('profile'); else if (['workspace-tasks','projects'].includes(savedView)) navigate(savedView); else if (current && projectViews.includes(savedView)) navigate(savedView); if ((params.has('google_linked') || params.has('microsoft_linked')) || params.has('auth_error')) { toast((params.has('google_linked') || params.has('microsoft_linked')) ? 'Account connected. You can use it to sign in next time.' : authMessage()); history.replaceState(null, '', location.pathname); } }
+  try { user = await api('/auth/me'); showApp(); const joinedFromLink = await loadProjects(); const savedView = sessionStorage.getItem(`threadline-view-${user.id}`); if (joinedFromLink) navigate('people'); else if ((params.has('google_linked') || params.has('microsoft_linked')) || savedView === 'profile') navigate('profile'); else if (['workspace-tasks','projects'].includes(savedView)) navigate(savedView); else if (current && projectViews.includes(savedView)) navigate(savedView); if (!joinedFromLink && !params.has('invite') && !params.has('auth_error') && !params.has('google_linked') && !params.has('microsoft_linked')) maybeOpenTour(); if ((params.has('google_linked') || params.has('microsoft_linked')) || params.has('auth_error')) { toast((params.has('google_linked') || params.has('microsoft_linked')) ? 'Account connected. You can use it to sign in next time.' : authMessage()); history.replaceState(null, '', location.pathname); } }
   catch { showLanding(); if (params.has('auth_error')) { showAuth(); $('#auth-error').textContent = authMessage(); params.delete('auth_error'); history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : '')); } }
 }
 
