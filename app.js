@@ -111,7 +111,6 @@ function syncNavigationContext() {
   const shell = $('#app-shell');
   shell.classList.toggle('project-mode', insideProject && current?.role !== 'teacher');
   shell.classList.toggle('sidebar-collapsed', !insideProject && localStorage.getItem('threadline-sidebar-collapsed') === '1');
-  $('#project-nav-name').textContent = current?.name || 'Project';
   localNav.hidden = !insideProject || current?.role === 'teacher';
   localNav.querySelectorAll('[data-go]').forEach((button) => {
     if (button.dataset.go === activeView) button.setAttribute('aria-current','page');
