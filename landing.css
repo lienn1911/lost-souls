@@ -4557,3 +4557,50 @@ html[data-theme] .app-shell.reference-layout #view-people .project-people-list l
 #view-tasks #team-ai-gap[hidden]{display:none!important}
 #view-tasks #team-ai-gap{min-height:40px;max-width:100%;margin:0 0 8px;text-align:start;color:#654918;overflow-wrap:anywhere}
 #view-tasks .team-work-progress :is(progress,.task-stage-track i){height:8px}
+
+/* Reference layout: understated tabs, warm calendar tracks, tidy list columns. */
+#view-tasks .team-view-toolbar{border-bottom:1px solid var(--separator,#ddd9d0)}
+#view-tasks .team-view-picker{border:0;border-radius:0;padding:0;gap:12px}
+#view-tasks .team-view-picker button{display:inline-flex;align-items:center;gap:6px;border-radius:0;border-bottom:2px solid transparent;padding:8px 6px 10px;min-height:44px}
+#view-tasks .team-view-picker button:is(:hover,[aria-pressed=true]){background:transparent;color:inherit;border-bottom-color:#9d7833}
+#view-tasks .team-view-picker .ui-icon{width:16px;height:16px}
+#view-tasks .task-week-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#view-tasks .team-calendar-mode{display:flex;gap:2px;background:#f0ede5;padding:3px;border-radius:7px}
+#view-tasks .team-calendar-mode[hidden]{display:none!important}
+#view-tasks .team-calendar-mode button{min-height:32px;border:0;padding:4px 8px;background:transparent;color:#393026;cursor:pointer;border-radius:5px;font:inherit;font-size:12px}
+#view-tasks .team-calendar-mode button[aria-pressed=true]{background:#fffdf8;font-weight:700}
+#view-tasks .team-work-row.timeline-row .team-work-title .task-teammate-avatar{background:#f4e5be}
+#view-tasks .team-work-row.timeline-row .month-task-progress progress{appearance:none;border:0;border-radius:8px;overflow:hidden;background:#e7dfd0}
+#view-tasks .team-work-row.timeline-row .month-task-progress progress::-webkit-progress-bar{background:#e7dfd0}
+#view-tasks .team-work-row.timeline-row .month-task-progress progress::-webkit-progress-value{background:#a78136}
+#view-tasks .team-work-row.timeline-row .month-task-progress progress::-moz-progress-bar{background:#a78136}
+#view-tasks .team-list-group{margin-top:14px;border:1px solid var(--separator,#ddd9d0);border-radius:8px;overflow:hidden}
+#view-tasks .team-list-group h3{margin:0;padding:9px 12px;background:#f5efe1}
+#view-tasks .team-list-group .list-row:last-child{border-bottom:0}
+#view-tasks :is(.team-list-columns,.team-work-row.list-row){display:grid;grid-template-columns:minmax(0,1.35fr) minmax(74px,.68fr) minmax(82px,.6fr) minmax(105px,1fr);align-items:center;gap:4px 12px}
+#view-tasks .team-list-columns{padding:8px 12px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--separator,#ddd9d0)}
+#view-tasks .team-row-owner{display:flex;align-items:center;gap:6px;font-size:13px;min-width:0;overflow-wrap:anywhere}
+#view-tasks .team-row-owner .task-teammate-avatar{height:24px;width:24px;flex:none;font-size:10px}
+@media(max-width:600px){
+ #view-tasks .team-list-columns{display:none}
+ #view-tasks .team-work-row.list-row{grid-template-columns:minmax(0,1fr) minmax(82px,.65fr);grid-template-areas:"title due" "owner progress";gap:6px 8px}
+ #view-tasks .list-row .team-work-title{grid-area:title}
+ #view-tasks .list-row .team-row-owner{grid-area:owner}
+ #view-tasks .list-row .team-work-date{grid-area:due}
+ #view-tasks .list-row .team-work-progress{grid-area:progress}
+}
+
+/* Workspace calendar: short project labels with one colour marker. */
+.app-shell.reference-layout #view-calendar .workspace-month .calendar-days>button{display:flex;align-items:stretch;justify-content:flex-start;gap:4px;text-align:start;padding:6px 7px}
+.app-shell.reference-layout #view-calendar .workspace-month .calendar-days>button>b{text-align:start;margin:0}
+.app-shell.reference-layout #view-calendar .workspace-month .calendar-day-events{gap:3px}
+.app-shell.reference-layout #view-calendar .workspace-month .calendar-event-chip{display:flex;align-items:center;gap:5px;padding:2px 4px;border:0;border-radius:4px;background:transparent;color:inherit;font-size:11px;line-height:1.25;min-width:0}
+#view-calendar .calendar-event-chip i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--project-dot,#927136)}
+#view-calendar .calendar-event-chip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+@media(max-width:720px){
+ .app-shell.reference-layout #view-calendar .workspace-month .calendar-days>button{padding:4px}
+ .app-shell.reference-layout #view-calendar .workspace-month .calendar-event-chip{padding:1px 0;gap:3px;font-size:9px}
+ .app-shell.reference-layout #view-calendar .workspace-month .calendar-event-chip i{width:4px;height:4px}
+ #view-calendar .workspace-month .calendar-days>button.has-deadline .calendar-day-events::before{display:none}
+}
+#view-calendar #calendar-progress .overview-progress-head h2{margin-top:0}
