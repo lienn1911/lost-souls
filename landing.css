@@ -4512,3 +4512,48 @@ html[data-theme] .app-shell.reference-layout #view-people .project-people-list l
  #view-tasks .month-task-preview{gap:0}
  #view-tasks .month-task-preview i{height:3px}
 }
+
+/* Intentional views over the same tasks: monthly planning, weekly due dates, and a status list. */
+#view-tasks .team-view-toolbar{display:flex;justify-content:space-between;gap:8px 16px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+#view-tasks .team-view-picker{display:flex;gap:4px;border:1px solid var(--separator,#ddd9d0);border-radius:10px;padding:4px}
+#view-tasks .team-view-picker button{border:0;border-radius:6px;background:transparent;color:inherit;padding:8px 12px;min-height:36px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+#view-tasks .team-view-picker button:is(:hover,[aria-pressed=true]){background:#fff3cc;color:#322821}
+#view-tasks :is(#team-ai-connect,.task-week-controls)[hidden]{display:none!important}
+#view-tasks #team-ai-connect{padding:8px 0;min-height:36px}
+#view-tasks .calendar-ai-note{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal;font-size:10px;font-weight:650;color:#6a4e1c}
+#view-tasks .team-timeline-header,#view-tasks .team-work-row{display:grid;grid-template-columns:minmax(180px,1.15fr) minmax(160px,.85fr) minmax(125px,.6fr);align-items:center;gap:12px;min-width:0}
+#view-tasks .team-timeline-header{padding:8px 12px;font-size:12px;border-bottom:1px solid var(--separator,#ddd9d0)}
+#view-tasks .team-work-row{width:100%;text-align:start;padding:8px 12px;min-height:64px;border:0;border-bottom:1px solid var(--separator,#ddd9d0);background:transparent;color:inherit;font:inherit;cursor:pointer}
+#view-tasks .team-work-row:hover{background:#faf4e4;color:#322821}
+#view-tasks .team-work-title{display:flex;align-items:center;gap:8px;min-width:0}
+#view-tasks .team-work-title .task-teammate-avatar{flex:none}
+#view-tasks .team-work-title strong,#view-tasks .team-work-title small,#view-tasks .team-work-date small{display:block;overflow-wrap:anywhere}
+#view-tasks .team-work-title strong{font-size:13px}
+#view-tasks :is(.team-work-title small,.team-work-progress small,.team-work-date){font-size:12px}
+#view-tasks .team-work-progress{display:grid;gap:4px;min-width:0}
+#view-tasks .team-work-ai{color:#644914;line-height:1.25}
+#view-tasks .team-work-row.timeline-row .team-work-date{display:none}
+#view-tasks .timeline-rail{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-self:stretch;text-align:center;min-width:0}
+#view-tasks .timeline-rail>span{padding:4px 0}
+#view-tasks .timeline-rail span>b{display:block;font-size:13px}
+#view-tasks .timeline-rail .is-today{background:#fff3cc;color:#322821;border-radius:5px}
+#view-tasks .timeline-rail>i{display:grid;place-items:center;border-inline-start:1px solid var(--separator,#ddd9d0)}
+#view-tasks .timeline-rail>i:last-child{border-inline-end:1px solid var(--separator,#ddd9d0)}
+#view-tasks .timeline-rail>i>b{height:9px;width:9px;border-radius:50%;background:#a78136}
+#view-tasks .team-list-group h3{margin:16px 0 4px;padding:8px 12px;background:#f0ede5;color:#332e25;font-size:13px}
+#view-tasks .team-list-group h3 small{font-size:12px;margin-inline-start:4px}
+#view-tasks .team-view-empty{margin:12px 0;font-size:13px}
+#view-tasks :is(.team-view-picker button,.team-work-row):focus-visible{outline:2px solid #816329;outline-offset:2px}
+@media(max-width:800px){
+ #view-tasks .team-timeline-header{display:none}
+ #view-tasks .team-work-row.timeline-row .timeline-rail{display:none}
+ #view-tasks .team-work-row.timeline-row .team-work-date{display:block}
+ #view-tasks .team-work-row{grid-template-columns:minmax(0,1fr) minmax(80px,.5fr);gap:4px 8px}
+ #view-tasks .team-work-title{grid-row:span 2}
+}
+@media(max-width:680px){
+ #view-tasks .calendar-ai-note{font-size:8px}
+}
+#view-tasks #team-ai-gap[hidden]{display:none!important}
+#view-tasks #team-ai-gap{min-height:40px;max-width:100%;margin:0 0 8px;text-align:start;color:#654918;overflow-wrap:anywhere}
+#view-tasks .team-work-progress :is(progress,.task-stage-track i){height:8px}
