@@ -2435,6 +2435,8 @@ def index():
 
 @app.get("/artwork/{filename}")
 def artwork(filename: str):
+    if filename == "threadline-studio.jpg":
+        return FileResponse(ROOT / "artwork" / filename, media_type="image/jpeg")
     if filename == "threadline-signin.png":
         return FileResponse(ROOT / "artwork" / filename, media_type="image/png")
     if filename not in {"brief-stack.svg", "team-work.svg"}:
