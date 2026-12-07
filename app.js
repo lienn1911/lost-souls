@@ -1273,12 +1273,31 @@ function renderTeamTimeline(tasks, reference, reviews) {
 function renderTeamList(tasks, reviews) {
   $('#task-week-range').textContent = '';
   const order = ['Not started','In progress','Blocked','Submitted'];
-  $('#task-week-grid').innerHTML = tasks.length ? order.map(status => {
+  const columns = '<div class="team-list-columns" aria-hidden="true"><span>Task</span><span>Owner</span><span>Due date</span><span>Progress &amp; AI review</span></div>';
+  $('#task-week-grid').innerHTML = tasks.length ? columns + order.map(status => {
     const rows = tasks.filter(task => task.status === status).sort((a,b) => (a.due || '9999').localeCompare(b.due || '9999') || a.title.localeCompare(b.title));
-    return rows.length ? `<section class="team-list-group"><h3>${status} <small>${rows.length}</small></h3><div class="team-list-columns" aria-hidden="true"><span>Task</span><span>Owner</span><span>Due date</span><span>Progress &amp; AI review</span></div>${rows.map(task => teamWorkRow(task,reviews.get(task.id))).join('')}</section>` : '';
-  }).join('') : '<p class="team-view-empty">No tasks yet. Assign work from Requirements.</p>';
+    return rows.length ? `<section class="team-list-group"><h3>${status} <small>${rows.length}</small></h3>${rows.map(task => teamWorkRow(task,reviews.get(task.id))).join('')}</section>` : '';
+  }).join('') : `<p class="team-view-empty">${teamMember ? 'No tasks for this teammate.' : 'No tasks yet. Assign work from Requirements.'}</p>`;
 }
-let taskCalendarDate = '', taskReturnSelector = '', selectedTeamTaskId = null;
+let taskCalendarDate = '', taskReturnSelector = '', selectedTeamTaskId = null, teamMember = '';
+function visibleTeamTasks(tasks) {
+  return teamMember ? tasks.filter(task => String(task.owner_id) === teamMember || (task.participants || []).some(person => String(person.id ?? person.user_id ?? person) === teamMember)) : tasks;
+}
+function renderTeamMembers() {
+  const box = $('#team-member-filter');
+  const people = (current?.members || []).filter(person => person.role !== 'teacher');
+  if (!people.some(person => String(person.id) === teamMember)) teamMember = '';
+  box.hidden = people.length < 2 || current?.role === 'teacher';
+  if (box.hidden) { teamMember = ''; return; }
+  const key = JSON.stringify([teamMember, people.map(({id,name}) => [id,name])]);
+  if (box.dataset.renderKey === key) return;
+  box.dataset.renderKey = key;
+  const buttons = people.map(person => {
+    const initials = (person.name || '?').trim().split(/\s+/).slice(0,2).map(word => [...word][0]).join('').toUpperCase();
+    return `<button type="button" class="team-filter-member" data-team-member="${Number(person.id)}" title="${escapeHtml(person.name)}" aria-label="Show tasks for ${escapeHtml(person.name)}" aria-pressed="${String(person.id) === teamMember}">${escapeHtml(initials)}</button>`;
+  }).join('');
+  box.innerHTML = `<button type="button" class="team-filter-all" data-team-member="" aria-pressed="${!teamMember}">Everyone</button>${buttons}`;
+}
 function showTeamTaskScreen(launcher) {
   taskReturnSelector = launcher;
   $('#task-search').value = '';
@@ -1289,7 +1308,9 @@ function showTeamTaskScreen(launcher) {
 }
 function renderTaskWeek(tasks) {
   const today = scheduleMin($('#task-week-grid'));
-  if (taskWeekProject !== currentId) { taskWeekProject = currentId; taskWeekOffset = 0; taskTimelineOffset = 0; teamView = 'month'; teamCalendarScale = 'month'; }
+  if (taskWeekProject !== currentId) { taskWeekProject = currentId; taskWeekOffset = 0; taskTimelineOffset = 0; teamView = 'month'; teamCalendarScale = 'month'; teamMember = ''; }
+  renderTeamMembers();
+  tasks = visibleTeamTasks(tasks);
   const reference = new Date(today + 'T12:00:00');
   const reviews = recentTaskReviews();
   renderTeamAiLine(tasks,reviews);
@@ -1304,7 +1325,7 @@ function renderTaskWeek(tasks) {
   $('[data-task-week="1"]').setAttribute('aria-label',teamView === 'timeline' ? 'Next week' : 'Next month');
   $('[data-task-week="0"]').textContent = teamView === 'timeline' ? 'This week' : 'This month';
   const submitted = tasks.filter(t => t.status === 'Submitted').length;
-  $('#team-progress-caption').textContent = tasks.length ? `${submitted} / ${tasks.length} tasks submitted` : 'No tasks yet';
+  $('#team-progress-caption').textContent = tasks.length ? `${submitted} of ${tasks.length} tasks submitted` : teamMember ? 'No tasks for this teammate' : 'No tasks yet';
   const undated = tasks.filter(task => !task.due).length;
   const unscheduled = $('#task-unscheduled');
   unscheduled.hidden = !undated || teamView === 'list';
@@ -1321,18 +1342,21 @@ function renderTaskWeek(tasks) {
     if (!byDate.has(task.due)) byDate.set(task.due,[]);
     byDate.get(task.due).push(task);
   }
-  $('#task-week-range').textContent = month.toLocaleDateString('en-MY',{month:'long',year:'numeric'});
+  $('#task-week-heading').textContent = month.toLocaleDateString('en-MY',{month:'long',year:'numeric'});
+  $('#task-week-range').textContent = '';
   const dayHeaders = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day => `<span class="task-month-weekday">${day}</span>`).join('');
   $('#task-week-grid').innerHTML = '<div class="task-month">' + dayHeaders + '<span aria-hidden="true"></span>'.repeat(pad) +
     Array.from({length:count}, (_,i) => {
       const key = prefix + String(i+1).padStart(2,'0');
-      const entries = byDate.get(key) || [];
+      const priority = task => reviews.get(task.id)?.label === 'AI: possible gap' && task.status !== 'Submitted' ? 0 : task.status === 'Blocked' ? 1 : 2;
+      const entries = (byDate.get(key) || []).sort((a,b) => priority(a) - priority(b));
       const projectDue = key === current?.deadline;
       const label = formatDate(key) + (projectDue ? ', project deadline' : '') + ', ' + entries.length + (entries.length === 1 ? ' task' : ' tasks');
       const attrs = key === today ? 'aria-current="date"' : '';
       if (!entries.length && !projectDue) return `<div class="task-month-day is-empty" ${attrs} aria-label="${escapeHtml(label)}"><span class="month-day-number">${i+1}</span></div>`;
-      const titleList = entries.slice(0,3).map(task => task.title + ', ' + (taskEstimate(task) === null ? task.status : 'AI estimate ' + taskEstimate(task) + '%') + (reviews.get(task.id) ? ', ' + reviews.get(task.id).label : '')).join('; ');
-      return `<button type="button" class="task-month-day has-tasks${projectDue ? ' has-project-deadline' : ''}" data-task-calendar-date="${key}" ${attrs} aria-label="${escapeHtml(label + (titleList ? ' — ' + titleList : ''))}"><span class="month-day-number">${i+1}${entries.length > 3 ? '<small>+'+(entries.length-3)+'</small>' : ''}</span><span class="month-task-previews">${projectDue ? '<span class="project-deadline-mark month-deadline-label">Project due</span>' : ''}${entries.slice(0,3).map(task => calendarTaskBar(task,reviews.get(task.id))).join('')}</span></button>`;
+      const limit = projectDue ? 1 : 2;
+      const titleList = entries.slice(0,limit).map(task => task.title + ', ' + (taskEstimate(task) === null ? task.status : 'AI estimate ' + taskEstimate(task) + '%') + (reviews.get(task.id) ? ', ' + reviews.get(task.id).label : '')).join('; ');
+      return `<button type="button" class="task-month-day has-tasks${projectDue ? ' has-project-deadline' : ''}" data-task-calendar-date="${key}" ${attrs} aria-label="${escapeHtml(label + (titleList ? ' — ' + titleList : ''))}"><span class="month-day-number">${i+1}${entries.length > limit ? '<small class="month-more">+'+(entries.length-limit)+'</small>' : ''}${entries.length ? '<small class="month-mobile-count" aria-hidden="true">'+entries.length+'</small>' : ''}</span><span class="month-task-previews">${projectDue ? '<span class="project-deadline-mark month-deadline-label"><span class="month-deadline-flag" aria-hidden="true">&#9873;</span><span>Project due</span></span>' : ''}${entries.slice(0,limit).map(task => calendarTaskBar(task,reviews.get(task.id))).join('')}</span></button>`;
     }).join('') + '</div>';
 
 }
@@ -1492,7 +1516,7 @@ function renderTasks() {
   const teacherSharing = Boolean(current?.members?.some(member => member.role === 'teacher') || current?.teacher_shared_at);
   renderTaskWeek(tasks);
   const matching = detailOpen ? tasks.filter(task => selectedTeamTaskId ? task.id === selectedTeamTaskId :
-    taskCalendarDate ? task.due === taskCalendarDate : showUndatedTasks && !task.due) : [];
+    visibleTeamTasks([task]).length && (taskCalendarDate ? task.due === taskCalendarDate : showUndatedTasks && !task.due)) : [];
   $('#task-search').hidden = matching.length < 6;
   const query = $('#task-search').hidden ? '' : $('#task-search').value.trim().toLowerCase();
   const visible = matching.filter(task => !query || `${task.title} ${task.evidence || ''} ${task.owner_name || ''}`.toLowerCase().includes(query))
@@ -1605,7 +1629,6 @@ function reportEstimateItem(taskId) {
 function renderTeamAiLine(tasks, reviews = recentTaskReviews()) {
   const tracking = current?.report_tracking;
   const gap = $('#team-ai-gap'), line = $('#team-ai-line');
-  line.hidden = !current || current.role === 'teacher';
   const openTasks = tasks.filter(task => task.status !== 'Submitted');
   const needsReview = openTasks.find(task => reviews.get(task.id)?.label === 'AI: possible gap');
   const suggested = needsReview || openTasks.find(task => reportEstimateItem(task.id)?.next_step);
@@ -1619,7 +1642,10 @@ function renderTeamAiLine(tasks, reviews = recentTaskReviews()) {
   gap.hidden = !suggested;
   if (suggested) gap.dataset.teamWorkTask = String(suggested.id);
   else delete gap.dataset.teamWorkTask;
-  $('#team-ai-summary').textContent = suggested ? state + ' · ' + (needsReview ? 'Possible gap: ' : 'Suggested next step: ') + suggested.title : state;
+  const reviewReason = needsReview ? reviews.get(needsReview.id)?.reason : reportEstimateItem(suggested?.id)?.next_step;
+  line.hidden = !current || current.role === 'teacher' || !(suggested || tracking || trackingBusy);
+  $('#team-ai-title').textContent = needsReview ? 'AI flagged a possible gap' : suggested ? 'AI suggested a next step' : 'AI report tracking';
+  $('#team-ai-summary').textContent = suggested ? reviewReason || suggested.title : state;
 }
 function renderTaskAi(task, check, findings, hasWork) {
   const estimate = taskEstimate(task);
@@ -1656,7 +1682,7 @@ function renderTeamDocument() {
 }
 function renderTeamReportProgress() {
   const tracking = current?.report_tracking;
-  renderTeamAiLine(current?.tasks || []);
+  renderTeamAiLine(visibleTeamTasks(current?.tasks || []));
   const working = tracking?.items || [];
   const tasks = current?.tasks || [];
   const relevant = working.filter(item => Number.isInteger(item.percent) && tasks.some(task => task.id === item.task_id));
@@ -2023,6 +2049,13 @@ document.addEventListener('click', (event) => {
   if (direct) { openDirectMessages(Number(direct.dataset.directPeer)); return; }
   const viewToggle = event.target.closest('[data-team-view]');
   if (viewToggle) { teamView = viewToggle.dataset.teamView === 'calendar' ? teamCalendarScale : 'list'; renderTaskWeek(current?.tasks || []); return; }
+  const memberFilter = event.target.closest('[data-team-member]');
+  if (memberFilter) {
+    teamMember = memberFilter.dataset.teamMember;
+    renderTaskWeek(current?.tasks || []);
+    document.querySelector(`[data-team-member="${teamMember}"]`)?.focus({preventScroll:true});
+    return;
+  }
   const calendarScale = event.target.closest('[data-team-scale]');
   if (calendarScale) { teamCalendarScale = teamView = calendarScale.dataset.teamScale; renderTaskWeek(current?.tasks || []); return; }
   const teamWork = event.target.closest('[data-team-work-task]');

@@ -4732,3 +4732,64 @@ html[data-theme] #direct-dialog[open]:has(.direct-empty){height:min(330px,calc(1
 #direct-log li.direct-empty{margin:0}
 #view-tasks .task-card-top h3:focus-visible{outline:2px solid #816329;outline-offset:3px;border-radius:2px}
 #view-tasks .team-progress-head{margin-bottom:12px}
+
+/* Team Progress: compact workspace, one calendar surface, one contextual AI finding. */
+.app-shell.reference-layout #view-tasks .team-progress-head{margin-bottom:8px}
+#view-tasks .team-doc-strip:not([hidden]){padding:3px 0;margin-bottom:4px;min-height:42px;gap:8px}
+#view-tasks .team-doc-strip>div:first-of-type{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px}
+#view-tasks .team-doc-strip p{margin:0}
+#view-tasks .team-doc-actions :is(a,button),#view-tasks #team-ai-connect{min-height:36px;padding:4px 8px}
+#view-tasks .team-view-toolbar{margin:0 0 10px}
+#view-tasks .team-view-picker button{min-height:42px}
+#view-tasks .team-member-filter:not([hidden]){display:flex;gap:5px;align-items:center;min-width:0;max-width:100%;overflow-x:auto;padding:3px}
+#view-tasks .team-member-filter button{flex:none;min-height:34px;min-width:34px;border:1px solid #ded8c8;background:#f4f0e5;color:#453819;border-radius:100px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+#view-tasks .team-member-filter .team-filter-all{padding-inline:10px}
+#view-tasks .team-member-filter button:hover,#view-tasks .team-member-filter button[aria-pressed=true]{background:#f2e3ba;border-color:#8e6d30;color:#3c2b17}
+#view-tasks .team-member-filter button:focus-visible{outline:2px solid #76571e;outline-offset:1px}
+#view-tasks .team-ai-line:not([hidden]){margin:0 0 12px;padding:5px 8px 5px 10px;border:0;border-inline-start:2px solid #d3b372;background:#f8f1df;border-radius:0 6px 6px 0}
+#view-tasks .team-ai-line p{margin:2px 0 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#view-tasks #team-ai-gap{min-height:34px}
+html[data-theme] .app-shell.reference-layout #view-tasks .task-week{border:0!important;border-radius:0;box-shadow:none;padding:0;background:transparent!important}
+#view-tasks .task-week-head{padding:4px 0 9px;margin-block:0}
+#view-tasks #task-week-range:empty{display:none}
+#view-tasks #task-week-range,#view-tasks #team-progress-caption{margin:3px 0 0}
+#view-tasks .task-month{gap:3px}
+#view-tasks .task-month-day{min-height:52px;border-radius:4px}
+#view-tasks .task-month-day.has-tasks:not(.has-project-deadline){background:#fcfaf2}
+#view-tasks .task-month-day.has-tasks:not(.has-project-deadline):hover{background:#f9edce}
+#view-tasks .month-mobile-count{display:none}
+#view-tasks .month-deadline-label{display:flex;align-items:center;gap:4px;min-width:0}
+#view-tasks .month-deadline-flag{font-size:13px;line-height:1}
+#view-tasks .calendar-ai-note{font-size:10px}
+#view-tasks .team-list-group{border:0;border-radius:0;margin:0}
+#view-tasks .team-list-group h3{background:transparent;border-bottom:1px solid #ddd7c7;padding:9px 8px;margin:6px 0 0}
+#view-tasks .team-list-columns,#view-tasks .team-work-row.list-row{padding-inline:8px}
+#view-tasks .team-work-row.list-row{min-height:56px}
+#view-tasks .task-ai-inline:has(.task-ai-wordmark){border-inline-start:2px solid #d3b372;padding:6px 10px;background:#fbf6e8}
+@media(max-width:680px){
+ #view-tasks .task-month{gap:2px}
+ #view-tasks .task-month-day{min-height:43px;padding:3px 2px;gap:2px}
+ #view-tasks .task-month-weekday{font-size:10px}
+ #view-tasks .month-task-previews{gap:2px}
+ #view-tasks .month-task-preview i{height:3px}
+ #view-tasks .calendar-ai-note,#view-tasks .month-more,#view-tasks .month-deadline-label>span:last-child{display:none}
+ #view-tasks .month-mobile-count{display:inline;font-size:9px}
+ #view-tasks .month-deadline-label{width:max-content;padding:1px 4px}
+ #view-tasks .team-member-filter button{min-height:40px;min-width:40px}
+}
+@media(max-width:560px){
+ #view-tasks :is(.team-ai-line,.team-doc-strip):not([hidden]){grid-template-columns:auto minmax(0,1fr) auto}
+ #view-tasks :is(.team-doc-actions,#team-ai-gap){grid-column:auto;justify-self:end;justify-content:flex-end}
+ #view-tasks .team-doc-strip>div:first-of-type{display:block}
+ #view-tasks .team-doc-actions{gap:1px}
+ #view-tasks .team-doc-actions :is(a,button){padding-inline:4px;min-height:40px}
+ #view-tasks #team-ai-gap{padding-inline:4px;text-align:end}
+ #view-tasks .team-ai-line p{-webkit-line-clamp:3}
+}
+@media(max-width:600px){
+ #view-tasks .team-list-columns{display:none}
+ #view-tasks .team-work-row.list-row{min-height:64px}
+}
+
+#view-tasks .team-month-legend{display:none}
+@media(max-width:680px){#view-tasks .task-week:has(.task-month-day.has-project-deadline) .team-month-legend{display:flex;align-items:center;gap:5px;font-size:11px;margin:7px 0;color:#514135}#view-tasks .team-month-legend .project-deadline-mark{padding:0 4px}}

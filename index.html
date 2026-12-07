@@ -11,8 +11,8 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css?v=4" />
     <link rel="stylesheet" href="dashboard.css?v=28" />
-    <link rel="stylesheet" href="landing.css?v=277" />
-    <script src="app.js?v=147" defer></script>
+    <link rel="stylesheet" href="landing.css?v=278" />
+    <script src="app.js?v=148" defer></script>
   </head>
   <body>
     <svg class="icon-sprite" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -225,12 +225,12 @@
 <div id="team-calendar-screen"><div class="team-view-toolbar"><div class="team-view-picker" role="group" aria-label="Team progress view">
     <button type="button" data-team-view="calendar" aria-pressed="true"><svg class="ui-icon" aria-hidden="true"><use href="#icon-calendar"></use></svg> Calendar View</button>
     <button type="button" data-team-view="list" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-list"></use></svg> List View</button>
-  </div></div>
-  <div class="team-ai-line" id="team-ai-line" hidden><svg viewBox="0 0 24 24" class="ui-icon" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2Z"/></svg><div><strong>AI assistance</strong><p id="team-ai-summary"></p></div><button type="button" id="team-ai-gap" class="subtle-button" hidden>View suggestion →</button></div>
+  </div><div class="team-member-filter" id="team-member-filter" role="group" aria-label="Filter by teammate" hidden></div></div>
+  <div class="team-ai-line" id="team-ai-line" hidden><svg viewBox="0 0 24 24" class="ui-icon" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2Z"/></svg><div><strong id="team-ai-title">AI review</strong><p id="team-ai-summary"></p></div><button type="button" id="team-ai-gap" class="subtle-button" hidden>View task →</button></div>
   <div class="team-progress-layout">
     <section class="task-week" aria-labelledby="task-week-heading">
       <div class="task-week-head"><div><h2 id="task-week-heading" tabindex="-1">Team calendar</h2><p id="task-week-range" aria-live="polite"></p><p id="team-progress-caption"></p></div><div class="task-week-actions"><div class="team-calendar-mode" role="group" aria-label="Calendar scale"><button type="button" data-team-scale="month" aria-pressed="true">Month</button><button type="button" data-team-scale="timeline" aria-pressed="false">Week</button></div><div class="task-week-controls" role="group" aria-label="Choose month"><button type="button" data-task-week="-1" aria-label="Previous month">&lsaquo;</button><button type="button" data-task-week="0">This month</button><button type="button" data-task-week="1" aria-label="Next month">&rsaquo;</button></div></div></div>
-      <div id="task-week-grid"></div><button id="task-unscheduled" type="button" class="subtle-button" hidden></button>
+      <div id="task-week-grid"></div><p class="team-month-legend"><span class="project-deadline-mark" aria-hidden="true">&#9873;</span> Project due</p><button id="task-unscheduled" type="button" class="subtle-button" hidden></button>
     </section>
 </div></div><section id="team-task-screen" aria-labelledby="team-task-heading" hidden>
       <button id="team-task-back" class="subtle-button" type="button"><span aria-hidden="true">←</span> <span id="team-task-back-label">Back to calendar</span></button>
