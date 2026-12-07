@@ -2079,7 +2079,10 @@ def confirm_requirements(project_id: int, payload: RequirementConfirmation, requ
             if not group:
                 continue
             marks = ",".join("?" for _ in group)
-            result = db.execute(f"UPDATE requirements SET confirmed=? WHERE project_id=? AND active=1 AND id IN ({marks})",
+            # Confirming a flagged item records that a member verified it against
+            # the original brief; unconfirming keeps the flag for the next reader.
+            review_clause = ",review_status='verified'" if status else ""
+            result = db.execute(f"UPDATE requirements SET confirmed=?{review_clause} WHERE project_id=? AND active=1 AND id IN ({marks})",
                                 (int(status), project_id, *group))
             if result.rowcount != len(group):
                 raise HTTPException(409, "Some requirements changed. Reload the checklist and try again.")

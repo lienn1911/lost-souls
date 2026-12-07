@@ -925,6 +925,12 @@ class ApiFlow(unittest.TestCase):
         # A needs-review item keeps a verbatim copy's behaviour: confirmable after human check.
         solid = next(r for r in requirements if r["text"] == "Include a methods section.")
         self.assertEqual(solid["review_status"], "verified")
+        # Confirming the flagged item records the human verification.
+        ids = {r["id"]: True for r in requirements}
+        self.client.post(base + "/requirements/confirm", json={"choices": ids}).raise_for_status()
+        for row in self.client.get(base).json()["requirements"]:
+            self.assertEqual(row["review_status"], "verified", row["text"])
+            self.assertTrue(row["confirmed"])
 
     def test_choice_rule_becomes_one_requirement_and_both_options_are_not_mandatory(self):
         project_id = self.client.post("/api/projects", json={"name": "Choice rule"}).json()["id"]

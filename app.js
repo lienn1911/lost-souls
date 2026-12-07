@@ -1015,11 +1015,17 @@ function renderBrief() {
       ? requirementIcon('edit','data-edit-requirement','Correct checklist item',r.id) + requirementIcon('remove','data-remove-requirement','Remove item',r.id)
       : '';
     const match = requirementSourceMatch(r);
-    const source = r.source_quote ? '<small>' + (match ? 'Source: ' : 'Saved quote (not located): ') + escapeHtml(r.source_quote) + '</small>' : !r.source_id ? '<small>Added manually</small>' : '';
+    const reviewBadge = r.review_status === 'needs_review' ? '<span class="review-tag">Needs review</span>' : '';
+    const choiceBadge = r.choice_rule ? '<span class="choice-tag">Choice</span>' : '';
+    const source = r.source_quote
+      ? '<small>' + (match ? 'Source: ' : 'Saved quote (not located in the brief): ') + escapeHtml(r.source_quote) + '</small>'
+      : r.review_status === 'needs_review'
+        ? '<small>Quote was not found in the brief. Compare this item with the original by hand.</small>'
+        : !r.source_id ? '<small>Added manually</small>' : '';
     const sourceAction = match ? requirementIcon('source','data-brief-source','View source passage',r.id) : '';
     return '<div class="requirement-item' + (r.active ? '' : ' superseded') + '" id="' + id + '">' +
       (r.submission_logistics ? '<span class="submission-tag">Timing</span>' : '<input type="checkbox" data-confirm="' + r.id + '" ' + (effectiveRequirementState(r) ? 'checked ' : '') + (!canEdit() || !r.active ? 'disabled ' : '') + 'aria-labelledby="' + id + '-text"/>') +
-      '<div class="brief-checklist-body"><strong id="' + id + '-text">' + escapeHtml(r.text) + '</strong><details class="brief-checklist-details"' + (openDetails.has(id) ? ' open' : '') + '><summary>Details</summary>' +
+      '<div class="brief-checklist-body">' + reviewBadge + choiceBadge + '<strong id="' + id + '-text">' + escapeHtml(r.text) + '</strong><details class="brief-checklist-details"' + (openDetails.has(id) ? ' open' : '') + '><summary>Details</summary>' +
       (labels ? '<small>' + labels + '</small>' : '') + source +
       (canEdit() && r.active && r.confirmed && !r.submission_logistics && !taskUsed.has(r.id) ? '<button type="button" class="secondary-button requirement-create-task" data-requirement-task="' + r.id + '">Create task</button>' : '') +
       (sourceAction || actions ? '<div class="brief-requirement-icons">' + sourceAction + actions + '</div>' : '') + '</details></div></div>';

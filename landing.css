@@ -3912,6 +3912,11 @@ html[data-theme] .app-shell.reference-layout #view-projects button.folder-first[
 #view-brief #brief-edit[hidden],#view-brief #requirements-list .requirement-item[hidden],#view-brief #more-brief-requirements[hidden]{display:none!important}
 .app-shell.reference-layout #view-brief #requirements-list .requirement-item{padding-block:10px;align-items:start}
 #view-brief .brief-checklist-body:not(:has(details[open]))>strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#view-brief .review-tag,#view-brief .choice-tag{display:inline-block;padding:2px 7px;margin:0 6px 4px 0;border-radius:6px;font-size:11px;font-weight:700}
+#view-brief .review-tag{border:1px solid #b98a3c;color:#8a5c14;background:rgba(185,138,60,.12)}
+#view-brief .choice-tag{border:1px solid rgba(84,110,180,.45);color:#3c549c;background:rgba(84,110,180,.1)}
+html[data-theme="dark"] #view-brief .review-tag{border-color:rgba(214,170,90,.5);color:#e2b96a;background:rgba(214,170,90,.12)}
+html[data-theme="dark"] #view-brief .choice-tag{border-color:rgba(150,175,235,.45);color:#b6c8f2;background:rgba(150,175,235,.12)}
 #view-brief .brief-checklist-details>small{display:block;overflow-wrap:anywhere;margin:4px 0 7px}
 #view-brief .brief-checklist-details>button{min-height:34px;margin:0 5px 5px 0;padding-inline:8px}
 #view-brief #more-brief-requirements{margin-top:12px}
