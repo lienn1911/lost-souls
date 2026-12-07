@@ -1108,59 +1108,46 @@ body{background:var(--background)}
 [data-theme="dark"] #landing-page#landing-page .landing-header .landing-signin { background: transparent !important; color: var(--landing-ink) !important; border-color: var(--landing-ink) !important; }
 [data-theme="dark"] #landing-page#landing-page .tl-hero .landing-cta { background: var(--landing-accent) !important; border-color: var(--landing-accent) !important; color: #fff !important; }
 
-/* The direct sign-in sits in a single framed, two-panel layout. */
+/* Direct sign-in shares one unframed canvas with the Threadline character. */
 #auth-screen.tl-auth {
   min-height: 100svh;
   grid-template-rows: auto;
   align-content: center;
-  padding: clamp(14px, 3vw, 48px);
-  background: #eeedea !important;
+  padding: 0 clamp(18px, 4vw, 64px);
 }
 #auth-screen.tl-auth .tl-auth-form-side {
-  width: min(100%, 1240px);
+  width: 100%;
   margin: 0 auto;
-  padding: 16px;
+  padding: 24px 0;
   grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   gap: 0;
-  border: 1px solid #e4e2df;
-  border-radius: 30px;
-  background: #fff;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 #auth-screen.tl-auth .tl-auth-identity {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  align-self: center;
   justify-items: center;
-  gap: 10px;
   width: 100%;
   min-width: 0;
 }
-#auth-screen.tl-auth .tl-auth-art-frame {
-  position: relative;
-  width: 100%;
-  min-height: clamp(148px, 34vw, 220px);
-  overflow: hidden;
-  border-radius: 19px;
-  background: #e6dfd7;
-}
-#auth-screen.tl-auth .tl-auth-studio-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 54%;
+#auth-screen.tl-auth .tl-auth-character {
+  width: min(100%, 142px);
+  height: auto;
+  max-height: none;
 }
 #auth-screen.tl-auth .tl-auth-wordmark {
-  margin: 0;
+  margin: -6px 0 0;
   font: 800 22px/1.15 Manrope, system-ui, sans-serif;
   letter-spacing: -.035em;
 }
 #auth-screen.tl-auth .tl-auth-divider {
-  width: 100%;
+  width: min(100%, 410px);
   height: 1px;
-  margin: 14px auto 0;
-  background: #e7e5e0;
+  margin: 18px auto 0;
+  background: #d6d8d3;
 }
 #auth-screen.tl-auth .auth-card {
   align-self: center;
@@ -1218,23 +1205,20 @@ html[data-theme="dark"] #auth-screen.tl-auth #auth-form #auth-password { padding
 }
 @media (min-width: 820px) {
   #auth-screen.tl-auth .tl-auth-form-side {
-    grid-template-columns: minmax(0, 1.13fr) 1px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
     align-content: stretch;
-    min-height: clamp(570px, 80svh, 740px);
-    padding: clamp(16px, 2vw, 26px);
-    column-gap: clamp(10px, 2vw, 28px);
-    border-radius: 38px;
+    min-height: 100svh;
+    padding: 0;
+    column-gap: clamp(24px, 4vw, 64px);
   }
-  #auth-screen.tl-auth .tl-auth-identity { gap: 12px; }
-  #auth-screen.tl-auth .tl-auth-art-frame { border-radius: 25px; }
-  #auth-screen.tl-auth .tl-auth-wordmark { font-size: 27px; }
+  #auth-screen.tl-auth .tl-auth-character { width: min(100%, clamp(295px, 31vw, 450px), max(285px, 64svh)); }
+  #auth-screen.tl-auth .tl-auth-wordmark { margin-block-start: -18px; font-size: 31px; }
   #auth-screen.tl-auth .tl-auth-divider { width: 1px; height: auto; margin: 0; }
-  #auth-screen.tl-auth .auth-card { padding: clamp(18px, 3vw, 42px); }
+  #auth-screen.tl-auth .auth-card { width: min(100%, 440px); padding: 30px 0; }
 }
 @media (max-width: 819px) {
   #auth-screen.tl-auth { align-content: start; }
   #auth-screen.tl-auth .tl-auth-form-side { width: min(100%, 470px); }
-  #auth-screen.tl-auth .tl-auth-studio-art { object-position: 50% 43%; }
 }
 
 /* Dark dashboard: readable headline and a clear secondary assistant action. */
@@ -3371,6 +3355,7 @@ html[data-theme="dark"] .app-shell.reference-layout #view-overview .dashboard-ca
 html[data-theme="dark"] .tl-auth {
   color-scheme:light;
   --boundary:#8a918c;
+  --field:var(--background);
   --danger:#9d2924;
 }
 html[data-theme="dark"] .tl-auth .auth-card .auth-tabs{background:var(--raised)}
