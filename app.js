@@ -83,7 +83,7 @@ function setAuthMode(mode) {
   const signup = mode === 'register';
   $('#auth-to-register').hidden = signup;
   $('#auth-to-login').hidden = !signup;
-  $('#auth-heading').textContent = signup ? 'Create your Threadline account' : 'Sign in to Threadline';
+  $('#auth-heading').textContent = signup ? 'Create your account' : 'Sign in';
   $('#auth-name-wrap').hidden = !signup;
   $('#auth-password').autocomplete = signup ? 'new-password' : 'current-password';
   setAuthPasswordVisibility(false);

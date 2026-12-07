@@ -11,8 +11,8 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css?v=4" />
     <link rel="stylesheet" href="dashboard.css?v=25" />
-    <link rel="stylesheet" href="landing.css?v=224" />
-    <script src="app.js?v=102" defer></script>
+    <link rel="stylesheet" href="landing.css?v=225" />
+    <script src="app.js?v=103" defer></script>
   </head>
   <body>
     <svg class="icon-sprite" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -38,9 +38,13 @@
     </svg>
     <div id="auth-screen" class="auth-screen tl-auth" hidden>
       <div class="tl-auth-form-side">
-        <img class="tl-auth-character" src="/artwork/threadline-signin.png?v=2" width="300" height="300" alt="" decoding="async">
+        <div class="tl-auth-identity">
+          <img class="tl-auth-character" src="/artwork/threadline-signin.png?v=2" width="300" height="300" alt="" decoding="async">
+          <h1 class="tl-auth-wordmark">Threadline</h1>
+        </div>
+        <span class="tl-auth-divider" aria-hidden="true"></span>
         <section class="auth-card" aria-labelledby="auth-heading">
-          <h2 id="auth-heading" tabindex="-1">Sign in to Threadline</h2>
+          <h2 id="auth-heading" tabindex="-1">Sign in</h2>
           <p id="invite-banner" class="auth-invite-note" role="status" hidden>You were invited to a project. Sign in or create an account to join.</p>
           <form id="auth-form">
             <label id="auth-name-wrap" hidden>Your name<input name="name" autocomplete="name"></label>
