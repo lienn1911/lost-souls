@@ -1246,9 +1246,7 @@ class AssistantResponse(unittest.TestCase):
 
         request = server.Request({"type": "http", "headers": [], "method": "POST", "path": "/api/projects/1/assistant"})
         with patch.object(server, "get_project", return_value=project), patch.object(server, "ilmu", reply):
-            with self.assertRaises(StopIteration) as completed:
-                server.ask_project_assistant(1, server.AssistantQuestion(question="What is the progress?"), request, "test-session").send(None)
-            result = completed.exception.value
+            result = asyncio.run(server.ask_project_assistant(1, server.AssistantQuestion(question="What is the progress?"), request, "test-session"))
         self.assertEqual(result["references"], [{"type": "task", "id": 7, "label": "Shared milestone"}])
         self.assertEqual(captured[0]["facts"]["requirements"], [])
         self.assertEqual(captured[0]["facts"]["open_issues"], [])
@@ -1258,9 +1256,44 @@ class AssistantResponse(unittest.TestCase):
             return {"answer": "No problem is recorded.", "references": []}
 
         with patch.object(server, "get_project", return_value=project), patch.object(server, "ilmu", no_references):
-            with self.assertRaises(StopIteration) as completed:
-                server.ask_project_assistant(1, server.AssistantQuestion(question="Any problems?"), request, "test-session").send(None)
-        self.assertEqual(completed.exception.value["references"], [{"type": "tasks", "id": 0, "label": "Team progress"}])
+            result = asyncio.run(server.ask_project_assistant(1, server.AssistantQuestion(question="Any problems?"), request, "test-session"))
+        self.assertEqual(result["references"], [{"type": "tasks", "id": 0, "label": "Team progress"}])
+
+
+    def test_assistant_returns_friendly_replies_instead_of_provider_errors(self):
+        project = {"name":"Example", "course":"", "deadline":"", "role":"member", "tasks":[], "requirements":[]}
+        request = server.Request({"type":"http","headers":[],"method":"POST","path":"/api/projects/1/assistant"})
+        samples = [
+            ({"can_answer":False,"answer":"internal error 105"},"needs_context"),
+            ({"answer":"Error 105: private trace"},"unavailable"),
+            ({"answer":" "},"unavailable"),
+            (server.HTTPException(429,"internal limit"),"busy"),
+            (server.HTTPException(504,"private trace"),"timeout"),
+            (server.HTTPException(502,"private trace 105"),"unavailable"),
+            (TimeoutError(),"timeout"),
+        ]
+        for sample, state in samples:
+            async def model(*args):
+                if isinstance(sample, Exception):
+                    raise sample
+                return sample
+            with self.subTest(state=state,sample=sample):
+                with patch.object(server,"get_project",return_value=project),patch.object(server,"ilmu",model):
+                    result = asyncio.run(server.ask_project_assistant(1,server.AssistantQuestion(question="这个项目的进度？"),request,"test-session"))
+                self.assertEqual(result["state"],state)
+                self.assertEqual(result["references"],[])
+                self.assertNotIn("105",result["answer"])
+                self.assertNotIn("private",result["answer"])
+                self.assertRegex(result["answer"],r"[\u3400-\u9fff]")
+
+    def test_assistant_ignores_malformed_reference_objects(self):
+        project = {"name":"Example", "course":"", "deadline":"", "role":"member", "tasks":[], "requirements":[]}
+        request = server.Request({"type":"http","headers":[],"method":"POST","path":"/api/projects/1/assistant"})
+        async def model(*args):
+            return {"answer":"There are no tasks.", "references":[{"type":[],"id":0}]}
+        with patch.object(server,"get_project",return_value=project),patch.object(server,"ilmu",model):
+            result = asyncio.run(server.ask_project_assistant(1,server.AssistantQuestion(question="Which tasks are open?"),request,"test-session"))
+        self.assertEqual(result["references"],[{"type":"tasks","id":0,"label":"Team progress"}])
 
 
 @unittest.skipUnless(LIVE_TEST_DATABASE_URL, "THREADLINE_TEST_DATABASE_URL not set; live PostgreSQL validation pending")

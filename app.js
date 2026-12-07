@@ -434,6 +434,7 @@ function syncAssistantProject() {
   const readyProjectId = current?.id ?? null;
   if (assistantProjectId === readyProjectId) return;
   assistantProjectId = readyProjectId;
+  assistantAbort?.abort();
   assistantRequest++;
   $('#assistant-question').disabled = !current;
   $('#assistant-send').disabled = !current;
@@ -477,32 +478,57 @@ function addAssistantMessage(content, sender, references = [], bullets = []) {
   message.scrollIntoView({block:'end'});
   return message;
 }
+function assistantErrorCopy(error, question) {
+  const chinese = /[\u3400-\u9fff]/.test(question);
+  let copy;
+  if (error.status === 401) copy = ['Your session ended. Sign in again to ask about this project.', '登录已过期。重新登录后就能继续提问。'];
+  else if ([403,404].includes(error.status)) copy = ['I can’t open that project right now. Reopen it and try again.', '我现在打不开这个项目。请重新打开项目再试。'];
+  else if (error.status === 429) copy = ['Too many requests. Wait a little before sending your question again.', '现在请求有点多，等一下再发送就好。'];
+  else if (error.name === 'AbortError' || error.status === 504) copy = ['I took too long to answer. Your question is still here, so you can send it again.', '这次回答等太久了。问题还在输入框里，你可以再发一次。'];
+  else copy = ['I couldn’t answer just now. Your question is still here, so you can send it again.', '我刚刚没能回答。问题还在输入框里，你可以再发一次。'];
+  return copy[+chinese];
+}
+let assistantAbort = null;
 async function askAssistant(question) {
-  const projectId = currentId;
-  if (!projectId || !question.trim()) return;
+  const projectId = currentId, text = question.trim(), input = $('#assistant-question');
+  if (!projectId || !text || input.disabled) return;
+  if ([...text].length < 2) {
+    input.setCustomValidity('Ask a question about this project.');
+    input.reportValidity();
+    input.setCustomValidity('');
+    return;
+  }
   const requestId = ++assistantRequest;
-  addAssistantMessage(question.trim(), 'user');
-  const pending = addAssistantMessage('Checking this project…', 'assistant');
-  $('#assistant-question').value = '';
-  $('#assistant-question').disabled = true;
+  const controller = new AbortController();
+  assistantAbort = controller;
+  const timer = setTimeout(() => controller.abort(), 26000);
+  const active = () => requestId === assistantRequest && projectId === currentId;
+  addAssistantMessage(text, 'user');
+  const pending = addAssistantMessage(/[\u3400-\u9fff]/.test(text) ? '正在查看项目…' : 'Checking this project…', 'assistant');
+  input.value = '';
+  input.disabled = true;
   $('#assistant-send').disabled = true;
-  document.querySelectorAll('[data-assistant-question]').forEach((button) => { button.disabled = true; });
+  document.querySelectorAll('[data-assistant-question]').forEach(button => { button.disabled = true; });
   try {
-    const result = await api(`/projects/${projectId}/assistant`, {method:'POST', body:json({question:question.trim()})});
-    if (requestId !== assistantRequest || projectId !== currentId) return;
+    const result = await api(`/projects/${projectId}/assistant`, {method:'POST',body:json({question:text}),signal:controller.signal});
+    if (!active()) return;
+    if (typeof result?.answer !== 'string' || !result.answer.trim()) throw new Error('Empty reply');
     pending.remove();
-    addAssistantMessage(result.answer, 'assistant', result.references || [], result.bullets);
+    if (['unavailable','timeout','busy'].includes(result.state)) input.value = text;
+    addAssistantMessage(result.answer, 'assistant', Array.isArray(result.references) ? result.references : [], result.bullets);
   } catch (error) {
-    if (requestId !== assistantRequest || projectId !== currentId) return;
+    if (!active()) return;
     pending.remove();
-    const message = error.message.includes('ILMU_API_KEY') ? 'The assistant is not connected to ILMUcode yet.' : error.message === 'Not Found' ? 'The assistant needs the latest server version. Restart the local app or wait for deployment.' : error.message;
-    addAssistantMessage(message, 'assistant');
+    input.value = text;
+    addAssistantMessage(assistantErrorCopy(error,text), 'assistant');
   } finally {
-    if (requestId === assistantRequest && projectId === currentId) {
-      $('#assistant-question').disabled = false;
+    clearTimeout(timer);
+    if (assistantAbort === controller) assistantAbort = null;
+    if (active()) {
+      input.disabled = false;
       $('#assistant-send').disabled = false;
-      document.querySelectorAll('[data-assistant-question]').forEach((button) => { button.disabled = false; });
-      $('#assistant-question').focus();
+      document.querySelectorAll('[data-assistant-question]').forEach(button => { button.disabled = false; });
+      if (!$('#assistant-panel').hidden) input.focus();
     }
   }
 }
@@ -513,10 +539,8 @@ function openAssistantReference(type, id) {
   } else if (type === 'task' || type === 'issue') {
     const taskId = type === 'issue' ? current?.issues?.find((issue) => issue.id === id)?.task_id : id;
     if (!taskId) return;
-    $('#task-search').value = '';
-    renderTasks();
     navigate('tasks');
-    targetId = `task-${taskId}`;
+    openTeamTask(taskId);
   } else if (type === 'requirement') {
     navigate('brief');
     revealBriefRequirement(id);
