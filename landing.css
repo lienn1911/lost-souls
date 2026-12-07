@@ -2429,7 +2429,7 @@ html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:is(:hover,
 }
 
 /* Threadline palette: white, graphite and a restrained yellow accent. */
-html[data-theme="dark"] .app-shell.reference-layout {
+html[data-theme="dark"] :is(.app-shell.reference-layout,.tl-auth) {
   --palette-midnight:#242424;--palette-navy:#393939;--palette-steel:#777771;
   --palette-powder:#c8c8c2;--palette-ice:#f3f3ef;
   --background:#fafaf8;--surface:#ffffff;--raised:#f1f1ed;--field:#ffffff;
@@ -2918,8 +2918,8 @@ html[data-theme="dark"] #view-activity .project-activity-list strong{color:#242a
 
 @media(max-width:600px){#view-tasks .team-workbench{padding:14px}#view-tasks .team-workbench-head{align-items:stretch;flex-direction:column}#view-tasks .team-workbench-head button{align-self:flex-start}#view-tasks .task-attention-row{grid-template-columns:minmax(0,1fr) 16px}#view-tasks .task-attention-reasons{grid-column:1;grid-row:2;justify-content:flex-start}#view-tasks .task-attention-row>span:last-child{grid-column:2;grid-row:1 / span 2}#view-tasks .task-list-heading{align-items:flex-start;flex-direction:column}}
 
-/* Warm paper, with muted colour limited to the folder tabs and unread count. */
-html[data-theme="dark"] .app-shell.reference-layout {
+/* Warm paper, with muted colour limited to secondary accents. */
+html[data-theme="dark"] :is(.app-shell.reference-layout,.tl-auth) {
   --accent:#353b38;
   --accent-hover:#262b28;
   --on-accent:#fff;
@@ -3289,5 +3289,27 @@ html[data-theme="dark"] .app-shell.reference-layout #view-overview .dashboard-ca
 
 /* The existing sign-in screen is the public entry point. */
 .tl-auth .tl-auth-brand{cursor:default}
-.tl-auth .auth-invite-note{margin:0 0 14px;padding:8px 10px;border-inline-start:3px solid #6c85a7;background:#eef4fd;color:#243d5c;font-size:.875rem;line-height:1.4}
+.tl-auth .auth-invite-note{margin:0 0 14px;padding:8px 10px;border-inline-start:3px solid var(--tl-gold-edge);background:var(--tl-gold-tint);font-size:.875rem;line-height:1.4}
 .tl-auth .auth-invite-note[hidden]{display:none}
+
+/* Sign-in uses the workspace's paper and graphite, with warm gold only as a detail. */
+html[data-theme="dark"] .tl-auth {
+  color-scheme:light;
+  --boundary:#8a918c;
+  --danger:#9d2924;
+}
+html[data-theme="dark"] .tl-auth .auth-card .auth-tabs{background:var(--raised)}
+html[data-theme="dark"] .tl-auth .auth-card .auth-tabs button.active{
+  background:var(--surface)!important;
+  box-shadow:0 0 0 1px var(--separator),inset 0 -2px var(--tl-gold-edge);
+}
+.tl-auth .auth-google-divider{color:var(--muted)}
+.tl-auth .auth-google-divider::before,.tl-auth .auth-google-divider::after{background:var(--separator)}
+.tl-auth .auth-google-button{background:var(--surface);border-color:var(--boundary)}
+.tl-auth .auth-google-button:not([aria-disabled="true"]):hover{background:var(--raised)}
+.tl-auth .tl-auth-character{filter:hue-rotate(-18deg) saturate(.42)}
+.tl-auth .auth-card input:is(:autofill,:-webkit-autofill){
+  box-shadow:inset 0 0 0 100px var(--field);
+  -webkit-text-fill-color:var(--text);
+  caret-color:var(--text);
+}
