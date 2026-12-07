@@ -1217,14 +1217,14 @@ html[data-theme="dark"] #auth-screen.tl-auth #auth-form #auth-password { padding
     padding: 0;
     column-gap: 0;
   }
-  #auth-screen.tl-auth .tl-auth-character { width: min(100%, clamp(285px, 34vw, 510px), 67svh); }
+  #auth-screen.tl-auth .tl-auth-character { width: min(100%, clamp(295px, 31vw, 450px), max(285px, 64svh)); }
   #auth-screen.tl-auth .tl-auth-wordmark { margin-block-start: -18px; font-size: 31px; }
   #auth-screen.tl-auth .tl-auth-divider { width: 1px; height: auto; margin: 0; }
-  #auth-screen.tl-auth .auth-card { width: min(calc(100% - clamp(40px, 6vw, 96px)), 640px); padding: clamp(18px, 4svh, 32px) 0; }
+  #auth-screen.tl-auth .auth-card { width: min(calc(100% - clamp(32px, 5vw, 72px)), 440px); padding: 30px 0; }
 }
 @media (max-width: 819px) {
   #auth-screen.tl-auth { align-content: start; }
-  #auth-screen.tl-auth .tl-auth-form-side { width: min(100%, 580px); }
+  #auth-screen.tl-auth .tl-auth-form-side { width: min(100%, 470px); }
   #auth-screen.tl-auth .auth-card { width: min(calc(100% - 32px), 480px); }
 }
 
