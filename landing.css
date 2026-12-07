@@ -4438,11 +4438,6 @@ html[data-theme] .app-shell.reference-layout #view-people .project-people-list l
 #view-tasks .task-month-day small{font-size:10px;font-weight:700;background:#ece7db;color:#3e3527;padding:1px 4px;border-radius:4px}
 #view-tasks .task-month-day:is(:hover,[aria-pressed=true]){background:#fff3cc;color:#322821;border-color:#b59953}
 #view-tasks .task-month-day[aria-current=date]>span{font-weight:800;text-decoration:underline;text-underline-offset:4px}
-#view-tasks .task-day-agenda{margin-top:16px;display:grid;gap:8px}
-#view-tasks .task-day-agenda h3,#view-tasks .task-day-agenda p{margin:0;font-size:13px}
-#view-tasks .task-day-agenda .team-calendar-task{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,140px);align-items:center;gap:12px;background:transparent;color:inherit;border-color:var(--separator,#ddd8cf);min-height:48px}
-#view-tasks .task-day-agenda .team-calendar-task:hover{border-color:#b59953}
-#view-tasks .team-calendar-task>span:first-child{display:grid;gap:2px}
 #view-tasks .month-task-progress{min-width:0;display:grid;gap:4px}
 #view-tasks .month-task-progress progress{width:100%;height:6px;accent-color:#9a732c}
 #view-tasks .task-stage-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
@@ -4473,7 +4468,7 @@ html[data-theme] .app-shell.reference-layout #view-people .project-people-list l
 @media(max-width:520px){
  #view-tasks .task-month-day{position:relative;justify-content:center;padding:4px;align-items:start;min-height:42px}
  #view-tasks .task-month-day small{position:absolute;bottom:4px;line-height:1.05}
- #view-tasks .task-day-agenda .team-calendar-task{grid-template-columns:minmax(0,1fr) minmax(65px,90px)}
+
 }
 #view-tasks .task-work:has(.task-visible-progress){display:block!important}
 #view-tasks .task-visible-progress{max-width:190px;margin-top:8px}
@@ -4486,5 +4481,34 @@ html[data-theme] .app-shell.reference-layout #view-people .project-people-list l
  .app-shell.reference-layout #view-tasks #task-list .task-card .task-card-body{justify-content:flex-start;margin:0}
  .app-shell.reference-layout #view-tasks #task-list .task-card .task-card-top h3{overflow-wrap:break-word}
 }
-#view-tasks .task-calendar-task:focus-visible,#view-tasks :is(.task-month-day,.task-teammate,.task-edit-disclosure>summary):focus-visible{outline:2px solid #816329;outline-offset:2px}
+#view-tasks :is(.task-month-day,.task-teammate,.task-edit-disclosure>summary):focus-visible{outline:2px solid #816329;outline-offset:2px}
 #view-tasks .task-card .task-card-body .due-pill{padding-inline:0}
+
+/* Keep the month scannable; the date/teammate opens a separate task view. */
+#view-tasks :is(#team-calendar-screen,#team-task-screen)[hidden]{display:none!important}
+#view-tasks .task-month-day{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;padding:4px 8px 8px;min-height:56px;text-align:start}
+#view-tasks .task-month-day.has-tasks{background:#fbf7ea;border-color:#dfd1ae;color:#322821}
+#view-tasks .task-month-day.has-tasks:hover{background:#fff3cc;border-color:#b59953}
+#view-tasks .task-month-day.is-empty{cursor:default}
+#view-tasks .task-month-day.is-empty:hover{background:transparent;color:inherit;border-color:var(--separator,#ddd8cf)}
+#view-tasks .month-day-number{display:flex;justify-content:space-between;align-items:center;min-height:16px}
+#view-tasks .month-day-number small{position:static;background:transparent;color:inherit;padding:0;font-variant-numeric:tabular-nums}
+#view-tasks .month-task-previews{display:grid;gap:4px}
+#view-tasks .month-task-preview{min-width:0;display:grid;gap:2px}
+#view-tasks .month-task-preview>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+#view-tasks .month-task-preview i{display:block;height:4px;border-radius:2px;overflow:hidden;background:#ddd9d0}
+#view-tasks .month-task-preview .month-preview-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:transparent}
+#view-tasks .month-preview-stages b{background:#ddd9d0}
+#view-tasks .month-preview-stages .filled,#view-tasks .month-preview-estimate b{background:#97722b}
+#view-tasks .month-preview-stages.is-blocked .filled{background:#a36349}
+#view-tasks .month-preview-estimate b{display:block;height:100%}
+#view-tasks #team-task-back,#view-tasks #task-unscheduled{min-height:40px}
+#view-tasks #team-task-heading{margin:8px 0 16px;font-size:1rem;outline:none}
+#view-tasks #team-task-heading:focus-visible{outline:2px solid #816329;outline-offset:4px}
+@media(max-width:680px){
+ #view-tasks .task-month-day{min-height:44px;padding:4px}
+ #view-tasks .month-task-preview>span{display:none}
+ #view-tasks .month-task-previews{gap:3px}
+ #view-tasks .month-task-preview{gap:0}
+ #view-tasks .month-task-preview i{height:3px}
+}
