@@ -704,3 +704,10 @@
 
 /* Course portal submission stays outside the Final check workspace. */
 .submission-shell[hidden]{display:none!important}
+
+/* The feature directory is optional, separate from the first-run path. */
+.threadline-tour #tour-feature-toggle{display:block;text-align:left}
+.threadline-tour #tour-feature-list:not([hidden]){display:grid;gap:4px;max-height:min(42dvh,300px);overflow:auto;margin-top:4px;padding:2px 4px 4px}
+.threadline-tour #tour-feature-list button{font:inherit;font-size:.85rem;text-align:left;padding:7px 9px;min-height:38px;cursor:pointer;background:#fffcf0;color:#43351c;border:1px solid #e4d6ad;border-radius:6px}
+.threadline-tour #tour-feature-list button:hover{background:#f6e8bb}
+.threadline-tour #tour-feature-list button:focus-visible{outline-offset:-2px}

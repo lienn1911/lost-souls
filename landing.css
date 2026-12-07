@@ -4819,3 +4819,9 @@ html[data-theme] .app-shell.reference-layout #view-tasks .task-week{border:0!imp
  #view-tasks #team-ai-gap{width:34px;min-height:44px}
  #view-tasks .task-week-actions .task-week-controls button{min-height:40px;min-width:40px}
 }
+
+/* AI findings live on the task, with a small calendar cue. */
+#view-tasks .month-ai-indicator{color:#7a5214;font-size:12px;line-height:1}
+#view-tasks .task-week:has(#task-week-grid .month-ai-indicator) .team-month-legend{display:flex;flex-wrap:wrap;align-items:center;gap:5px 14px;font-size:11px;margin:7px 0;color:#514135}
+#view-tasks .month-ai-legend{display:inline-flex;align-items:center;gap:4px}
+#view-tasks .month-ai-legend[hidden],#view-tasks .month-due-legend[hidden]{display:none!important}

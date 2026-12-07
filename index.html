@@ -10,9 +10,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css?v=4" />
-    <link rel="stylesheet" href="dashboard.css?v=28" />
-    <link rel="stylesheet" href="landing.css?v=279" />
-    <script src="app.js?v=150" defer></script>
+    <link rel="stylesheet" href="dashboard.css?v=29" />
+    <link rel="stylesheet" href="landing.css?v=280" />
+    <script src="app.js?v=151" defer></script>
   </head>
   <body>
     <svg class="icon-sprite" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -226,11 +226,10 @@
     <button type="button" data-team-view="calendar" aria-pressed="true"><svg class="ui-icon" aria-hidden="true"><use href="#icon-calendar"></use></svg> Calendar View</button>
     <button type="button" data-team-view="list" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-list"></use></svg> List View</button>
   </div><div class="team-member-filter" id="team-member-filter" role="group" aria-label="Filter by teammate" hidden></div></div>
-  <div class="team-ai-line" id="team-ai-line" hidden><svg viewBox="0 0 24 24" class="ui-icon" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2Z"/></svg><div><strong id="team-ai-title">AI review</strong><p id="team-ai-summary"></p></div><button type="button" id="team-ai-gap" aria-label="Open task with AI suggestion" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
   <div class="team-progress-layout">
     <section class="task-week" aria-labelledby="task-week-heading">
       <div class="task-week-head"><div><h2 id="task-week-heading" tabindex="-1">Team calendar</h2><p id="task-week-range" aria-live="polite"></p><p id="team-progress-caption"></p></div><div class="task-week-actions"><div class="team-calendar-mode" role="group" aria-label="Calendar scale"><button type="button" data-team-scale="month" aria-pressed="true">Month</button><button type="button" data-team-scale="timeline" aria-pressed="false">Week</button></div><div class="task-week-controls" role="group" aria-label="Navigate calendar"><button type="button" data-task-week="-1" aria-label="Previous month"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button type="button" data-task-week="0" aria-label="Return to this month">Today</button><button type="button" data-task-week="1" aria-label="Next month"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></div></div>
-      <div id="task-week-grid"></div><p class="team-month-legend"><span class="project-deadline-mark" aria-hidden="true">&#9873;</span> Project due</p><button id="task-unscheduled" type="button" class="subtle-button" hidden></button>
+      <div id="task-week-grid"></div><p class="team-month-legend"><span class="month-due-legend" hidden><span class="project-deadline-mark" aria-hidden="true">&#9873;</span> Project due</span><span class="month-ai-legend" hidden><span class="month-ai-indicator" aria-hidden="true">&#10022;</span> AI suggestion</span></p><button id="task-unscheduled" type="button" class="subtle-button" hidden></button>
     </section>
 </div></div><section id="team-task-screen" aria-labelledby="team-task-heading" hidden>
       <button id="team-task-back" class="subtle-button" type="button"><span aria-hidden="true">←</span> <span id="team-task-back-label">Back to calendar</span></button>
@@ -306,9 +305,11 @@
     <dialog id="threadline-tour" class="threadline-tour" aria-labelledby="tour-title" aria-describedby="tour-copy">
   <div class="tour-spotlight" aria-hidden="true" hidden></div>
   <div class="tour-top"><span id="tour-count" aria-live="polite"></span><button type="button" class="tour-link" id="tour-skip">Skip tour</button></div>
-  <div class="tour-meter" aria-hidden="true"><span id="tour-fill"></span></div>
+  <div class="tour-meter" id="tour-meter" aria-hidden="true"><span id="tour-fill"></span></div>
   <h2 id="tour-title" tabindex="-1"></h2>
   <p id="tour-copy"></p>
+  <button type="button" class="tour-link" id="tour-feature-toggle" aria-controls="tour-feature-list" aria-expanded="false">All features</button>
+  <div id="tour-feature-list" aria-label="Feature guide" hidden></div>
   <button type="button" class="tour-link tour-open" id="tour-open"></button>
   <div class="tour-controls"><button type="button" class="secondary-button" id="tour-back">Back</button><button type="button" class="primary-button" id="tour-next">Next</button></div>
 </dialog>

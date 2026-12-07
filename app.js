@@ -1237,6 +1237,9 @@ function recentTaskReviews() {
   }
   return entries;
 }
+function taskHasAiSuggestion(task, review) {
+  return task.status !== 'Submitted' && (review?.label === 'AI: possible gap' || Boolean(reportEstimateItem(task.id)?.next_step));
+}
 function calendarTaskBar(task, review) {
   const estimate = taskEstimate(task);
   const stage = task.status === 'Submitted' ? 3 : task.status === 'Not started' ? 0 : 2;
@@ -1255,7 +1258,7 @@ function teamWorkRow(task, review, dueIndex = null) {
     ${dueIndex === null ? `<span class="team-row-owner"><span class="task-teammate-avatar" aria-hidden="true">${escapeHtml(initials)}</span><small>${escapeHtml(owner)}</small></span>` : ''}
     ${dueIndex !== null ? `<span class="timeline-rail" aria-hidden="true">${Array.from({length:7},(_,i) => `<i>${dueIndex === i ? '<b></b>' : ''}</i>`).join('')}</span>` : ''}
     <span class="team-work-date">${escapeHtml(formatDate(task.due))}${estimate !== null ? `<small>${escapeHtml(task.status)}</small>` : ''}</span>
-    <span class="team-work-progress">${taskProgress(task)}${review ? `<small class="team-work-ai" title="${escapeHtml(review.reason || review.label)}">${escapeHtml(review.label)}</small>` : ''}</span>
+    <span class="team-work-progress">${taskProgress(task)}${taskHasAiSuggestion(task,review) ? '<small class="team-work-ai">AI suggestion</small>' : review ? `<small class="team-work-ai">${escapeHtml(review.label)}</small>` : ''}</span>
   </button>`;
 }
 function renderTeamTimeline(tasks, reference, reviews) {
@@ -1313,11 +1316,12 @@ function renderTaskWeek(tasks) {
   tasks = visibleTeamTasks(tasks);
   const reference = new Date(today + 'T12:00:00');
   const reviews = recentTaskReviews();
-  renderTeamAiLine(tasks,reviews);
+
 
   for (const button of document.querySelectorAll('[data-team-view]')) button.setAttribute('aria-pressed',String((teamView === 'list' ? 'list' : 'calendar') === button.dataset.teamView));
   for (const button of document.querySelectorAll('[data-team-scale]')) button.setAttribute('aria-pressed', String(teamCalendarScale === button.dataset.teamScale));
   $('.team-calendar-mode').hidden = teamView === 'list';
+  $('.month-due-legend').hidden = $('.month-ai-legend').hidden = true;
   $('#team-task-back-label').textContent = teamView === 'list' ? 'Back to list' : 'Back to calendar';
   $('#task-week-heading').textContent = teamView === 'list' ? 'Task list' : 'Team calendar';
   $('.task-week-controls').hidden = teamView === 'list';
@@ -1348,16 +1352,19 @@ function renderTaskWeek(tasks) {
   $('#task-week-grid').innerHTML = '<div class="task-month">' + dayHeaders + '<span aria-hidden="true"></span>'.repeat(pad) +
     Array.from({length:count}, (_,i) => {
       const key = prefix + String(i+1).padStart(2,'0');
-      const priority = task => reviews.get(task.id)?.label === 'AI: possible gap' && task.status !== 'Submitted' ? 0 : task.status === 'Blocked' ? 1 : 2;
+      const priority = task => taskHasAiSuggestion(task,reviews.get(task.id)) ? 0 : task.status === 'Blocked' ? 1 : 2;
       const entries = (byDate.get(key) || []).sort((a,b) => priority(a) - priority(b));
       const projectDue = key === current?.deadline;
-      const label = formatDate(key) + (projectDue ? ', project deadline' : '') + ', ' + entries.length + (entries.length === 1 ? ' task' : ' tasks');
+      const hasSuggestion = entries.some(task => taskHasAiSuggestion(task,reviews.get(task.id)));
+      const label = formatDate(key) + (projectDue ? ', project deadline' : '') + ', ' + entries.length + (entries.length === 1 ? ' task' : ' tasks') + (hasSuggestion ? ', AI suggestion available' : '');
       const attrs = key === today ? 'aria-current="date"' : '';
       if (!entries.length && !projectDue) return `<div class="task-month-day is-empty" ${attrs} aria-label="${escapeHtml(label)}"><span class="month-day-number">${i+1}</span></div>`;
       const limit = projectDue ? 1 : 2;
       const titleList = entries.slice(0,limit).map(task => task.title + ', ' + (taskEstimate(task) === null ? task.status : 'AI estimate ' + taskEstimate(task) + '%') + (reviews.get(task.id) ? ', ' + reviews.get(task.id).label : '')).join('; ');
-      return `<button type="button" class="task-month-day has-tasks${projectDue ? ' has-project-deadline' : ''}" data-task-calendar-date="${key}" ${attrs} aria-label="${escapeHtml(label + (titleList ? ' — ' + titleList : ''))}"><span class="month-day-number">${i+1}${entries.length > limit ? '<small class="month-more">+'+(entries.length-limit)+'</small>' : ''}${entries.length ? '<small class="month-mobile-count" aria-hidden="true">'+entries.length+'</small>' : ''}</span><span class="month-task-previews">${projectDue ? '<span class="project-deadline-mark month-deadline-label"><span class="month-deadline-flag" aria-hidden="true">&#9873;</span><span>Project due</span></span>' : ''}${entries.slice(0,limit).map(task => calendarTaskBar(task,reviews.get(task.id))).join('')}</span></button>`;
+      return `<button type="button" class="task-month-day has-tasks${projectDue ? ' has-project-deadline' : ''}" data-task-calendar-date="${key}" ${attrs} aria-label="${escapeHtml(label + (titleList ? ' — ' + titleList : ''))}"><span class="month-day-number">${i+1}${hasSuggestion ? '<span class="month-ai-indicator" aria-hidden="true">&#10022;</span>' : ''}${entries.length > limit ? '<small class="month-more">+'+(entries.length-limit)+'</small>' : ''}${entries.length ? '<small class="month-mobile-count" aria-hidden="true">'+entries.length+'</small>' : ''}</span><span class="month-task-previews">${projectDue ? '<span class="project-deadline-mark month-deadline-label"><span class="month-deadline-flag" aria-hidden="true">&#9873;</span><span>Project due</span></span>' : ''}${entries.slice(0,limit).map(task => calendarTaskBar(task,reviews.get(task.id))).join('')}</span></button>`;
     }).join('') + '</div>';
+  $('.month-due-legend').hidden = !$('#task-week-grid .has-project-deadline');
+  $('.month-ai-legend').hidden = !$('#task-week-grid .month-ai-indicator');
 
 }
 let showUndatedTasks = false, selectedTaskProject = null;
@@ -1626,30 +1633,6 @@ function reportEstimateItem(taskId) {
   const item = tracking.items?.find(match => match.task_id === taskId);
   return Number.isInteger(item?.percent) && item.percent >= 0 && item.percent <= 100 ? item : null;
 }
-function renderTeamAiLine(tasks, reviews = recentTaskReviews()) {
-  const tracking = current?.report_tracking;
-  const gap = $('#team-ai-gap'), line = $('#team-ai-line');
-  const openTasks = tasks.filter(task => task.status !== 'Submitted');
-  const needsReview = openTasks.find(task => reviews.get(task.id)?.label === 'AI: possible gap');
-  const suggested = needsReview || openTasks.find(task => reportEstimateItem(task.id)?.next_step);
-  const estimates = openTasks.filter(task => taskEstimate(task) !== null).length;
-  const state = trackingBusy ? 'Checking the linked Doc…' :
-    ['unavailable','unreadable'].includes(tracking?.status) ? 'Could not read the linked Doc.' :
-    tracking?.status === 'partial' ? `Linked Doc only partly readable · ${estimates} task estimates` :
-    tracking?.checked_at ? `Linked Doc checked · ${estimates} task estimates` :
-    tracking ? 'Linked Doc connected. Waiting for the first check.' :
-    'Saved task updates are checked automatically.';
-  gap.hidden = !suggested;
-  if (suggested) {
-    gap.dataset.teamWorkTask = String(suggested.id);
-    gap.setAttribute('aria-label', 'Review AI suggestion for ' + suggested.title);
-  }
-  else delete gap.dataset.teamWorkTask;
-  const reviewReason = needsReview ? reviews.get(needsReview.id)?.reason : reportEstimateItem(suggested?.id)?.next_step;
-  line.hidden = !current || current.role === 'teacher' || !(suggested || tracking || trackingBusy);
-  $('#team-ai-title').textContent = needsReview ? 'AI: Something may be missing' : suggested ? 'AI: Suggested next step' : 'AI progress from your report';
-  $('#team-ai-summary').textContent = suggested ? reviewReason || suggested.title : state;
-}
 function renderTaskAi(task, check, findings, hasWork) {
   const estimate = taskEstimate(task);
   const item = estimate !== null ? reportEstimateItem(task.id) : null;
@@ -1685,7 +1668,7 @@ function renderTeamDocument() {
 }
 function renderTeamReportProgress() {
   const tracking = current?.report_tracking;
-  renderTeamAiLine(visibleTeamTasks(current?.tasks || []));
+
   const working = tracking?.items || [];
   const tasks = current?.tasks || [];
   const relevant = working.filter(item => Number.isInteger(item.percent) && tasks.some(task => task.id === item.task_id));
@@ -2063,7 +2046,7 @@ document.addEventListener('click', (event) => {
   const calendarScale = event.target.closest('[data-team-scale]');
   if (calendarScale) { teamCalendarScale = teamView = calendarScale.dataset.teamScale; renderTaskWeek(current?.tasks || []); return; }
   const teamWork = event.target.closest('[data-team-work-task]');
-  if (teamWork) { openTeamTask(teamWork.dataset.teamWorkTask); if (teamWork.id === 'team-ai-gap') taskReturnSelector = '#team-ai-gap'; return; }
+  if (teamWork) { openTeamTask(teamWork.dataset.teamWorkTask); return; }
   if (event.target.closest('#team-ai-connect')) {
     teamReportPanelOpen = !teamReportPanelOpen;
     if (!current?.report_tracking) reportConnectOpen = teamReportPanelOpen;
@@ -2398,14 +2381,14 @@ $('#welcome-signout').addEventListener('click', signOut);
 const tourByRole = {
   owner:[
     {view:'project', target:'#project-next-action, .project-next-step h2', title:'Start with a project', copy:'Keep the assignment, teammates and deadline together.'},
-    {view:'brief', pane:'original', target:'#brief-dropzone button, #brief-input-mode, #brief-edit-label, #brief-page-title', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.'},
-    {view:'brief', pane:'requirements', target:'[data-requirement-task]:not([disabled]), #suggest-sections:not([disabled]), #extract-requirements:not([disabled]), #brief-page-title', title:'Give each task an owner', copy:'Confirm the requirements, then give each task an owner and due date.'},
-    {view:'tasks', target:'#team-task-back, #task-week-heading', title:'Share a task update', copy:'Open a task from the calendar or list, then select Add update. Saving starts the AI review automatically.'},
-    {view:'check', target:'#run-check:not([disabled]), #final-upload-link, #final-check-title', title:'Check before submitting', copy:'Save your report, then check for gaps against the confirmed requirements.'},
+    {view:'brief', pane:'original', target:'#brief-input, #brief-dropzone button, #brief-edit-label', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.'},
+    {view:'brief', pane:'requirements', target:'[data-requirement-task]:not([disabled]), #suggest-sections:not([disabled])', title:'Give each task an owner', copy:'Confirm the requirements, then give each task an owner and due date.'},
+    {view:'tasks', target:'#task-week-grid .task-month-day.has-tasks, #task-week-grid .team-work-row, .team-view-picker [data-team-view=list]', title:'Share a task update', copy:'Open a task from the calendar or list, then select Add update. Saving starts the AI review automatically.'},
+    {view:'check', target:'#run-check:not([disabled]), #final-upload-link', title:'Check before submitting', copy:'Save your report, then check for gaps against the confirmed requirements.'},
   ],
   member:[
     {view:'people',target:'.people-page-head h1, .people-page-head h2',title:'Meet your team',copy:'See who is in the project and message a teammate.'},
-    {view:'tasks',target:'#team-task-back, #task-week-heading',title:'Find and update your tasks',copy:'Open your task from the calendar or list, then select Add update. Saving starts the AI review automatically.'},
+    {view:'tasks',target:'#task-week-grid .task-month-day.has-tasks, #task-week-grid .team-work-row, .team-view-picker [data-team-view=list]',title:'Find and update your tasks',copy:'Open your task from the calendar or list, then select Add update. Saving starts the AI review automatically.'},
     {view:'brief',pane:'requirements',target:'#brief-page-title',title:'Check the assignment requirements',copy:'Open the original instructions when you need more context.'},
   ],
   teacher:[
@@ -2424,11 +2407,40 @@ function clearTourPause() {
   tourPaused = null;
   $('#tour-resume').hidden = true;
 }
+const tourFeatures = [
+  {view:'projects', target:'#project-library-create', title:'Create and organize projects', copy:'Create, switch and organize projects and their deadlines.', access:'all'},
+  {view:'overview', target:'#dashboard-today-list, #hero-title', title:'Dashboard and upcoming work', copy:'See your own tasks, overdue work and active projects at a glance.', access:'all'},
+  {view:'calendar', target:'#calendar-days', title:'Project calendar and export', copy:'Read deadlines by date and export them to your own calendar.', access:'all'},
+  {view:'workspace-tasks', target:'#workspace-task-project', title:'Tasks across projects', copy:'See work assigned to you and filter it by project.', access:'all'},
+  {view:'brief', pane:'original', target:'#brief-input, #brief-dropzone button, #brief-edit-label', title:'Assignment brief and versions', copy:'Paste instructions or upload PDF, Word or an image. Review the original and reopen saved versions.', access:'team'},
+  {view:'brief', pane:'requirements', target:'#extract-requirements:not([disabled]), #requirements-list', title:'AI requirements checklist', copy:'Extract requirements, verify the original passage, edit mistakes and confirm the checklist.', access:'team'},
+  {view:'brief', pane:'requirements', target:'#suggest-sections:not([disabled]), [data-requirement-task]:not([disabled])', title:'Assign tasks', copy:'Set owners, teammates and due dates. Review AI suggestions before confirming them.', access:'team'},
+  {view:'tasks', target:'.team-view-picker', title:'Calendar, list and task updates', copy:'Switch views, filter by teammate and open a task. Add notes, links or files, read comments, and report blockers.', access:'team'},
+  {view:'tasks', target:'#team-ai-connect, #team-doc-original', title:'Google Docs (optional)', copy:'A shared draft can provide AI progress estimates. A private Doc is saved as a copy, not tracked live. Your team marks tasks complete.', access:'owner'},
+  {view:'tasks', target:'#task-week-grid .task-month-day.has-tasks, .team-view-picker', title:'AI suggestions on tasks', copy:'Open a flagged task to see what may be missing and what to do next. AI cannot verify work it cannot read.', access:'team'},
+  {view:'people', target:'#project-people-invite, #project-people-list', title:'People, invitations and chat', copy:'Invite teammates, check roles and open a private message. Project owners choose what teachers can see.', access:'team'},
+  {view:'activity', target:'#activity-member, #team-activity-heading', title:'Activity and notifications', copy:'See changes, filter by teammate, and use the bell for reminders. The search bar finds projects and tasks.', access:'team'},
+  {view:'draft', target:'#report-input, #report-file', title:'Report drafts and versions', copy:'Save, replace or reopen a report before checking the final version.', access:'team'},
+  {view:'check', target:'#run-check:not([disabled]), #final-upload-link', title:'Final Check and submission record', copy:'Check the report against the brief, review evidence and possible gaps, freeze a version and record the actual hand-in. Threadline does not submit it for you.', access:'team'},
+  {view:'project', target:'#share-strip summary', title:'Project settings and backups', copy:'Manage project details and access, export a backup, or archive a project. The available actions depend on your role.', access:'team'},
+  {view:'tasks', target:'#assistant-toggle', title:'Ask Threadline', copy:'Open the sparkle button to ask what is missing, who is blocked, or what to work on next.', access:'team'},
+  {view:'profile', target:'#profile-accounts-title, #profile-title', title:'Profile and connected accounts', copy:'Manage your profile, linked accounts and ILMUcode access. Reopen this guide from your profile.', access:'all'},
+  {view:'api-settings', target:'#ilmu-key', title:'ILMUcode API key', copy:'Connect a personal key if your project does not already have AI access.', access:'team'},
+  {view:'teacher', target:'#teacher-project-title', title:'Teacher view', copy:'Open a project shared with you and read only its published task updates and materials; private team conversations are not visible.', access:'teacher'}
+];
+let tourFeature = null, tourCatalogOpen = false;
+const tourCatalog = $('#tour-feature-list');
+function canUseTourFeature(feature) {
+  return feature.access === 'all' || (feature.access === 'teacher' ? tourRole === 'teacher' : feature.access === 'owner' ? tourRole === 'owner' : tourRole !== 'teacher');
+}
+const tourEntry = () => tourFeature || tourSteps()[tourStep];
+const tourFirstCreate = () => !tourFeature && !projects.length && tourStep === 0;
 function visibleTourTarget() {
-  const selectors = !projects.length && tourStep === 0 ? '#welcome-create' : tourSteps()[tourStep].target;
+  if (tourCatalogOpen) return null;
+  const selectors = tourFirstCreate() ? '#welcome-create' : tourEntry().target;
   for (const selector of selectors.split(',')) {
     for (const el of document.querySelectorAll(selector.trim())) {
-      if (el.getClientRects().length && getComputedStyle(el).visibility === 'visible') return el;
+      if (!el.closest('[hidden], .view:not(.active)') && el.checkVisibility({visibilityProperty:true, opacityProperty:true}) && el.getClientRects().length) return el;
     }
   }
   return null;
@@ -2454,7 +2466,7 @@ function placeTourSpotlight(scroll = false) {
     for (const alignment of scroll ? ['center','start','end'] : [null]) {
       if (alignment) target.scrollIntoView({block:alignment,inline:'nearest',behavior:'instant'});
       const box = target.getBoundingClientRect();
-      if (box.bottom <= 12 || box.top >= vh-12 || box.right <= 12 || box.left >= vw-12) continue;
+      if (box.top < 5 || box.left < 5 || box.bottom > vh-5 || box.right > vw-5) continue;
       const left = Math.max(6,box.left - 6), top = Math.max(6,box.top - 6);
       const right = Math.min(vw-6,box.right + 6), bottom = Math.min(vh-6,box.bottom + 6);
       if (right <= left || bottom <= top) continue;
@@ -2475,7 +2487,7 @@ function placeTourSpotlight(scroll = false) {
   tourDialog.classList.add('has-spotlight');
   tourSpot.hidden = false;
 }
-let tourLayoutFrame = 0, tourScrollRequested = false;
+let tourLayoutFrame = 0, tourScrollRequested = false, tourMeasure = '';
 function queueTourLayout(scroll = false) {
   if (!tourDialog.open) return;
   tourScrollRequested ||= scroll;
@@ -2484,7 +2496,14 @@ function queueTourLayout(scroll = false) {
     tourLayoutFrame = 0;
     const shouldScroll = tourScrollRequested;
     tourScrollRequested = false;
-    placeTourSpotlight(shouldScroll);
+    const box = visibleTourTarget()?.getBoundingClientRect();
+    const {width,height} = tourDialog.getBoundingClientRect();
+    const key = [box?.left,box?.top,box?.right,box?.bottom,width,height,innerWidth,innerHeight].join(',');
+    if (shouldScroll || tourMeasure !== key) {
+      tourMeasure = key;
+      placeTourSpotlight(shouldScroll);
+    }
+    queueTourLayout();
   });
 }
 window.addEventListener('resize', () => queueTourLayout(true));
@@ -2496,25 +2515,43 @@ new ResizeObserver(() => queueTourLayout()).observe(tourDialog);
 tourDialog.addEventListener('close', () => {
   if (tourLayoutFrame) cancelAnimationFrame(tourLayoutFrame);
   tourLayoutFrame = 0;
+  tourMeasure = '';
   tourScrollRequested = false;
 });
 function renderTour() {
-  const steps = tourSteps(), step = steps[tourStep];
-  $('#tour-count').textContent = `Step ${tourStep + 1} of ${steps.length}`;
+  const steps = tourSteps(), step = tourEntry();
+  $('#tour-feature-toggle').textContent = tourCatalogOpen ? 'Back to tour' : 'All features';
+  $('#tour-feature-toggle').setAttribute('aria-expanded',String(tourCatalogOpen));
+  tourCatalog.hidden = !tourCatalogOpen;
+  $('#tour-meter').hidden = tourCatalogOpen || Boolean(tourFeature);
+  $('#tour-count').textContent = tourCatalogOpen ? 'Feature guide' : tourFeature ? 'Feature guide' : `Step ${tourStep + 1} of ${steps.length}`;
+  $('#tour-skip').textContent = tourCatalogOpen || tourFeature ? 'Close guide' : 'Skip tour';
+  if (tourCatalogOpen) {
+    $('#tour-title').textContent = 'What would you like to learn?';
+    $('#tour-copy').textContent = 'Choose a feature to see what it does and where to find it.';
+    tourCatalog.replaceChildren(...tourFeatures.flatMap((entry,index) => {
+      if (!canUseTourFeature(entry)) return [];
+      const button=document.createElement('button');
+      button.type='button'; button.dataset.tourFeature=String(index); button.textContent=entry.title;
+      return [button];
+    }));
+    $('#tour-open').hidden = $('#tour-next').hidden = $('#tour-back').hidden = true;
+    return;
+  }
   $('#tour-fill').style.width = `${(tourStep + 1) * 100 / steps.length}%`;
   $('#tour-title').textContent = step.title;
   $('#tour-copy').textContent = step.copy;
-  const canCreate = !projects.length && tourStep === 0;
+  const canCreate = tourFirstCreate();
   const open = $('#tour-open');
-  open.hidden = !canCreate && !tourCanNavigate();
-  open.textContent = canCreate ? 'Create a project now' : 'Try this step';
-  $('#tour-back').hidden = tourStep === 0;
-  $('#tour-next').hidden = canCreate;
+  open.hidden = !canCreate && !(tourCanNavigate() || (tourFeature && !projectViews.includes(tourFeature.view)));
+  open.textContent = canCreate ? 'Create a project now' : tourFeature ? 'Open feature' : 'Try this step';
+  $('#tour-back').hidden = tourStep === 0 || Boolean(tourFeature);
+  $('#tour-next').hidden = canCreate || Boolean(tourFeature);
   $('#tour-next').textContent = tourStep === steps.length - 1 ? 'Done' : 'Next';
 }
 function navigateTourStep() {
-  const step = tourSteps()[tourStep];
-  if (tourCanNavigate()) {
+  const step = tourEntry();
+  if (tourCanNavigate() || (tourFeature && !projectViews.includes(step.view))) {
     navigate(step.view);
     if (step.pane) setBriefPane(step.pane);
   } else if (!projects.length) navigate('overview');
@@ -2526,6 +2563,7 @@ function openTour(step = 0) {
   clearTourPause();
   tourRole = current?.role || 'owner';
   tourStep = Math.min(step, tourSteps().length - 1);
+  tourFeature = null; tourCatalogOpen = false;
   navigateTourStep();
   renderTour();
   tourDialog.showModal();
@@ -2560,14 +2598,37 @@ $('#tour-next').addEventListener('click', () => {
   if (tourStep === tourSteps().length - 1) { markTourSeen(); clearTourPause(); tourDialog.close(); }
   else moveTour(tourStep + 1);
 });
+$('#tour-feature-toggle').addEventListener('click', () => {
+  if (tourCatalogOpen) {
+    tourCatalogOpen = false;
+    navigateTourStep();
+  } else {
+    tourFeature = null; tourCatalogOpen = true;
+  }
+  renderTour(); queueTourLayout(true);
+  $('#tour-title').focus({preventScroll:true});
+});
+tourCatalog.addEventListener('click', event => {
+  const button=event.target.closest('[data-tour-feature]');
+  const entry=button && tourFeatures[Number(button.dataset.tourFeature)];
+  if (!entry || !canUseTourFeature(entry)) return;
+  tourFeature=entry; tourCatalogOpen=false;
+  navigateTourStep(); renderTour(); queueTourLayout(true);
+  $('#tour-title').focus({preventScroll:true});
+});
 $('#tour-open').addEventListener('click', () => {
-  if (!projects.length && tourStep === 0) {
+  if (tourFeature) {
+    const target=visibleTourTarget();
+    tourDialog.close(); target?.focus({preventScroll:true});
+  } else if (tourFirstCreate()) {
     tourAfterCreate = true;
     tourDialog.close();
     $('#project-dialog').showModal();
   } else if (tourCanNavigate()) {
+    const target = visibleTourTarget();
     tourPaused = {step:tourStep,projectId:currentId};
     tourDialog.close();
+    target?.focus({preventScroll:true});
     $('#tour-resume').hidden = false;
   }
 });
