@@ -2381,7 +2381,7 @@ $('#welcome-signout').addEventListener('click', signOut);
 const tourByRole = {
   owner:[
     {view:'project', target:'#project-next-action, .project-next-step h2', title:'Start with a project', copy:'Keep the assignment, teammates and deadline together.'},
-    {view:'brief', pane:'original', target:'#brief-input, #brief-dropzone button, #brief-edit-label', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.'},
+    {view:'brief', pane:'original', target:'#brief-input, #brief-dropzone button, #brief-edit-label', title:'Add the assignment brief', copy:'Paste or upload the instructions. Then review the requirements AI suggests.'},
     {view:'brief', pane:'requirements', target:'[data-requirement-task]:not([disabled]), #suggest-sections:not([disabled])', title:'Give each task an owner', copy:'Confirm the requirements, then give each task an owner and due date.'},
     {view:'tasks', target:'#task-week-grid .task-month-day.has-tasks, #task-week-grid .team-work-row, .team-view-picker [data-team-view=list]', title:'Share a task update', copy:'Open a task from the calendar or list, then select Add update. Saving starts the AI review automatically.'},
     {view:'check', target:'#run-check:not([disabled]), #final-upload-link', title:'Check before submitting', copy:'Save your report, then check for gaps against the confirmed requirements.'},
