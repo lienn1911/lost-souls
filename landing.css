@@ -3286,3 +3286,8 @@ html[data-theme="dark"] .app-shell.reference-layout #view-overview .dashboard-ca
 
 .app-shell.reference-layout #view-brief.has-brief .form-panel{display:block;max-width:920px}
 .app-shell.reference-layout #view-brief.has-brief .source-preview{position:static;max-height:none;width:100%;margin:0 0 18px}
+
+/* The existing sign-in screen is the public entry point. */
+.tl-auth .tl-auth-brand{cursor:default}
+.tl-auth .auth-invite-note{margin:0 0 14px;padding:8px 10px;border-inline-start:3px solid #6c85a7;background:#eef4fd;color:#243d5c;font-size:.875rem;line-height:1.4}
+.tl-auth .auth-invite-note[hidden]{display:none}

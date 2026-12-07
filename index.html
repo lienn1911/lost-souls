@@ -11,8 +11,8 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css?v=4" />
     <link rel="stylesheet" href="dashboard.css?v=25" />
-    <link rel="stylesheet" href="landing.css?v=220" />
-    <script src="app.js?v=100" defer></script>
+    <link rel="stylesheet" href="landing.css?v=221" />
+    <script src="app.js?v=101" defer></script>
   </head>
   <body>
     <svg class="icon-sprite" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -36,54 +36,14 @@
       <symbol id="icon-link" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 0 0 6 .4l2.5-2.5a4 4 0 0 0-5.7-5.7l-1.4 1.4M14 10.5a4 4 0 0 0-6-.4l-2.5 2.5a4 4 0 0 0 5.7 5.7l1.4-1.4"/></symbol>
       <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9h18c0-1-3-2-3-9ZM10 21h4"/></symbol>
     </svg>
-    <div id="landing-page" class="landing-page" hidden>
-      <header class="landing-header">
-        <a class="landing-logo" href="#top" aria-label="Threadline home">Threadline</a>
-        <nav aria-label="Introduction navigation"><a href="#how-it-works">How it works</a><a href="#sample-review">Example check</a></nav>
-        <div class="landing-header-actions"><button type="button" class="landing-signin landing-profile" data-auth="login">Sign in</button></div>
-      </header>
-      <main class="landing-main" id="top"><p id="invite-banner" class="invite-banner" hidden>You were invited to a project. Sign in or create an account to join.</p>
-
-        <section class="landing-hero tl-hero" aria-labelledby="landing-hero-title">
-          <div class="landing-hero-copy">
-            <h1 id="landing-hero-title"><span>Check your report</span> <em>against the brief</em></h1>
-            <p>Split the work, share drafts, and spot missing requirements before you hand it in.</p>
-            <div class="landing-hero-actions">
-            <button type="button" class="landing-cta large" data-auth="register">Start a project</button>
-            <a class="landing-link" href="#how-it-works">How it works</a>
-          </div>
-          </div>
-          <figure class="tl-example" id="sample-review" aria-labelledby="sample-review-title">
-            <figcaption><strong id="sample-review-title">Sample final check</strong><span>Research Methods · Draft 2</span></figcaption>
-            <dl>
-              <div><dt>State how many students took part</dt><dd><span class="tl-example-state is-found">Evidence found</span><span>Methods: “18 students took part.”</span></dd></div>
-              <div><dt>Explain how you recruited them</dt><dd><span class="tl-example-state is-gap">Possible gap</span><span>The draft gives a count, but not how they were recruited.</span></dd></div>
-            </dl>
-          </figure>
-        </section>
-
-
-        <section class="landing-steps tl-steps" id="how-it-works" aria-labelledby="tl-steps-title">
-          <div class="landing-section-intro"><h2 id="tl-steps-title">How Threadline works</h2></div>
-          <ol class="tl-workflow" role="list">
-            <li><svg class="ui-icon" aria-hidden="true"><use href="#icon-file"/></svg><div><h3>Bring in the brief</h3><p>Turn the assignment brief into a checklist.</p></div></li>
-            <li><svg class="ui-icon" aria-hidden="true"><use href="#icon-list"/></svg><div><h3>Split the work</h3><p>Assign tasks and share drafts.</p></div></li>
-            <li><svg class="ui-icon" aria-hidden="true"><use href="#icon-help"/></svg><div><h3>Spot gaps early</h3><p>Flag unanswered questions.</p></div></li>
-            <li><svg class="ui-icon" aria-hidden="true"><use href="#icon-check-circle"/></svg><div><h3>Check the final draft</h3><p>Compare it with the brief.</p></div></li>
-          </ol>
-        </section>
-
-
-        </main>
-      <footer class="landing-footer"><div class="landing-logo">Threadline</div><p>A group project workspace by The Lost Souls.</p><span>Built for ILMUcode: Jom Bina</span></footer>
-    </div>
     <div id="auth-screen" class="auth-screen tl-auth" hidden>
-      <div class="tl-auth-top"><button class="tl-auth-brand" id="auth-back" type="button" aria-label="Threadline home">Threadline</button></div>
+      <div class="tl-auth-top"><span class="tl-auth-brand">Threadline</span></div>
       <div class="tl-auth-form-side">
         <img class="tl-auth-character" src="/artwork/threadline-signin.png?v=2" width="300" height="300" alt="" decoding="async">
         <section class="auth-card" aria-labelledby="auth-heading">
           <h2 id="auth-heading">Welcome back</h2>
           <p id="auth-intro">Sign in to pick up where your team left off.</p>
+          <p id="invite-banner" class="auth-invite-note" role="status" hidden>You were invited to a project. Sign in or create an account to join.</p>
           <div class="auth-tabs" role="group" aria-label="Account mode">
             <button id="login-tab" class="active" type="button" aria-pressed="true">Sign in</button>
             <button id="register-tab" type="button" aria-pressed="false">Create account</button>
