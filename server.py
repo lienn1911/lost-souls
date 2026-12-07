@@ -156,6 +156,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS check_reviews(check_id INTEGER NOT NULL REFERENCES checks(id) ON DELETE CASCADE, requirement_id INTEGER NOT NULL REFERENCES requirements(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), decision TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(check_id,requirement_id));
         CREATE TABLE IF NOT EXISTS daily_progress(project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, local_date TEXT NOT NULL, result_json TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(project_id,local_date));
         """)
+        existing_columns = {}
         for table, column, definition in (
             ("tasks", "teacher_visible", "INTEGER NOT NULL DEFAULT 0"),
             ("tasks", "blocker_note", "TEXT NOT NULL DEFAULT ''"),
@@ -190,7 +191,16 @@ def init_db():
             ("hand_ins", "edition_id", "INTEGER"),
         ):
             if DATABASE_URL:
-                db.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {definition}")
+                if table not in existing_columns:
+                    existing_columns[table] = {
+                        row["attname"] for row in db.execute(
+                            "SELECT attname FROM pg_attribute WHERE attrelid=to_regclass(?) "
+                            "AND attnum>0 AND NOT attisdropped", (table,),
+                        )
+                    }
+                # Even IF NOT EXISTS takes an exclusive lock on an existing table.
+                if column not in existing_columns[table]:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {definition}")
             elif column not in {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}:
                 db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS unique_task_attachment_retry ON task_attachments(task_id,filename,file_hash) WHERE file_hash<>''")
