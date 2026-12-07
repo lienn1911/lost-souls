@@ -5,6 +5,50 @@ const formatDate = (value) => value ? new Date(`${value}T12:00:00`).toLocaleDate
 const formatTimestamp = (seconds) => new Date(seconds * 1000).toLocaleString('en-MY', {day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:current?.timezone || 'UTC',timeZoneName:'short'});
 const localToday = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`; };
 function linkifyText(value) { return String(value ?? '').split(/(https?:\/\/[^\s<>"']+)/gi).map((part) => /^https?:\/\//i.test(part) ? `<a href="${escapeHtml(part)}" target="_blank" rel="noopener noreferrer">${escapeHtml(part)}</a>` : escapeHtml(part)).join(''); }
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+const scheduleFields = '#project-form [name="deadline"],#manage-form [name="deadline"],#task-form [name="due"],[data-plan-due],[data-task-due],#deliverable-due';
+const scheduleDateFormatters = new Map();
+function scheduleMin(input) {
+  const zone = input.closest('#project-form') ? deviceZone() :
+    input.closest('#manage-form')?.elements.timezone.value || current?.timezone || deviceZone();
+  try {
+    if (!scheduleDateFormatters.has(zone)) {
+      scheduleDateFormatters.set(zone, new Intl.DateTimeFormat('en-CA', {timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}));
+    }
+    const parts = Object.fromEntries(scheduleDateFormatters.get(zone).formatToParts(new Date()).map(({type,value}) => [type,value]));
+    return parts.year + '-' + parts.month + '-' + parts.day;
+  } catch { return localToday(); }
+}
+function refreshScheduleField(input) { input.min = scheduleMin(input); }
+function refreshScheduleFields(root = document) {
+  root.querySelectorAll(scheduleFields).forEach(refreshScheduleField);
+}
+function checkScheduleField(input, previous) {
+  refreshScheduleField(input);
+  if (input.value === previous) return true;
+  if (input.value && input.value < input.min) {
+    toast('Choose today or a later date in the project time zone.');
+    input.reportValidity();
+    return false;
+  }
+  return input.reportValidity();
+}
+function checkTrimmedField(input, label, min, max) {
+  const length = [...input.value.trim()].length;
+  const invalid = length < min || length > max;
+  input.setCustomValidity(invalid ? (min ? `${label} needs ${min}–${max} characters.` : `${label} can be at most ${max} characters.`) : '');
+  if (invalid) { input.reportValidity(); return false; }
+  return true;
+}
+document.addEventListener('input', event => event.target.setCustomValidity?.(''));
+function refreshHandInMax() {
+  const now = new Date();
+  $('#submission-when').max = localToday() + 'T' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+}
+document.addEventListener('focusin', event => {
+  if (event.target.matches(scheduleFields)) refreshScheduleField(event.target);
+  if (event.target.id === 'submission-when') refreshHandInMax();
+});
 let user = null, projects = [], current = null, currentId = null, authMode = 'login', activeView = 'overview';
 let detailRequest = 0, workspaceRequest = 0, switchRequest = 0, pendingSwitch = 0, lastProjectRead = 0, polling = false;
 const projectReads = new Map();
@@ -234,8 +278,8 @@ function syncNavigationContext() {
   if (!insideProject && $('#project-switcher-panel').matches(':popover-open')) $('#project-switcher-panel').hidePopover();
   $('#workspace-current').hidden = true;
 }
-function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'calendar') renderOverviewCalendar(); if (view === 'brief') renderBrief(); if (view === 'api-settings') { $('#api-settings-title').focus({preventScroll:true}); void loadIlmuSettings(); } for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); if (view === 'teacher' || view === 'people') setTimeout(() => { if (activeView === view) maybeOpenTour(); },0); }
-function renderAll() { lastRenderedDay = localToday(); renderOverview(); renderWorkspaceTasks(); renderNotifications(); renderMessages(); renderGlobalSearch(); renderProjectOverview(); renderBrief(); renderTasks(); renderCheck(); renderTeacherView(); syncAssistantProject(); document.querySelectorAll('#new-task-button,#save-brief,#save-announcement,#save-report,#add-resource,#add-deliverable').forEach((el) => { el.disabled = !canEdit() || Array.from(savingSources).some((kind) => el.id === `save-${kind}`); }); for (const kind of draftKinds) { $(`#${kind}-input`).readOnly = !canEdit() || savingSources.has(kind); $(`#${kind}-file`).disabled = !canEdit() || savingSources.has(kind); } }
+function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'calendar') renderOverviewCalendar(); if (view === 'brief') renderBrief(); if (view === 'tasks') void refreshTeamReport(); if (view === 'api-settings') { $('#api-settings-title').focus({preventScroll:true}); void loadIlmuSettings(); } for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); if (view === 'teacher' || view === 'people') setTimeout(() => { if (activeView === view) maybeOpenTour(); },0); }
+function renderAll() { lastRenderedDay = localToday(); renderOverview(); renderWorkspaceTasks(); renderNotifications(); renderMessages(); renderGlobalSearch(); renderProjectOverview(); renderBrief(); renderTasks(); renderCheck(); renderTeacherView(); syncAssistantProject(); document.querySelectorAll('#new-task-button,#save-brief,#save-announcement,#save-report,#add-resource,#add-deliverable').forEach((el) => { el.disabled = !canEdit() || Array.from(savingSources).some((kind) => el.id === `save-${kind}`); }); for (const kind of draftKinds) { $(`#${kind}-input`).readOnly = !canEdit() || savingSources.has(kind); $(`#${kind}-file`).disabled = !canEdit() || savingSources.has(kind); } refreshScheduleFields(); }
 function renderMessages() {
   const comments = current?.role === 'teacher' ? [] : (current?.comments || []);
   const recent = [...comments].slice(-8).reverse();
@@ -1198,6 +1242,7 @@ function renderSectionPlan(tasks) {
     const quote = item.source_quote && item.source_quote !== item.text ? `<small>${escapeHtml(item.source_quote.slice(0,180))}</small>` : '';
     return `<div class="section-plan-row" data-plan-row="${item.id}"><span class="section-plan-number" aria-hidden="true">${String(index+1).padStart(2,'0')}</span><div class="section-plan-task"><label><span class="sr-only">Task ${index+1}</span><textarea data-plan-title="${item.id}" rows="2" maxlength="200">${escapeHtml(draft.title)}</textarea></label><details class="section-plan-source"><summary>Original requirement</summary><strong>${source}</strong>${quote}</details></div><div class="section-plan-assignment"><label class="section-plan-owner"><span class="sr-only">Owner for task ${index+1}</span><select data-plan-owner="${item.id}"><option value="">Choose an owner</option>${members.map((member) => `<option value="${member.id}" ${String(draft.owner_id) === String(member.id) ? 'selected' : ''}>${escapeHtml(member.name)}</option>`).join('')}</select></label><label class="section-plan-date"><span class="sr-only">Due date for task ${index+1} (optional)</span><input type="date" data-plan-due="${item.id}" value="${escapeHtml(draft.due || '')}"></label></div></div>`;
   }).join('');
+  refreshScheduleFields(panel);
 }
 function openTeamTask(id) {
   selectedTaskOwner = 'all';
@@ -1211,8 +1256,82 @@ function openTeamTask(id) {
   card.focus({preventScroll:true});
   card.scrollIntoView({block:'center',behavior:'smooth'});
 }
+const taskUpdateDrafts = new Map();
+const taskUpdateStates = new Map();
+const taskUpdateKey = (projectId, taskId) => `${user?.id}:${projectId}:${taskId}`;
+function updateTaskComposer(taskId) {
+  const card = document.getElementById(`task-${taskId}`);
+  if (!card) return;
+  const key = taskUpdateKey(currentId,taskId), state = taskUpdateStates.get(key), draft = taskUpdateDrafts.get(key);
+  const status = card.querySelector('[data-task-update-status]'), save = card.querySelector('[data-save-evidence]');
+  if (status) status.textContent = state?.message || '';
+  if (save) save.disabled = Boolean(state?.busy) || !(draft?.text?.trim() || draft?.file);
+  const attach = card.querySelector('[data-task-attach]'), remove = card.querySelector('[data-remove-task-file]');
+  const input = card.querySelector('[data-evidence-input]');
+  if (input) input.readOnly = Boolean(state?.saving);
+  if (attach) attach.disabled = Boolean(state?.saving);
+  if (remove) { remove.hidden = !draft?.file; remove.disabled = Boolean(state?.saving); }
+  const filename = card.querySelector('[data-task-file-name]');
+  if (filename) filename.textContent = draft?.file?.name || '';
+}
+async function saveAndReviewTask(taskId) {
+  const projectId = currentId, account = user, key = taskUpdateKey(projectId,taskId);
+  const task = current?.tasks?.find(item => item.id === taskId), draft = taskUpdateDrafts.get(key);
+  const text = draft?.text?.trim() || '', file = draft?.file;
+  if (!canEdit() || !task || (!text && !file) || taskUpdateStates.get(key)?.busy) return;
+  const active = () => currentId === projectId && user === account;
+  const set = (message,busy = false,saving = false) => {
+    if (user !== account) return;
+    taskUpdateStates.set(key,{message,busy,saving});
+    if (active()) updateTaskComposer(taskId);
+  };
+  set('Saving update…',true,true);
+  let savedSome = false;
+  try {
+    if (text) {
+      const combined = [task.evidence?.trim(),text].filter(Boolean).join('\n\n');
+      if (combined.length > 50000) throw new Error('This task has reached its text limit. Save the rest as a file.');
+      await api(`/projects/${projectId}/tasks/${taskId}`,{method:'PATCH',body:json({evidence:combined,expected_updated_at:task.updated_at})});
+      savedSome = true;
+      if (user === account) taskUpdateDrafts.set(key,{text:'',file});
+    }
+    if (user !== account) return;
+    if (file) {
+      const body = new FormData(); body.append('file',file);
+      await api(`/projects/${projectId}/tasks/${taskId}/evidence-file`,{method:'POST',body});
+      savedSome = true;
+    }
+    if (user !== account) return;
+    taskUpdateDrafts.delete(key);
+    set('Saved. Checking evidence…',true);
+    if (active()) await loadCurrent(false).catch(() => {});
+  } catch(error) {
+    set((savedSome ? 'Text saved. Attachment not confirmed: ' : 'Could not save the update: ') + error.message);
+    if (active()) await loadCurrent(false).catch(() => {});
+    return;
+  }
+  if (user !== account) return;
+  try {
+    const body = new FormData(); body.append('kind','task'); body.append('task_id',String(taskId));
+    await api(`/projects/${projectId}/checks`,{method:'POST',body});
+    set('Evidence reviewed. See the findings below.');
+    if (active()) await loadCurrent(false).catch(() => {});
+  } catch(error) {
+    const hint = /readable|requirement/i.test(error.message) ? error.message : 'AI could not finish the check. You can still review the saved evidence.';
+    set('Update saved. ' + hint);
+  }
+}
+document.addEventListener('input', event => {
+  const id = Number(event.target.dataset.evidenceInput);
+  if (!id || !currentId) return;
+  const key = taskUpdateKey(currentId,id);
+  taskUpdateDrafts.set(key,{...taskUpdateDrafts.get(key),text:event.target.value});
+  updateTaskComposer(id);
+});
 function renderTasks() {
-  const openTaskIds = new Set([...document.querySelectorAll('#task-list .task-card:has(details[open])')].map((card) => card.id));
+  const openTaskIds = new Set([...document.querySelectorAll('#task-list .task-card:has(> details[open])')].map((card) => card.id));
+  const openExtras = [...document.querySelectorAll('#task-list .task-card [data-task-extra][open]')]
+    .map(detail => [detail.closest('.task-card').id, detail.dataset.taskExtra]);
   const tasks = current?.tasks || [];
   $('#view-tasks').classList.toggle('is-planning', !tasks.length);
   renderSectionPlan(tasks);
@@ -1268,6 +1387,7 @@ function renderTasks() {
     const linkedIds = t.requirement_ids?.length ? t.requirement_ids : t.requirement_id ? [t.requirement_id] : []; const linked = linkedIds.map(id => requirementById.get(id)).filter(Boolean).sort((a,b) => a.id-b.id); const comments = commentsByTask.get(t.id) || []; const issues = issuesByTask.get(t.id) || [];
     const taskCheck = checkByTask.get(t.id)?.[0];
     const taskItems = taskCheck && !taskCheck.stale ? JSON.parse(taskCheck.result_json) : [];
+    const updateDraft = taskUpdateDrafts.get(taskUpdateKey(currentId,t.id)) || {};
     const dueDay = t.due ? new Date(`${t.due}T12:00:00`) : null;
     const daysLeft = dueDay ? Math.round((dueDay - new Date(`${today}T12:00:00`)) / 86400000) : null;
     const dueLabel = t.status !== 'Submitted' && daysLeft !== null && daysLeft < 0 ? 'Overdue' : t.status !== 'Submitted' && daysLeft !== null && daysLeft <= 2 ? 'Due soon' : '';
@@ -1276,14 +1396,20 @@ function renderTasks() {
     return `${ownerHeading}<article class="task-card" id="task-${t.id}">
       <div class="task-card-top"><div><h3>${escapeHtml(t.title)}</h3><small>${linked.length ? `${linked.map((r) => escapeHtml(r.text)).join(' · ')}` :  'No linked requirements'}</small>${renderTeamTaskEvidence(t.id)}</div></div>
       <div class="task-card-body">${canEdit() ? `<select data-status="${t.id}" aria-label="Task status">${(t.status === 'Submitted' ? ['Submitted','Not started','In progress','Blocked'] : ['Not started','In progress','Blocked']).map((s) => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select><select data-task-owner="${t.id}" aria-label="Task owner"><option value="">Unassigned</option>${(current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}" ${m.id === t.owner_id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select>` : `<span class="status-pill">${escapeHtml(t.status)}</span><span class="owner-pill">${escapeHtml(t.owner_name || 'Unassigned')}</span>`}${t.participants?.length ? `<span class="owner-pill">With ${escapeHtml(t.participants.map((p) => p.name).join(', '))}</span>` : ''}<span class="due-pill">◷ ${formatDate(t.due)}</span>${dueLabel ? `<span class="status-pill ${dueLabel === 'Overdue' ? 'blocked' : 'unowned'}">${dueLabel}</span>` : ''}</div>${eveningNote}
-      ${current?.role !== 'teacher' ? `<details><summary>Task details &amp; evidence</summary>${canEdit() ? `<label class="task-date-edit">Due date <input type="date" data-task-due="${t.id}" value="${escapeHtml(t.due || '')}"></label>` : ''}${canEdit() && t.owner_id === user?.id && t.status !== 'Submitted' ? `<div class="task-contribution-action"><button type="button" class="secondary-button" data-submit-task="${t.id}" ${!(t.evidence?.trim() || t.attachments?.length) ? 'disabled' : ''}>Submit contribution</button>${!(t.evidence?.trim() || t.attachments?.length) ? '<small>Save evidence first.</small>' : ''}</div>` : ''}${t.status === 'Submitted' ? `<p class="field-help">Contribution submitted · ${t.merged_to_report ? 'Merged into main report' : 'Not yet merged into main report'}</p>` : ''}${canEdit() && t.status === 'Submitted' ? `<label class="check-label"><input type="checkbox" data-merged="${t.id}" ${t.merged_to_report ? 'checked' : ''}/> Merged into the current main report</label>` : ''}${t.blocker_note ? `<p class="evidence-text">Blocker: ${escapeHtml(t.blocker_note)}</p>` : ''}<p class="evidence-text">${linkifyText(t.evidence || 'No evidence added yet.')}</p>${(t.attachments || []).map((attachment) => `<div class="resource-item"><a href="/api/projects/${currentId}/tasks/${t.id}/attachments/${attachment.id}/file" download>${escapeHtml(attachment.filename)}</a><small>${attachment.extraction_status === 'unavailable' ? 'Text unavailable' : attachment.extraction_status === 'partial' ? 'Text partly readable' : 'Original file'} · #${attachment.id}</small></div>`).join('')}${taskCheck?.stale ? '<p class="field-help">Evidence changed since the last AI check. Run it again.</p>' : taskItems.map((i) => `<div class="task-ai-result"><b>ILMUcode: ${escapeHtml(i.status.replaceAll('_',' '))}</b>${renderEvidenceCitation(i)}<p>${escapeHtml(i.reason)}</p>${i.question ? `<p>Question: ${escapeHtml(i.question)}</p>` : ''}</div>`).join('')}${canEdit() ? `<textarea data-evidence-input="${t.id}" aria-label="Task evidence" placeholder="Paste your update or a Google Docs link…"></textarea><div class="button-row"><button class="secondary-button" data-save-evidence="${t.id}">Save evidence</button><button class="secondary-button" data-ai-task="${t.id}">Ask ILMUcode to review</button></div><div class="evidence-upload"><input type="file" data-evidence-file="${t.id}" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp" aria-label="Evidence file"/><button class="secondary-button" data-upload-evidence="${t.id}">Upload evidence</button></div><div class="add-line"><input data-blocker-input="${t.id}" value="${escapeHtml(t.blocker_note || '')}" placeholder="Blocker note (optional)"/><button data-save-blocker="${t.id}" aria-label="Save blocker note">✓</button></div><label class="check-label"><input type="checkbox" data-teacher-visible="${t.id}" ${t.teacher_visible ? 'checked' : ''}/>Include progress in the next teacher snapshot</label>` : ''}<div class="comment-list">${comments.map((c) => `<p><strong>${escapeHtml(c.author)}</strong>${c.attachment_id ? ` <small>${escapeHtml(c.attachment_name)} · #${c.attachment_id}</small>` : ''} ${escapeHtml(c.content)}</p>`).join('')}</div>${canEdit() ? `${attachmentOptions ? `<label class="field-label">Discussion relates to<select data-discussion-attachment="${t.id}"><option value="">Whole task</option>${attachmentOptions}</select></label>` : ''}<div class="add-line"><input data-comment-input="${t.id}" placeholder="Add a comment"/><button data-add-comment="${t.id}" aria-label="Add comment">＋</button></div>` : ''}<div class="comment-list">${issues.map((i) => `<p><strong>${escapeHtml(i.author)} · ${i.resolved ? 'Resolved' : 'Open issue'}</strong>${i.attachment_id ? ` <small>${escapeHtml(i.attachment_name)} · #${i.attachment_id}</small>` : ''} ${escapeHtml(i.content)} ${canEdit() ? `<button class="subtle-button" data-resolve-issue="${i.id}" data-resolved="${i.resolved ? 0 : 1}">${i.resolved ? 'Reopen' : 'Resolve'}</button>` : ''}</p>`).join('')}</div>${canEdit() ? `<div class="add-line"><input data-issue-input="${t.id}" placeholder="Raise a specific issue"/><button data-add-issue="${t.id}" aria-label="Raise issue">＋</button></div>` : ''}</details>` : ''}
+      ${current?.role !== 'teacher' ? `<details><summary>Task details &amp; evidence</summary>${canEdit() ? `<label class="task-date-edit">Due date <input type="date" data-task-due="${t.id}" value="${escapeHtml(t.due || '')}"></label>` : ''}${canEdit() && t.owner_id === user?.id && t.status !== 'Submitted' ? `<div class="task-contribution-action"><button type="button" class="secondary-button" data-submit-task="${t.id}" ${!(t.evidence?.trim() || t.attachments?.length) ? 'disabled' : ''}>Submit contribution</button>${!(t.evidence?.trim() || t.attachments?.length) ? '<small>Save evidence first.</small>' : ''}</div>` : ''}${t.status === 'Submitted' ? `<p class="field-help">Contribution submitted · ${t.merged_to_report ? 'Merged into main report' : 'Not yet merged into main report'}</p>` : ''}${canEdit() && t.status === 'Submitted' ? `<label class="check-label"><input type="checkbox" data-merged="${t.id}" ${t.merged_to_report ? 'checked' : ''}/> Merged into the current main report</label>` : ''}${t.blocker_note ? `<p class="evidence-text">Blocker: ${escapeHtml(t.blocker_note)}</p>` : ''}<p class="evidence-text">${linkifyText(t.evidence || 'No evidence added yet.')}</p>${(t.attachments || []).map((attachment) => `<div class="resource-item"><a href="/api/projects/${currentId}/tasks/${t.id}/attachments/${attachment.id}/file" download>${escapeHtml(attachment.filename)}</a><small>${attachment.extraction_status === 'unavailable' ? 'Text unavailable' : attachment.extraction_status === 'partial' ? 'Text partly readable' : 'Original file'} · #${attachment.id}</small></div>`).join('')}${taskCheck?.stale ? '<p class="field-help">Evidence changed since the last AI check. Run it again.</p>' : taskItems.map((i) => `<div class="task-ai-result"><b>ILMUcode: ${escapeHtml(i.status.replaceAll('_',' '))}</b>${renderEvidenceCitation(i)}<p>${escapeHtml(i.reason)}</p>${i.question ? `<p>Question: ${escapeHtml(i.question)}</p>` : ''}</div>`).join('')}${canEdit() ? `<div class="task-update"><textarea data-evidence-input="${t.id}" aria-label="Task update" placeholder="Add an update or a document link…">${escapeHtml(updateDraft.text || '')}</textarea><div class="task-update-actions"><input id="task-upload-${t.id}" type="file" data-evidence-file="${t.id}" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp" hidden/><button type="button" class="subtle-button task-attach-button" data-task-attach data-pick-file="task-upload-${t.id}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-file"></use></svg>Attach file</button><span data-task-file-name></span><button type="button" class="subtle-button" data-remove-task-file="${t.id}" title="Remove selected file" aria-label="Remove selected file" hidden>×</button><button type="button" class="primary-button" data-save-evidence="${t.id}" disabled>Save &amp; review</button></div><p class="field-help" role="status" data-task-update-status></p></div><details class="task-extra-controls" data-task-extra="settings"><summary>Blocker and sharing</summary><div class="add-line"><input data-blocker-input="${t.id}" value="${escapeHtml(t.blocker_note || '')}" placeholder="Blocker note (optional)"/><button data-save-blocker="${t.id}" aria-label="Save blocker note">✓</button></div><label class="check-label"><input type="checkbox" data-teacher-visible="${t.id}" ${t.teacher_visible ? 'checked' : ''}/>Include progress in the next teacher snapshot</label></details>` : ''}<details class="task-extra-controls" data-task-extra="discussion"><summary>Discussion${comments.length ? ' ('+comments.length+')' : ''}</summary><div class="comment-list">${comments.map((c) => `<p><strong>${escapeHtml(c.author)}</strong>${c.attachment_id ? ` <small>${escapeHtml(c.attachment_name)} · #${c.attachment_id}</small>` : ''} ${escapeHtml(c.content)}</p>`).join('')}</div>${canEdit() ? `${attachmentOptions ? `<label class="field-label">Discussion relates to<select data-discussion-attachment="${t.id}"><option value="">Whole task</option>${attachmentOptions}</select></label>` : ''}<div class="add-line"><input data-comment-input="${t.id}" placeholder="Add a comment"/><button data-add-comment="${t.id}" aria-label="Add comment">＋</button></div>` : ''}<div class="comment-list">${issues.map((i) => `<p><strong>${escapeHtml(i.author)} · ${i.resolved ? 'Resolved' : 'Open issue'}</strong>${i.attachment_id ? ` <small>${escapeHtml(i.attachment_name)} · #${i.attachment_id}</small>` : ''} ${escapeHtml(i.content)} ${canEdit() ? `<button class="subtle-button" data-resolve-issue="${i.id}" data-resolved="${i.resolved ? 0 : 1}">${i.resolved ? 'Reopen' : 'Resolve'}</button>` : ''}</p>`).join('')}</div>${canEdit() ? `<div class="add-line"><input data-issue-input="${t.id}" placeholder="Raise a specific issue"/><button data-add-issue="${t.id}" aria-label="Raise issue">＋</button></div>` : ''}</details></details>` : ''}
     </article>`;
   }).join('') : `<div class="empty-state"><strong>${tasks.length ? 'No matching tasks.' : 'No tasks yet.'}</strong><p>${tasks.length ? 'Choose another teammate or clear the search.' : 'Add a task and connect it to the original brief.'}</p></div>`;
   openTaskIds.forEach((id) => { const details = document.getElementById(id)?.querySelector('details'); if (details) details.open = true; });
+  for (const [id,key] of openExtras) {
+    const detail = document.getElementById(id)?.querySelector(`[data-task-extra="${key}"]`);
+    if (detail) detail.open = true;
+  }
+  visible.forEach(task => updateTaskComposer(task.id));
   $('#resource-list').innerHTML = (current?.resources || []).map((r) => `<div class="resource-item"><a href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.name)}</a></div>`).join('');
   $('#deliverable-owner').innerHTML = '<option value="">Unassigned</option>' + (current?.members || []).filter((member) => member.role !== 'teacher').map((member) => `<option value="${member.id}">${escapeHtml(member.name)}</option>`).join('');
   $('#deliverable-list').innerHTML = (current?.deliverables || []).length ? current.deliverables.map((item) => `<div class="deliverable-row"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.owner_name || 'Unassigned')} · ${escapeHtml(formatDate(item.due))}</small><input data-deliverable-file="${item.id}" value="${escapeHtml(item.file_ref)}" placeholder="Link to the file (Drive, OneDrive, etc.)" aria-label="File link for ${escapeHtml(item.title)}"/><select data-deliverable-status="${item.id}" aria-label="Status for ${escapeHtml(item.title)}">${['Not started','Ready','Submitted'].map((status) => `<option ${status === item.status ? 'selected' : ''}>${status}</option>`).join('')}</select><button type="button" class="secondary-button" data-save-deliverable="${item.id}">Save</button><div class="deliverable-file-actions"><input type="file" data-deliverable-upload="${item.id}" aria-label="Upload file for ${escapeHtml(item.title)}"/><button type="button" class="secondary-button" data-upload-deliverable="${item.id}">Upload file</button>${item.has_original ? `<button type="button" class="subtle-button" data-download-deliverable="${item.id}">Download ${escapeHtml(item.file_name || 'file')}</button>` : ''}</div></div>`).join('') : '<p class="field-help">No additional files required yet.</p>';
   renderProjectTimeline();
+  refreshScheduleFields($('#view-tasks'));
 }
 let activityProject = null;
 $('#activity-member').addEventListener('change',renderProjectTimeline);
@@ -1360,10 +1486,11 @@ function renderTeamReportProgress() {
   status.textContent = trackingBusy ? 'Checking the linked document…' :
     tracking?.status === 'unavailable' || tracking?.status === 'unreadable' ? 'Could not check the linked document. Check sharing or try again.' :
     tracking?.checked_at ? 'Checked ' + formatTimestamp(tracking.checked_at) + (tracking.status === 'partial' ? ' · Text only' : '') :
-    tracking ? 'Connected. Waiting for the first estimate.' :
+    tracking ? 'Connected. Checks run automatically while this page is open.' :
     latestSource('report') ? 'Report version saved.' :
     'Connect a shared Doc to estimate task progress.';
   $('#team-report-tools').hidden = !tracking || !canImportGoogleReport();
+  $('#check-team-report').hidden = !['unavailable','unreadable'].includes(tracking?.status);
   $('#check-team-report').disabled = trackingBusy || !tasks.length;
   $('#stop-team-report').disabled = trackingBusy;
   const coverage = $('#team-report-coverage');
@@ -1728,6 +1855,7 @@ document.addEventListener('click', (event) => {
     if (sectionPlanBusy || !canEdit()) return;
     const projectId = currentId;
     const rows = [...document.querySelectorAll('[data-plan-row]')];
+    if (rows.some(row => !checkScheduleField(row.querySelector('[data-plan-due]')))) return;
     const items = rows.map((row) => ({requirement_id:Number(row.dataset.planRow),title:row.querySelector('[data-plan-title]').value.trim().replace(/\s+/g, ' '),owner_id:Number(row.querySelector('[data-plan-owner]').value),due:row.querySelector('[data-plan-due]').value}));
     if (items.some((item) => item.title.length < 2 || !item.owner_id)) { $('#section-plan-status').textContent = 'Give every section a task name and owner.'; return; }
     sectionPlanBusy = true; $('#section-plan-status').textContent = 'Saving the confirmed plan…'; renderSectionPlan(current?.tasks || []);
@@ -1813,13 +1941,19 @@ document.addEventListener('click', (event) => {
   const edit = event.target.closest('[data-edit-requirement]'); if (edit) { const r = current.requirements.find((x) => x.id === Number(edit.dataset.editRequirement)); const content = edit.closest('.requirement-item')?.querySelector('div'); if (r && content && !content.querySelector('.requirement-inline-edit')) { const form = document.createElement('form'); form.className = 'requirement-inline-edit'; form.dataset.requirementId = String(r.id); form.innerHTML = '<textarea aria-label="Edit requirement text" rows="3"></textarea><div><button type="submit" class="primary-button">Save change</button><button type="button" class="secondary-button" data-cancel-requirement-edit>Cancel</button></div>'; form.querySelector('textarea').value = r.text; content.prepend(form); content.classList.add('is-editing'); form.querySelector('textarea').focus(); } return; }
   if (event.target.closest('[data-cancel-requirement-edit]')) { renderBrief(); return; }
   const submitTask = event.target.closest('[data-submit-task]'); if (submitTask) handle(async () => { const task = current.tasks.find((t) => t.id === Number(submitTask.dataset.submitTask)); if (!task) return; submitTask.disabled = true; try { await api(`/projects/${currentId}/tasks/${task.id}`,{method:'PATCH',body:json({status:'Submitted',expected_updated_at:task.updated_at})}); await loadCurrent(); toast('Contribution submitted. The report is not submitted.'); } finally { submitTask.disabled = false; } });
-  const evidence = event.target.closest('[data-save-evidence]'); if (evidence) handle(async () => { const id = Number(evidence.dataset.saveEvidence); const value = document.querySelector(`[data-evidence-input="${id}"]`).value.trim(); if (!value) return toast('Add evidence first.'); const task = current.tasks.find((t) => t.id === id); const combined = [task?.evidence?.trim(),value].filter(Boolean).join('\n\n'); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({evidence:combined,expected_updated_at:task.updated_at})}); await loadCurrent(); toast('Evidence shared with your team.'); });
-  const upload = event.target.closest('[data-upload-evidence]'); if (upload) handle(async () => { const id = Number(upload.dataset.uploadEvidence); const file = document.querySelector(`[data-evidence-file="${id}"]`).files[0]; if (!file) return toast('Choose an evidence file first.'); upload.disabled = true; try { const body = new FormData(); body.append('file',file); const attachment = await api(`/projects/${currentId}/tasks/${id}/evidence-file`,{method:'POST',body}); await loadCurrent(); toast(attachment.extraction_status === 'unavailable' ? 'Original saved. Paste readable evidence if you want AI to review it.' : attachment.extraction_status === 'partial' ? 'Evidence saved. Review the unreadable parts manually.' : 'Evidence file added to the task.'); } finally { upload.disabled = false; } });
-  const comment = event.target.closest('[data-add-comment]'); if (comment) handle(async () => { const id = Number(comment.dataset.addComment); const value = document.querySelector(`[data-comment-input="${id}"]`).value.trim(); if (!value) return; await api(`/projects/${currentId}/tasks/${id}/comments`,{method:'POST',body:json({content:value,attachment_id:Number($(`[data-discussion-attachment="${id}"]`)?.value) || null})}); await loadCurrent(); });
-  const issue = event.target.closest('[data-add-issue]'); if (issue) handle(async () => { const id = Number(issue.dataset.addIssue); const value = document.querySelector(`[data-issue-input="${id}"]`).value.trim(); if (!value) return; await api(`/projects/${currentId}/tasks/${id}/issues`,{method:'POST',body:json({content:value,attachment_id:Number($(`[data-discussion-attachment="${id}"]`)?.value) || null})}); await loadCurrent(); toast('Issue shared with the team.'); });
-  const resolve = event.target.closest('[data-resolve-issue]'); if (resolve) handle(async () => { await api(`/projects/${currentId}/issues/${resolve.dataset.resolveIssue}`,{method:'PATCH',body:json({resolved:resolve.dataset.resolved === '1'})}); await loadCurrent(); });
+  const evidence = event.target.closest('[data-save-evidence]');
+  if (evidence) { void saveAndReviewTask(Number(evidence.dataset.saveEvidence)); return; }
+  const removeTaskFile = event.target.closest('[data-remove-task-file]');
+  if (removeTaskFile) {
+    const id = Number(removeTaskFile.dataset.removeTaskFile), key = taskUpdateKey(currentId,id);
+    if (!taskUpdateStates.get(key)?.saving) {
+      taskUpdateDrafts.set(key,{...taskUpdateDrafts.get(key),file:null});
+      const input = document.getElementById(`task-upload-${id}`); if (input) input.value = '';
+      updateTaskComposer(id);
+    }
+    return;
+  }
   const blocker = event.target.closest('[data-save-blocker]'); if (blocker) handle(async () => { const id = Number(blocker.dataset.saveBlocker); const value = document.querySelector(`[data-blocker-input="${id}"]`).value.trim(); const task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({blocker_note:value,expected_updated_at:task.updated_at})}); await loadCurrent(); toast('Blocker note saved.'); });
-  const aiTask = event.target.closest('[data-ai-task]'); if (aiTask) handle(async () => { aiTask.disabled = true; try { const form = new FormData(); form.append('kind','task'); form.append('task_id',aiTask.dataset.aiTask); const result = await api(`/projects/${currentId}/checks`,{method:'POST',body:form}); const lines = result.items.map((i) => `${i.status.replaceAll('_',' ')}: ${i.reason}${i.question ? ` Question: ${i.question}` : ''}`).join('\n\n'); alert(lines || 'No results returned.'); await loadCurrent(); } finally { aiTask.disabled = false; } });
   const removeMember = event.target.closest('[data-remove-member]'); if (removeMember) handle(async () => { const id = Number(removeMember.dataset.removeMember); const member = current.members.find((m) => m.id === id); if (!canEdit() || current.role !== 'owner' || !member || !confirm(`Remove ${member.name} from this project? Their tasks will become unassigned and the team invite link will reset.`)) return; await api(`/projects/${currentId}/members/${id}`,{method:'DELETE'}); await loadCurrent(); renderManageMembers(); toast('Access removed. The team invite link was reset.'); });
 });
 document.addEventListener('input', (event) => {
@@ -1827,6 +1961,15 @@ document.addEventListener('input', (event) => {
   if (title) { const id = Number(title.dataset.planTitle); sectionPlanDraft.set(id,{...(sectionPlanDraft.get(id) || {}),title:title.value}); }
 });
 document.addEventListener('change', (event) => {
+  const attachmentTask = Number(event.target.dataset.evidenceFile);
+  if (attachmentTask) {
+    const key = taskUpdateKey(currentId,attachmentTask), file = event.target.files[0];
+    if (file && file.size > 10 * 1024 * 1024) { event.target.value = ''; toast('Choose a file up to 10 MB.'); return; }
+    if (file && !taskUpdateStates.get(key)?.saving) taskUpdateDrafts.set(key,{...taskUpdateDrafts.get(key),file});
+    updateTaskComposer(attachmentTask);
+    return;
+  }
+
   if (event.target.id === 'task-owner-select') { selectedTaskOwner = event.target.value; renderTasks(); return; }
   const due = event.target.closest('[data-plan-due]');
   if (due) { const id = Number(due.dataset.planDue); sectionPlanDraft.set(id,{...(sectionPlanDraft.get(id) || {}),due:due.value}); }
@@ -1844,6 +1987,9 @@ document.addEventListener('change', (event) => {
   if (event.target.dataset.merged) handle(async () => { const id = Number(event.target.dataset.merged), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({merged_to_report:event.target.checked,expected_updated_at:task.updated_at})}); await loadCurrent(); toast(event.target.checked ? 'Marked as merged into the main report.' : 'Marked as not yet merged.'); });
   if (event.target.dataset.taskDue) handle(async () => {
     const input = event.target, projectId = currentId, id = Number(input.dataset.taskDue);
+    const previous = current?.tasks?.find(task => task.id === id)?.due || '';
+    if (!checkScheduleField(input, previous)) { input.value = previous; return; }
+
     const task = current?.tasks?.find((entry) => entry.id === id);
     if (!task) return;
     input.disabled = true;
@@ -1941,7 +2087,7 @@ $('#register-tab').addEventListener('click', () => { setAuthMode('register'); $(
 $('#auth-password-toggle').addEventListener('click', () => setAuthPasswordVisibility($('#auth-password').type === 'password'));
 $('#auth-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const data = new FormData(event.currentTarget); $('#auth-error').textContent = ''; try { await api(`/auth/${authMode}`,{method:'POST',body:json({name:data.get('name') || '',email:data.get('email'),password:data.get('password')})}); await enterWorkspace(true); } catch (error) { $('#auth-error').textContent = error.message; } }); });
 $('#google-login').addEventListener('click', (event) => { if (!googleAvailable) { event.preventDefault(); $('#auth-error').textContent = 'Google login is not configured yet. Use your email and password for now.'; } });
-const signOut = () => handle(async () => { await api('/auth/logout',{method:'POST'}); clearTourPause(); ++ilmuSettingsRequest; $('#ilmu-key').value = ''; showIlmuConnection(false); ++workspaceRequest; ++detailRequest; ++switchRequest; pendingSwitch = 0; projectReads.clear(); $('#project-opening-status').hidden = true; user = null; projects = []; current = null; currentId = null; selectedCalendarDate = ''; calendarMonth = null; $('#workspace-task-project').value = ''; showAuth(); });
+const signOut = () => handle(async () => { await api('/auth/logout',{method:'POST'}); clearTourPause(); ++ilmuSettingsRequest; $('#ilmu-key').value = ''; showIlmuConnection(false); ++workspaceRequest; ++detailRequest; ++switchRequest; pendingSwitch = 0; projectReads.clear(); taskUpdateDrafts.clear(); taskUpdateStates.clear(); $('#project-opening-status').hidden = true; user = null; projects = []; current = null; currentId = null; selectedCalendarDate = ''; calendarMonth = null; $('#workspace-task-project').value = ''; showAuth(); });
 let ilmuSettingsRequest = 0;
 function showIlmuConnection(connected, workspaceKey = false) {
   $('#ilmu-key-disconnect').hidden = !connected;
@@ -2245,6 +2391,7 @@ function openTaskForm(requirementId) {
     if (input) input.checked = true;
   }
   if ((current?.members || []).filter(m => m.role !== 'teacher').length === 1) $('#task-owner').value = String(user.id);
+  refreshScheduleFields(form);
   $('#task-dialog').showModal();
 }
 $('#new-task-button').addEventListener('click', () => openTaskForm());
@@ -2330,7 +2477,10 @@ $('#project-dialog').addEventListener('cancel', event => { if (projectCreateBusy
 $('#project-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (projectCreateBusy) return;
-  const form = event.currentTarget, data = new FormData(form);
+  const form = event.currentTarget;
+  if (!checkTrimmedField(form.elements.name, 'Project name', 2, 120) ||
+      !checkTrimmedField(form.elements.course, 'Course', 0, 100) || !checkScheduleField(form.elements.deadline)) return;
+  const data = new FormData(form);
   const button = form.querySelector('[type="submit"]'), status = $('#project-create-status');
   const closeButtons = [...form.querySelectorAll('[data-close]')];
   projectCreateBusy = true;
@@ -2341,7 +2491,7 @@ $('#project-form').addEventListener('submit', async event => {
   status.textContent = 'Saving your project…';
   let result;
   try {
-    result = await api('/projects',{method:'POST',body:json({name:data.get('name'),course:data.get('course'),deadline:data.get('deadline'),timezone:data.get('timezone'),color:data.get('color')})});
+    result = await api('/projects',{method:'POST',body:json({name:data.get('name').trim(),course:data.get('course').trim(),deadline:data.get('deadline'),timezone:data.get('timezone'),color:data.get('color')})});
     status.textContent = 'Project saved. Opening it…';
     const [nextProjects, nextProject] = await Promise.all([api('/projects'), api('/projects/' + result.id)]);
     projects = nextProjects;
@@ -2375,18 +2525,26 @@ $('#project-form').addEventListener('submit', async event => {
 $('#task-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (!canEdit() || !currentId || $('#save-task-form').disabled) return;
+  if (!checkScheduleField(event.currentTarget.elements.due)) return;
   const form = event.currentTarget, data = new FormData(form), projectId = currentId;
   const quick = form.dataset.quick === '1', submit = $('#save-task-form'), notice = $('#task-form-error');
   const reqs = data.getAll('requirement_ids').map(Number);
+  if (!quick && (!checkTrimmedField(form.elements.title, 'Task title', 2, 200) ||
+      !checkTrimmedField(form.elements.blocker_note, 'Blocker note', 0, 1000))) return;
+  if (reqs.length > 30 || data.getAll('participant_ids').length > 20) {
+    notice.textContent = 'Choose up to 30 requirements and 20 participants.'; notice.hidden = false; return;
+  }
   if (quick && (!reqs.length || !data.get('owner_id'))) {
     notice.textContent = 'Choose a task owner.'; notice.hidden = false; return;
   }
   if (!quick && current?.requirements?.some(r => r.active && r.confirmed) && !reqs.length &&
       !confirm('This task is not linked to a brief requirement. Add it anyway?')) return;
+  const controls = [...form.querySelectorAll('[data-close]')];
+  controls.forEach(button => { button.disabled = true; });
   submit.disabled = true;
   notice.hidden = true;
   try {
-    await api(`/projects/${projectId}/tasks`,{method:'POST',body:json({title:data.get('title'),owner_id:data.get('owner_id') ? Number(data.get('owner_id')) : null,participant_ids:data.getAll('participant_ids').map(Number),requirement_ids:reqs,due:data.get('due'),blocker_note:data.get('blocker_note') || '',teacher_visible:data.has('teacher_visible')})});
+    await api(`/projects/${projectId}/tasks`,{method:'POST',body:json({title:data.get('title').trim(),owner_id:data.get('owner_id') ? Number(data.get('owner_id')) : null,participant_ids:data.getAll('participant_ids').map(Number),requirement_ids:reqs,due:data.get('due'),blocker_note:data.get('blocker_note') || '',teacher_visible:data.has('teacher_visible')})});
     if (projectId !== currentId) return;
     $('#task-dialog').close();
     form.reset();
@@ -2395,8 +2553,9 @@ $('#task-form').addEventListener('submit', async event => {
   } catch(error) {
     if (projectId !== currentId || !$('#task-dialog').open) return;
     notice.textContent = error.message; notice.hidden = false;
-  } finally { submit.disabled = false; }
+  } finally { submit.disabled = false; controls.forEach(button => { button.disabled = false; }); }
 });
+$('#task-dialog').addEventListener('cancel', event => { if ($('#save-task-form').disabled) event.preventDefault(); });
 $('#save-brief').addEventListener('click', () => handle(() => saveSource('brief')));
 $('#save-announcement').addEventListener('click', () => handle(() => saveSource('announcement')));
 $('#save-report').addEventListener('click', () => handle(() => saveSource('report')));
@@ -2424,11 +2583,18 @@ document.addEventListener('submit', (event) => {
   const form = event.target.closest('.requirement-inline-edit');
   if (!form) return;
   event.preventDefault();
-  const id = Number(form.dataset.requirementId), requirement = current?.requirements?.find((item) => item.id === id);
-  const text = form.querySelector('textarea').value.trim();
-  if (!requirement || !text || !canEdit()) return;
-  const button = form.querySelector('[type="submit"]'); button.disabled = true;
-  handle(async () => { try { await api(`/projects/${currentId}/requirements/${id}`,{method:'PATCH',body:json({text,confirmed:!!requirement.confirmed})}); await loadCurrent(); } finally { button.disabled = false; } });
+  const projectId = currentId, id = Number(form.dataset.requirementId);
+  const field = form.querySelector('textarea'), button = form.querySelector('[type="submit"]');
+  const cancel = form.querySelector('[data-cancel-requirement-edit]');
+  if (!canEdit() || button.disabled || !checkTrimmedField(field, 'Requirement', 2, 1000)) return;
+  const value = field.value.trim();
+  button.disabled = cancel.disabled = true;
+  handle(async () => {
+    try {
+      await api(`/projects/${projectId}/requirements/${id}`,{method:'PATCH',body:json({text:value})});
+      if (projectId === currentId) await loadCurrent();
+    } finally { button.disabled = cancel.disabled = false; }
+  });
 });
 function closeRequirementRow(restoreFocus = false) {
   const row = $('#requirement-add-row');
@@ -2473,7 +2639,7 @@ $('#requirement-add-row').addEventListener('submit', async (event) => {
     }
   } finally { save.disabled = cancel.disabled = false; }
 });
-$('#add-deliverable').addEventListener('click', () => handle(async () => { if (!requireProject()) return; const title = $('#deliverable-title').value.trim(); if (!title) return toast('Name the deliverable first.'); await api(`/projects/${currentId}/deliverables`,{method:'POST',body:json({title,owner_id:$('#deliverable-owner').value ? Number($('#deliverable-owner').value) : null,due:$('#deliverable-due').value})}); $('#deliverable-title').value = ''; $('#deliverable-due').value = ''; await loadCurrent(); toast('Deliverable added.'); }));
+$('#add-deliverable').addEventListener('click', () => handle(async () => { if (!requireProject()) return; const title = $('#deliverable-title').value.trim(); if (!title) return toast('Name the deliverable first.'); if (!checkScheduleField($('#deliverable-due'))) return; await api(`/projects/${currentId}/deliverables`,{method:'POST',body:json({title,owner_id:$('#deliverable-owner').value ? Number($('#deliverable-owner').value) : null,due:$('#deliverable-due').value})}); $('#deliverable-title').value = ''; $('#deliverable-due').value = ''; await loadCurrent(); toast('Deliverable added.'); }));
 $('#add-resource').addEventListener('click', () => handle(async () => { if (!requireProject()) return; const name = $('#resource-name').value.trim(), url = $('#resource-url').value.trim(); if (!name || !/^https?:\/\//i.test(url)) return toast('Enter a name and an http(s) link.'); await api(`/projects/${currentId}/resources`,{method:'POST',body:json({name,url,teacher_visible:$('#resource-teacher-visible').checked})}); $('#resource-name').value = ''; $('#resource-url').value = ''; $('#resource-teacher-visible').checked = false; await loadCurrent(); toast('Document link shared with your team.'); }));
 $('#run-check').addEventListener('click', () => {
   if (!requireProject() || !canEdit()) return;
@@ -2487,8 +2653,7 @@ $('#run-check').addEventListener('click', () => {
     return `Check finished for report #${report.id}. Review its evidence and materials.`;
   });
 });
-$('#submission-where').closest('label').insertAdjacentHTML('afterend', '<label>When was it submitted? <span class="field-help">Optional</span><input id="submission-at" type="datetime-local"/></label>');
-async function markSubmission(status) { if (!requireProject()) return; if (status === 'Ready' && (readDraft('report') || $('#report-file').files.length)) return toast('Save the current report first.'); const submittedAt = $('#submission-at').value ? new Date($('#submission-at').value).toISOString() : ''; await api(`/projects/${currentId}/submission`,{method:'POST',body:json({status,submitted_by:$('#submission-by').value.trim(),submitted_where:$('#submission-where').value.trim(),submitted_at:submittedAt,receipt_ref:$('#submission-receipt').value.trim(),submitted_at:$('#submission-when').value ? new Date($('#submission-when').value).toISOString() : '',edition_id:Number($('#submission-edition').value) || null})}); if (status === 'Submitted') { $('#submission-by').value = ''; $('#submission-where').value = ''; $('#submission-at').value = ''; $('#submission-receipt').value = ''; $('#submission-when').value = ''; $('#submission-edition').value = ''; } await loadCurrent(); toast(status === 'Submitted' ? 'Actual hand-in recorded with its report version.' : 'Project marked ready for submission.'); }
+async function markSubmission(status) { if (!requireProject()) return; if (status === 'Ready' && (readDraft('report') || $('#report-file').files.length)) return toast('Save the current report first.'); if (status === 'Submitted') { refreshHandInMax(); if (!$('#submission-when').reportValidity()) return; } await api(`/projects/${currentId}/submission`,{method:'POST',body:json({status,submitted_by:$('#submission-by').value.trim(),submitted_where:$('#submission-where').value.trim(),receipt_ref:$('#submission-receipt').value.trim(),submitted_at:$('#submission-when').value ? new Date($('#submission-when').value).toISOString() : '',edition_id:Number($('#submission-edition').value) || null})}); if (status === 'Submitted') { $('#submission-by').value = ''; $('#submission-where').value = ''; $('#submission-receipt').value = ''; $('#submission-when').value = ''; $('#submission-edition').value = ''; } await loadCurrent(); toast(status === 'Submitted' ? 'Actual hand-in recorded with its report version.' : 'Project marked ready for submission.'); }
 $('#mark-ready').addEventListener('click', () => handle(() => markSubmission('Ready')));
 $('#mark-submitted').addEventListener('click', () => handle(() => markSubmission('Submitted')));
 ['#submission-by','#submission-where'].forEach((selector) => $(selector).addEventListener('input', () => renderSubmission(current?.checks?.find((check) => check.kind === 'final'), latestSource('report'))));
@@ -2524,8 +2689,22 @@ $('#invite-teacher').addEventListener('click', () => {
   if ($('#people-invite-dialog').open) $('#people-teacher-email').focus();
 });
 function renderManageMembers() { $('#manage-members').innerHTML = (current?.members || []).map((m) => `<div class="resource-item"><span>${escapeHtml(m.name)} · ${escapeHtml(m.role)}</span>${m.role !== 'owner' ? `<button type="button" class="subtle-button" data-remove-member="${m.id}">Remove</button>` : ''}</div>`).join(''); $('#transfer-owner').innerHTML = '<option value="">Choose team member</option>' + (current?.members || []).filter((m) => m.role === 'member').map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join(''); }
-$('#manage-project').addEventListener('click', () => { if (current?.role !== 'owner') return; const form = $('#manage-form'); form.elements.name.value = current.name; form.elements.course.value = current.course || ''; form.elements.deadline.value = current.deadline || ''; form.elements.color.value = current.color || 'auto'; form.elements.color.dispatchEvent(new Event('change')); form.elements.timezone.value = current.timezone || 'UTC'; renderManageMembers(); form.querySelector('[type="submit"]').disabled = !!current.archived_at; $('#manage-dialog').showModal(); });
-$('#manage-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const form = event.currentTarget, data = new FormData(form); await api(`/projects/${currentId}`,{method:'PATCH',body:json({name:data.get('name'),course:data.get('course'),deadline:data.get('deadline'),timezone:data.get('timezone'),color:data.get('color')})}); await loadProjects(currentId); $('#manage-dialog').close(); toast('Project details saved.'); }); });
+$('#manage-project').addEventListener('click', () => { if (current?.role !== 'owner') return; const form = $('#manage-form'); form.elements.name.value = current.name; form.elements.course.value = current.course || ''; form.elements.deadline.value = current.deadline || ''; form.elements.color.value = current.color || 'auto'; form.elements.color.dispatchEvent(new Event('change')); form.elements.timezone.value = current.timezone || 'UTC'; form.elements.deadline.dataset.original = current.deadline || ''; refreshScheduleFields(form); renderManageMembers(); form.querySelector('[type="submit"]').disabled = !!current.archived_at; $('#manage-dialog').showModal(); });
+$('#manage-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const form = event.currentTarget, projectId = currentId, save = form.querySelector('[type="submit"]');
+  if (save.disabled || !checkTrimmedField(form.elements.name, 'Project name', 2, 120) ||
+      !checkTrimmedField(form.elements.course, 'Course', 0, 100) ||
+      !checkScheduleField(form.elements.deadline, form.elements.deadline.dataset.original)) return;
+  const data = new FormData(form);
+  save.disabled = true;
+  handle(async () => {
+    try {
+      await api(`/projects/${projectId}`,{method:'PATCH',body:json({name:data.get('name').trim(),course:data.get('course').trim(),deadline:data.get('deadline'),timezone:data.get('timezone'),color:data.get('color')})});
+      if (projectId === currentId) { await loadProjects(projectId); $('#manage-dialog').close(); toast('Project details saved.'); }
+    } finally { save.disabled = false; }
+  });
+});
 $('#rotate-invite').addEventListener('click', () => handle(async () => { if (!confirm('Reset the invite link? The old link will stop working.')) return; await api(`/projects/${currentId}/rotate-invite`,{method:'POST'}); await loadCurrent(); toast('Invite link reset. Copy the new link from the overview.'); }));
 $('#transfer-owner-button').addEventListener('click', () => handle(async () => { const id = Number($('#transfer-owner').value); if (!id) return toast('Choose a team member first.'); const name = current.members.find((m) => m.id === id)?.name; if (!confirm(`Transfer project ownership to ${name}?`)) return; await api(`/projects/${currentId}/owner`,{method:'POST',body:json({user_id:id})}); $('#manage-dialog').close(); await loadCurrent(); toast(`Ownership transferred to ${name}.`); }));
 $('#leave-project').addEventListener('click', () => handle(async () => { if (!requireProject()) return; if (current.role === 'owner') return toast('Transfer ownership to a team member before leaving.'); if (!confirm(`Leave ${current.name}? Your assigned tasks will become unassigned.`)) return; await api(`/projects/${currentId}/leave`,{method:'POST'}); await loadProjects(); navigate('overview'); toast('You left the project.'); }));

@@ -4417,3 +4417,14 @@ html[data-theme] .app-shell.reference-layout #view-people .project-people-list l
  #view-brief .section-plan-row{grid-template-columns:22px minmax(0,1fr)}
  #view-brief .section-plan-assignment{grid-column:2}
 }
+
+/* One update composer; secondary controls stay out of the main flow. */
+#view-tasks .task-date-edit{display:block;max-width:210px}
+#view-tasks .task-update textarea{width:100%;min-height:66px;resize:vertical}
+#view-tasks .task-update-actions{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+#view-tasks .task-update-actions>[hidden],#view-tasks .task-update [data-task-update-status]:empty{display:none!important}
+#view-tasks .task-update-actions [data-task-file-name]{max-width:36ch;overflow-wrap:anywhere;font-size:12px;color:var(--muted)}
+#view-tasks .task-update-actions [data-save-evidence]{margin-inline-start:auto;min-height:40px}
+#view-tasks .task-attach-button{display:inline-flex;align-items:center;gap:6px;min-height:40px}
+#view-tasks .task-extra-controls{margin-top:6px;border-top:1px solid var(--workspace-divider,#d6d8d0)}
+#view-tasks .task-extra-controls>summary{min-height:36px;display:list-item}

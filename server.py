@@ -16,7 +16,7 @@ import zipfile
 from contextlib import contextmanager
 from contextvars import ContextVar
 from threading import Lock
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urlencode
 from xml.etree import ElementTree as ET
@@ -257,10 +257,12 @@ def row_dict(row):
     return dict(row) if row else None
 
 
-def require_text(value: str, label: str):
+def require_text(value: str, label: str, minimum: int = 1):
     clean = value.strip()
     if not clean:
         raise HTTPException(400, f"{label} cannot be blank")
+    if len(clean) < minimum:
+        raise HTTPException(400, f"{label} needs at least {minimum} characters")
     return clean
 
 
@@ -272,6 +274,17 @@ def require_date(value: str):
         except ValueError as exc:
             raise HTTPException(400, "Use a valid date in YYYY-MM-DD format") from exc
     return value
+
+
+def require_schedule_date(value: str, zone: str, label: str, previous: str = ""):
+    value = require_date(value)
+    if value and value != previous and value < datetime.fromtimestamp(now(), ZoneInfo(zone)).date().isoformat():
+        raise HTTPException(400, f"{label} cannot be in the past ({zone})")
+    return value
+
+
+def project_schedule_timezone(db, project_id: int):
+    return db.execute("SELECT timezone FROM projects WHERE id=?", (project_id,)).fetchone()["timezone"]
 
 
 def require_timezone(value: str):
@@ -289,8 +302,10 @@ def task_requirements(db, task, project_id):
 
 def validate_requirement_ids(db, project_id, values):
     ids = list(dict.fromkeys(values))
-    if any(not db.execute("SELECT 1 FROM requirements WHERE id=? AND project_id=? AND confirmed=1 AND active=1", (rid, project_id)).fetchone() for rid in ids):
-        raise HTTPException(400, "Choose confirmed requirements in this project")
+    for rid in ids:
+        requirement = db.execute("SELECT text,source_quote FROM requirements WHERE id=? AND project_id=? AND confirmed=1 AND active=1", (rid, project_id)).fetchone()
+        if not requirement or not report_content_requirements([row_dict(requirement)]):
+            raise HTTPException(400, "Choose a confirmed report requirement, not a submission instruction")
     return ids
 
 
@@ -1186,10 +1201,11 @@ def list_projects(threadline_session: str | None = Cookie(None), workspace: bool
 def create_project(payload: ProjectInput, request: Request, threadline_session: str | None = Cookie(None)):
     same_origin(request)
     user = auth(threadline_session)
-    name = require_text(payload.name, "Project name")
-    require_date(payload.deadline)
+    name = require_text(payload.name, "Project name", 2)
+    project_zone = require_timezone(payload.timezone)
+    require_schedule_date(payload.deadline, project_zone, "Deadline")
     with database() as db:
-        cur = db.execute("INSERT INTO projects(name,course,deadline,created_by,invite_code,created_at,timezone,color) VALUES(?,?,?,?,?,?,?,?)", (name, payload.course.strip(), payload.deadline, user["id"], secrets.token_urlsafe(18), now(), require_timezone(payload.timezone), payload.color))
+        cur = db.execute("INSERT INTO projects(name,course,deadline,created_by,invite_code,created_at,timezone,color) VALUES(?,?,?,?,?,?,?,?)", (name, payload.course.strip(), payload.deadline, user["id"], secrets.token_urlsafe(18), now(), project_zone, payload.color))
         db.execute("INSERT INTO members VALUES(?,?,?)", (cur.lastrowid, user["id"], "owner"))
         log_activity(db, cur.lastrowid, user["id"], "project_created", name)
     return {"id": cur.lastrowid}
@@ -1501,10 +1517,10 @@ def update_project(project_id: int, payload: ProjectPatch, request: Request, thr
         if membership(db, project_id, user["id"], write=True) != "owner":
             raise HTTPException(403, "Only the project creator can edit project details")
         current = db.execute("SELECT name,course,deadline,timezone,color FROM projects WHERE id=?", (project_id,)).fetchone()
-        name = require_text(payload.name, "Project name") if payload.name is not None else current["name"]
+        name = require_text(payload.name, "Project name", 2) if payload.name is not None else current["name"]
         course = payload.course.strip() if payload.course is not None else current["course"]
-        deadline = require_date(payload.deadline) if payload.deadline is not None else current["deadline"]
         timezone_name = require_timezone(payload.timezone) if payload.timezone is not None else current["timezone"]
+        deadline = require_schedule_date(payload.deadline, timezone_name, "Deadline", current["deadline"]) if payload.deadline is not None else current["deadline"]
         color = payload.color if payload.color is not None else current["color"]
         db.execute("UPDATE projects SET name=?,course=?,deadline=?,timezone=?,color=? WHERE id=?", (name, course, deadline, timezone_name, color, project_id))
         log_activity(db, project_id, user["id"], "project_updated", name)
@@ -2179,7 +2195,7 @@ async def suggest_requirements(project_id: int, request: Request, source_id: int
 def add_requirement(project_id: int, payload: RequirementInput, request: Request, threadline_session: str | None = Cookie(None)):
     same_origin(request)
     user = auth(threadline_session)
-    text = require_text(payload.text, "Requirement")
+    text = require_text(payload.text, "Requirement", 2)
     with database() as db:
         membership(db, project_id, user["id"], write=True)
         if payload.source_id and not db.execute("SELECT 1 FROM sources WHERE id=? AND project_id=? AND kind IN ('brief','announcement')", (payload.source_id, project_id)).fetchone():
@@ -2231,10 +2247,13 @@ def confirm_requirements(project_id: int, payload: RequirementConfirmation, requ
 def patch_requirement(project_id: int, requirement_id: int, payload: RequirementInput, request: Request, threadline_session: str | None = Cookie(None)):
     same_origin(request)
     user = auth(threadline_session)
-    text = require_text(payload.text, "Requirement")
+    text = require_text(payload.text, "Requirement", 2)
     with database() as db:
         membership(db, project_id, user["id"], write=True)
-        result = db.execute("UPDATE requirements SET text=?,confirmed=? WHERE id=? AND project_id=?", (text, int(payload.confirmed), requirement_id, project_id))
+        if "confirmed" in payload.model_fields_set:
+            result = db.execute("UPDATE requirements SET text=?,confirmed=? WHERE id=? AND project_id=? AND active=1", (text, int(payload.confirmed), requirement_id, project_id))
+        else:
+            result = db.execute("UPDATE requirements SET text=? WHERE id=? AND project_id=? AND active=1", (text, requirement_id, project_id))
         if not result.rowcount:
             raise HTTPException(404, "Requirement not found")
         invalidate_submission(db, project_id)
@@ -2262,9 +2281,9 @@ async def suggest_sections(project_id: int, request: Request, threadline_session
     with database() as db:
         membership(db, project_id, user["id"], write=True)
         members = [row_dict(row) for row in db.execute("SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.role!='teacher' ORDER BY u.name", (project_id,))]
-        requirements = [row_dict(row) for row in db.execute("SELECT id,text FROM requirements WHERE project_id=? AND active=1 AND confirmed=1 ORDER BY id", (project_id,))]
+        requirements = [row_dict(row) for row in db.execute("SELECT id,text,source_quote FROM requirements WHERE project_id=? AND active=1 AND confirmed=1 ORDER BY id", (project_id,))]
         covered = {row["requirement_id"] for row in db.execute("SELECT tr.requirement_id FROM task_requirements tr JOIN tasks t ON t.id=tr.task_id WHERE t.project_id=?", (project_id,))}
-    pending = [item for item in requirements if item["id"] not in covered and not is_submission_logistics(item["text"])]
+    pending = [item for item in requirements if item["id"] not in covered and not is_submission_logistics(item["text"]) and not is_submission_logistics(item.get("source_quote", ""))]
     if not pending:
         raise HTTPException(409, "No unassigned confirmed requirements remain")
     if not members:
@@ -2301,15 +2320,18 @@ def confirm_sections(project_id: int, payload: SectionPlan, request: Request, th
     with database() as db:
         membership(db, project_id, user["id"], write=True)
         valid_members = {row["user_id"] for row in db.execute("SELECT user_id FROM members WHERE project_id=? AND role!='teacher'", (project_id,))}
-        valid_requirements = {row["id"] for row in db.execute("SELECT id,text FROM requirements WHERE project_id=? AND active=1 AND confirmed=1", (project_id,)) if not is_submission_logistics(row["text"])}
+        confirmed = [row_dict(row) for row in db.execute("SELECT id,text,source_quote FROM requirements WHERE project_id=? AND active=1 AND confirmed=1", (project_id,))]
+        valid_requirements = {row["id"] for row in report_content_requirements(confirmed)}
         if any(item.owner_id not in valid_members or item.requirement_id not in valid_requirements for item in payload.items):
             raise HTTPException(409, "A member or requirement changed. Review the plan again")
         covered = {row["requirement_id"] for row in db.execute("SELECT tr.requirement_id FROM task_requirements tr JOIN tasks t ON t.id=tr.task_id WHERE t.project_id=?", (project_id,))}
         if covered.intersection(ids):
             raise HTTPException(409, "A section was already assigned. Refresh the plan")
+        zone = project_schedule_timezone(db, project_id)
+        dates = [require_schedule_date(item.due, zone, "Due date") for item in payload.items]
         created = []
-        for item in payload.items:
-            cur = db.execute("INSERT INTO tasks(project_id,requirement_id,title,owner_id,due,status,evidence,updated_at,blocker_note,teacher_visible) VALUES(?,?,?,?,?,'Not started','',?,'',0)", (project_id, item.requirement_id, item.title.strip(), item.owner_id, require_date(item.due), now()))
+        for item, due in zip(payload.items, dates):
+            cur = db.execute("INSERT INTO tasks(project_id,requirement_id,title,owner_id,due,status,evidence,updated_at,blocker_note,teacher_visible) VALUES(?,?,?,?,?,'Not started','',?,'',0)", (project_id, item.requirement_id, require_text(item.title, "Task title", 2), item.owner_id, due, now()))
             db.execute("INSERT INTO task_requirements(task_id,requirement_id) VALUES(?,?)", (cur.lastrowid, item.requirement_id))
             created.append(cur.lastrowid)
         invalidate_submission(db, project_id)
@@ -2321,12 +2343,12 @@ def confirm_sections(project_id: int, payload: SectionPlan, request: Request, th
 def add_task(project_id: int, payload: TaskInput, request: Request, threadline_session: str | None = Cookie(None)):
     same_origin(request)
     user = auth(threadline_session)
-    title = require_text(payload.title, "Task title")
-    require_date(payload.due)
+    title = require_text(payload.title, "Task title", 2)
     if payload.status not in {"Not started", "In progress", "Blocked", "Submitted"}:
         raise HTTPException(400, "Invalid status")
     with database() as db:
         membership(db, project_id, user["id"], write=True)
+        require_schedule_date(payload.due, project_schedule_timezone(db, project_id), "Due date")
         if payload.owner_id and not db.execute("SELECT 1 FROM members WHERE project_id=? AND user_id=? AND role!='teacher'", (project_id, payload.owner_id)).fetchone():
             raise HTTPException(400, "Owner is not a project member")
         if payload.status == "Submitted":
@@ -2367,7 +2389,8 @@ def patch_task(project_id: int, task_id: int, payload: TaskPatch, request: Reque
             if task["owner_id"] != user["id"] or owner != user["id"]:
                 raise HTTPException(403, "Only the assigned task owner can submit the contribution")
             saved_evidence = re.sub(r"(?m)^\[Uploaded: [^\r\n]*\]\s*", "", task["evidence"]).strip()
-            if not saved_evidence or (payload.evidence is not None and payload.evidence.strip() != task["evidence"].strip()):
+            attachment = db.execute("SELECT 1 FROM task_attachments WHERE task_id=? LIMIT 1", (task_id,)).fetchone()
+            if (not saved_evidence and not attachment) or (payload.evidence is not None and payload.evidence.strip() != task["evidence"].strip()):
                 raise HTTPException(409, "Save the evidence before submitting the contribution")
         blocker = payload.blocker_note.strip() if payload.blocker_note is not None else task["blocker_note"]
         teacher_visible = int(payload.teacher_visible) if payload.teacher_visible is not None else task["teacher_visible"]
@@ -2385,7 +2408,7 @@ def patch_task(project_id: int, task_id: int, payload: TaskPatch, request: Reque
         merged_source_id = latest_report["id"] if payload.merged_to_report else None if payload.merged_to_report is not None else task["merged_report_source_id"]
         if not merged:
             merged_source_id = None
-        db.execute("UPDATE tasks SET status=?,evidence=?,owner_id=?,updated_at=?,blocker_note=?,teacher_visible=?,merged_to_report=?,merged_report_source_id=?,due=? WHERE id=?", (status, payload.evidence if payload.evidence is not None else task["evidence"], owner, max(now(), task["updated_at"] + 1), blocker, teacher_visible, merged, merged_source_id, require_date(payload.due) if payload.due is not None else task["due"], task_id))
+        db.execute("UPDATE tasks SET status=?,evidence=?,owner_id=?,updated_at=?,blocker_note=?,teacher_visible=?,merged_to_report=?,merged_report_source_id=?,due=? WHERE id=?", (status, payload.evidence if payload.evidence is not None else task["evidence"], owner, max(now(), task["updated_at"] + 1), blocker, teacher_visible, merged, merged_source_id, require_schedule_date(payload.due, project_schedule_timezone(db, project_id), "Due date", task["due"]) if payload.due is not None else task["due"], task_id))
         invalidate_submission(db, project_id)
         if payload.participant_ids is not None:
             participants = valid_participants(db, project_id, payload.participant_ids)
@@ -2525,14 +2548,14 @@ def add_resource(project_id: int, payload: ResourceInput, request: Request, thre
 def add_deliverable(project_id: int, payload: DeliverableInput, request: Request, threadline_session: str | None = Cookie(None)):
     same_origin(request)
     user = auth(threadline_session)
-    require_date(payload.due)
     if payload.status not in {"Not started", "Ready", "Submitted"}:
         raise HTTPException(400, "Invalid deliverable status")
     with database() as db:
         membership(db, project_id, user["id"], write=True)
+        require_schedule_date(payload.due, project_schedule_timezone(db, project_id), "Due date")
         if payload.owner_id and not db.execute("SELECT 1 FROM members WHERE project_id=? AND user_id=? AND role!='teacher'", (project_id, payload.owner_id)).fetchone():
             raise HTTPException(400, "Owner is not a project member")
-        cur = db.execute("INSERT INTO deliverables(project_id,title,owner_id,due,file_ref,status,created_at) VALUES(?,?,?,?,?,?,?)", (project_id, require_text(payload.title, "Deliverable title"), payload.owner_id, payload.due, payload.file_ref.strip(), payload.status, now()))
+        cur = db.execute("INSERT INTO deliverables(project_id,title,owner_id,due,file_ref,status,created_at) VALUES(?,?,?,?,?,?,?)", (project_id, require_text(payload.title, "Deliverable title", 2), payload.owner_id, payload.due, payload.file_ref.strip(), payload.status, now()))
         invalidate_submission(db, project_id)
         log_activity(db, project_id, user["id"], "deliverable_added", payload.title)
     return {"id": cur.lastrowid}
@@ -2542,7 +2565,6 @@ def add_deliverable(project_id: int, payload: DeliverableInput, request: Request
 def update_deliverable(project_id: int, deliverable_id: int, payload: DeliverableInput, request: Request, threadline_session: str | None = Cookie(None)):
     same_origin(request)
     user = auth(threadline_session)
-    require_date(payload.due)
     if payload.status not in {"Not started", "Ready", "Submitted"}:
         raise HTTPException(400, "Invalid deliverable status")
     if payload.status != "Not started" and not payload.file_ref.strip():
@@ -2551,7 +2573,11 @@ def update_deliverable(project_id: int, deliverable_id: int, payload: Deliverabl
         membership(db, project_id, user["id"], write=True)
         if payload.owner_id and not db.execute("SELECT 1 FROM members WHERE project_id=? AND user_id=? AND role!='teacher'", (project_id, payload.owner_id)).fetchone():
             raise HTTPException(400, "Owner is not a project member")
-        changed = db.execute("UPDATE deliverables SET title=?,owner_id=?,due=?,file_ref=?,status=? WHERE id=? AND project_id=?", (require_text(payload.title, "Deliverable title"), payload.owner_id, payload.due, payload.file_ref.strip(), payload.status, deliverable_id, project_id))
+        previous = db.execute("SELECT due FROM deliverables WHERE id=? AND project_id=?", (deliverable_id, project_id)).fetchone()
+        if not previous:
+            raise HTTPException(404, "Deliverable not found")
+        require_schedule_date(payload.due, project_schedule_timezone(db, project_id), "Due date", previous["due"])
+        changed = db.execute("UPDATE deliverables SET title=?,owner_id=?,due=?,file_ref=?,status=? WHERE id=? AND project_id=?", (require_text(payload.title, "Deliverable title", 2), payload.owner_id, payload.due, payload.file_ref.strip(), payload.status, deliverable_id, project_id))
         if not changed.rowcount:
             raise HTTPException(404, "Deliverable not found")
         invalidate_submission(db, project_id)
@@ -2639,12 +2665,13 @@ def update_submission(project_id: int, payload: SubmissionInput, request: Reques
                         raise ValueError("timezone missing")
                 except ValueError as exc:
                     raise HTTPException(400, "Enter a submission time with its timezone") from exc
+                if parsed.astimezone(timezone.utc) > datetime.fromtimestamp(now(), timezone.utc):
+                    raise HTTPException(400, "A recorded hand-in time cannot be in the future")
             edition = db.execute("SELECT report_id FROM editions WHERE project_id=? AND id=?", (project_id, payload.edition_id)).fetchone() if payload.edition_id is not None else None
             if payload.edition_id is not None and not edition:
                 raise HTTPException(400, "Select a locked edition in this project")
-            report = db.execute("SELECT id FROM sources WHERE project_id=? AND kind='report' ORDER BY id DESC LIMIT 1", (project_id,)).fetchone()
             db.execute("INSERT INTO hand_ins(project_id,report_id,submitted_by,submitted_where,recorded_by,recorded_at,submitted_at,receipt_ref,edition_id) VALUES(?,?,?,?,?,?,?,?,?)",
-                (project_id, edition["report_id"] if edition else (report["id"] if report else None), payload.submitted_by.strip(), payload.submitted_where.strip(), user["id"], now(), submitted_at, payload.receipt_ref.strip(), payload.edition_id))
+                (project_id, edition["report_id"] if edition else None, payload.submitted_by.strip(), payload.submitted_where.strip(), user["id"], now(), submitted_at, payload.receipt_ref.strip(), payload.edition_id))
         if payload.status == "Submitted":
             db.execute("UPDATE projects SET submission_status=?,submission_by=?,submission_where=? WHERE id=?", (payload.status, payload.submitted_by.strip(), payload.submitted_where.strip(), project_id))
         else:
@@ -2688,8 +2715,7 @@ async def run_project_check(project_id, user, kind, task_id, expected_source_id,
     with database() as db:
         membership(db, project_id, user["id"], write=True)
         requirements = [row_dict(r) for r in db.execute("SELECT id,text,source_quote FROM requirements WHERE project_id=? AND confirmed=1 AND active=1 ORDER BY id", (project_id,))]
-        if kind == "final":
-            requirements = report_content_requirements(requirements)
+        requirements = report_content_requirements(requirements)
         if not requirements:
             raise HTTPException(400, "Confirm at least one requirement first")
         if kind == "final":
@@ -2800,8 +2826,8 @@ async def run_project_check(project_id, user, kind, task_id, expected_source_id,
     with database() as db:
         membership(db, project_id, user["id"], write=True)
         fresh_requirements = [row_dict(r) for r in db.execute("SELECT id,text,source_quote FROM requirements WHERE project_id=? AND confirmed=1 AND active=1 ORDER BY id", (project_id,))]
+        fresh_requirements = report_content_requirements(fresh_requirements)
         if kind == "final":
-            fresh_requirements = report_content_requirements(fresh_requirements)
             latest = db.execute("SELECT id,content FROM sources WHERE project_id=? AND kind='report' ORDER BY id DESC LIMIT 1", (project_id,)).fetchone()
             if not latest or latest["id"] != source_id or final_check_hash(fresh_requirements, latest["content"], final_materials(db, project_id, latest["id"], latest["content"])) != input_hash:
                 raise HTTPException(409, "Report, requirements or deliverables changed while checking. Run the check again")
