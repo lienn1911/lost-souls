@@ -3541,15 +3541,12 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode #view-project .
 
 /* Add a requirement in place rather than opening a second section. */
 .app-shell #view-brief .requirement-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:none}
-.app-shell #view-brief #open-requirement-row[hidden],.app-shell #view-brief .requirement-add-row[hidden],.app-shell #view-brief #requirement-replaces-wrap[hidden]{display:none!important}
+.app-shell #view-brief #open-requirement-row[hidden],.app-shell #view-brief .requirement-add-row[hidden]{display:none!important}
 .app-shell #view-brief #open-requirement-row{min-height:40px;padding:6px 13px}
 .app-shell #view-brief .requirement-add-row{padding:12px 0;border-block:1px solid var(--separator);margin:0 0 4px}
 .app-shell #view-brief .requirement-add-fields{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px}
 .app-shell #view-brief #new-requirement{width:100%;min-width:0;min-height:42px}
 .app-shell #view-brief .requirement-add-fields button{min-height:40px;white-space:nowrap}
-.app-shell #view-brief .requirement-row-options{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px}
-.app-shell #view-brief .requirement-row-options label{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;font-size:12px}
-.app-shell #view-brief .requirement-row-options select{min-width:0;max-width:min(240px,60vw);min-height:34px}
 .app-shell #view-brief #requirement-add-error:not(:empty){margin:8px 0 0;color:#912c25!important}
 .app-shell #view-brief #requirement-add-error:empty{display:none}
 @media(max-width:560px){
@@ -3657,10 +3654,27 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #proje
  .app-shell.reference-layout #view-overview.active.has-project{grid-template-columns:minmax(0,1fr) minmax(215px,280px);grid-template-areas:"heading priorities" "folders priorities";column-gap:22px}
 }
 
+/* Project summaries and calendar share one readable progress pattern. */
+.app-shell.reference-layout #view-overview .overview-progress{grid-column:1;grid-row:3;display:grid;gap:12px;padding:22px 24px}
+.app-shell.reference-layout #view-overview .overview-progress[hidden],.app-shell.reference-layout #view-calendar .calendar-progress[hidden]{display:none!important}
+.overview-eyebrow{display:block;color:var(--muted,#716e65);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.overview-progress-head{display:flex;align-items:end;justify-content:space-between;gap:16px}
+.overview-progress-head h2{margin:5px 0 0;font-size:19px;line-height:1.3}
+.overview-progress-head strong{font-size:24px;font-variant-numeric:tabular-nums}
+.overview-progress progress,.calendar-progress progress{display:block;width:100%;height:12px;accent-color:#438f88}
+.overview-progress p,.calendar-progress p{margin:0;color:var(--muted,#716e65);font-size:13px;line-height:1.5}
+.overview-progress .subtle-button,.calendar-progress .subtle-button{justify-self:start;padding:0}
+.app-shell.reference-layout #view-overview .hero-copy{max-width:760px}
+.app-shell.reference-layout #view-overview .hero-copy .overview-eyebrow{color:var(--muted,#716e65)}
+@media(max-width:780px){.app-shell.reference-layout #view-overview .overview-progress{grid-column:1;grid-row:3}}
+
 /* Workspace Calendar is a separate view; dashboard and date grid never overlap. */
 .app-shell.reference-layout #view-calendar{max-width:none}
 .workspace-calendar-layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(220px,1fr);gap:24px;align-items:start}
-.workspace-month,.workspace-day-agenda{min-width:0;border:1px solid #deded6;border-radius:12px;background:#fff;color:#282823;padding:18px}
+.workspace-month,.workspace-day-agenda,.calendar-progress{min-width:0;border:1px solid #deded6;border-radius:12px;background:#fff;color:#282823;padding:18px}
+.workspace-calendar-side{display:grid;gap:16px;min-width:0}
+.calendar-progress{display:grid;gap:12px}
+.calendar-legend{margin:12px 2px 0;color:#64645b;font-size:12px}
 .workspace-month-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 .workspace-month-toolbar h2,.workspace-day-agenda h3{font-size:17px;margin:0;color:#282823;line-height:1.25}
 .workspace-month-controls{display:flex;gap:5px;align-items:center}
@@ -3669,7 +3683,11 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #proje
 .workspace-month-controls .ui-icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .workspace-month .calendar-weekdays,.workspace-month .calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
 .workspace-month .calendar-weekdays{margin:0 0 8px;color:#64645b;font-size:12px}
-.workspace-month .calendar-days>button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;height:auto;min-height:48px;padding:3px;aspect-ratio:auto;background:#fafaf7;color:#34342f;border:1px solid transparent;border-radius:7px;font:inherit;cursor:pointer}
+.workspace-month .calendar-days>button{display:flex;align-items:stretch;justify-content:flex-start;flex-direction:column;gap:10px;min-width:0;min-height:108px;padding:10px;aspect-ratio:auto;background:#fff;color:#34342f;border:1px solid #e8e5dd;border-radius:7px;font:inherit;text-align:left;cursor:pointer}
+.workspace-month .calendar-days>button b{font-size:13px;font-variant-numeric:tabular-nums}
+.workspace-month .calendar-day-events{display:grid;gap:5px;min-width:0}
+.workspace-month .calendar-event-chip{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 7px;border-left:3px solid var(--project-dot,#438f88);border-radius:3px;background:var(--project-bg,#e2f0eb);color:var(--project-fg,#202942);font-size:11px;font-weight:600}
+.workspace-month .calendar-day-events small{font-size:11px;color:#64645b}
 .workspace-month .calendar-days>button.has-deadline{background:#faf5e8;border-color:#e8dcc2}
 .workspace-month .calendar-days>button:hover{border-color:#867653}
 .workspace-month .calendar-days>button[aria-current=date]{text-decoration:underline;text-underline-offset:3px}
@@ -3687,7 +3705,8 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #proje
 .workspace-day-agenda .calendar-agenda-due small{margin-left:6px;color:#62522c}
 .calendar-empty-day{color:#62605a;font-size:14px;margin:14px 0 2px}
 @media(max-width:990px){.workspace-calendar-layout{grid-template-columns:minmax(0,1fr);gap:14px}}
-@media(max-width:520px){.workspace-month,.workspace-day-agenda{padding:12px}.workspace-month .calendar-days>button{min-height:43px}.workspace-month-toolbar h2{font-size:15px}.workspace-month-controls button{min-width:38px;min-height:38px}}
+@media(max-width:720px){.workspace-month .calendar-days>button{min-height:60px;padding:5px}.workspace-month .calendar-event-chip{display:none}.workspace-month .calendar-day-events small{font-size:10px}.workspace-month .calendar-days>button.has-deadline .calendar-day-events::before{content:"";width:6px;height:6px;border-radius:50%;background:#438f88}}
+@media(max-width:520px){.workspace-month,.workspace-day-agenda{padding:12px}.workspace-month-toolbar h2{font-size:15px}.workspace-month-controls button{min-width:38px;min-height:38px}}
 
 /* Short answers stay readable on narrow chat panels. */
 .app-shell .assistant-message.assistant p+p{margin-top:8px}
@@ -3966,8 +3985,9 @@ html[data-theme="dark"] #view-brief .choice-tag{border-color:rgba(150,175,235,.4
 #requirement-source-dialog .requirement-source-content{padding:22px}
 #requirement-source-dialog form{position:static;padding:0}
 #requirement-source-dialog h2{margin:0 40px 5px 0}
-#requirement-source-name{color:#555e56;margin-bottom:12px;overflow-wrap:anywhere}
-#requirement-source-context{margin:0 0 12px;padding:12px;border-inline-start:2px solid #d9c899;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+#requirement-source-name{color:var(--muted,#555e56);margin-bottom:12px;overflow-wrap:anywhere}
+html[data-theme="dark"] #requirement-source-name{color:#d6d9d2}
+#requirement-source-context{margin:0 0 12px;padding:12px;border-inline-start:2px solid #d9c899;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
 #requirement-source-context mark{background:#f4e5a9;color:#272522}
 #requirement-source-download:not([hidden]){display:inline-flex;text-decoration:none}
 

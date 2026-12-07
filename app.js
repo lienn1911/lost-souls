@@ -501,7 +501,9 @@ function renderOverview() {
   $('#hero-title').textContent = projects.length ? 'Keep every project on track' : 'Start your first project';
   $('#hero-course').textContent = `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`;
   $('#hero-deadline').textContent = nearest ? `Next due ${formatDate(nearest.deadline)}` : 'No deadline set';
+  $('#hero-description').textContent = projects.length ? 'Open a project below to review its work, people and next deadline.' : 'Add your assignment brief, then invite your group.';
   $('#hero-open').textContent = 'Create project';
+  renderProjectProgress('overview');
   renderAllDeadlines();
   renderProjectLibrary();
   renderDashboardToday();
@@ -633,7 +635,29 @@ const projectPalette = ['blue', 'sage', 'lavender', 'peach', 'gold', 'cocoa'];
 function projectColour(project) {
   return projectPalette.includes(project.color) ? project.color : projectPalette[Math.abs(Number(project.id) || 0) % projectPalette.length];
 }
+function projectProgress() {
+  if (!current || current.role === 'teacher') return null;
+  const tasks = current.tasks || [];
+  const daily = current.daily_progress;
+  const stages = new Map((daily?.sections || []).map((section) => [Number(section.task_id), section.stage]));
+  const weights = {no_update:0, working:35, evidence_shared:70, submitted:100};
+  const hasReview = tasks.length > 0 && stages.size > 0;
+  const percent = tasks.length ? Math.round(tasks.reduce((total, task) => total + (hasReview && stages.has(Number(task.id)) ? (weights[stages.get(Number(task.id))] ?? 0) : task.status === 'Submitted' ? 100 : 0), 0) / tasks.length) : 0;
+  return {percent, source:hasReview ? `ILMUcode review · ${daily.local_date}` : 'Task status', caption:hasReview ? `${daily.reviewed_task_count} of ${daily.total_task_count} sections reviewed. Estimate based on saved updates and evidence.` : `${tasks.filter((task) => task.status === 'Submitted').length} of ${tasks.length} tasks submitted. AI estimate appears after an evening review.`};
+}
+function renderProjectProgress(place) {
+  const section = $(`#${place}-progress`);
+  const data = projectProgress();
+  section.hidden = !data;
+  if (!data) return;
+  $(`#${place}-progress-title`).textContent = current.name + ' progress';
+  $(`#${place}-progress-source`).textContent = data.source;
+  $(`#${place}-progress-percent`).textContent = data.percent + '%';
+  $(`#${place}-progress-meter`).value = data.percent;
+  $(`#${place}-progress-caption`).textContent = data.caption;
+}
 function renderOverviewCalendar() {
+  renderProjectProgress('calendar');
   const activeProjects = projects.filter((project) => !project.archived_at && project.role !== 'teacher');
   const events = activeProjects.flatMap((project) => [
     ...(project.deadline ? [{date:project.deadline, title:'Project deadline', project}] : []),
@@ -653,8 +677,8 @@ function renderOverviewCalendar() {
     const day=index+1, date=monthPrefix+String(day).padStart(2,'0'), entries=byDay.get(date) || [];
     const dateLabel = formatDate(date) + (entries.length ? ': ' + entries.length + (entries.length === 1 ? ' deadline' : ' deadlines') : '');
     const markers=[...new Map(entries.map(({project}) => [project.id,project])).values()];
-    const dots=markers.slice(0,3).map((project) => `<i data-project-colour="${projectColour(project)}"></i>`).join('');
-    return `<button class="calendar-project-day${entries.length ? ' has-deadline' : ''}" type="button" data-calendar-date="${date}" aria-pressed="${date === selectedCalendarDate}" ${date === today ? 'aria-current="date"' : ''} aria-label="${escapeHtml(dateLabel)}"><b>${day}</b><i class="calendar-project-dots" aria-hidden="true">${dots}${markers.length > 3 ? '<small>+</small>' : ''}</i></button>`;
+    const previews = entries.slice(0, 2).map((event) => `<span class="calendar-event-chip" data-project-colour="${projectColour(event.project)}">${escapeHtml(event.taskId ? event.title : event.project.name + ' deadline')}</span>`).join('');
+    return `<button class="calendar-project-day${entries.length ? ' has-deadline' : ''}" type="button" data-calendar-date="${date}" aria-pressed="${date === selectedCalendarDate}" ${date === today ? 'aria-current="date"' : ''} aria-label="${escapeHtml(dateLabel)}"><b>${day}</b><span class="calendar-day-events" aria-hidden="true">${previews}${entries.length > 2 ? `<small>+${entries.length - 2} more</small>` : ''}</span></button>`;
   }).join('');
   const selected = $('#calendar-date-events');
   const groups = new Map();
@@ -746,7 +770,7 @@ function renderAIAction(kind, disabled) {
   const final = kind === 'final', button = $(final ? '#run-check' : '#extract-requirements');
   const status = $(final ? '#report-ai-status' : '#brief-ai-status'), state = aiStates.get(aiKey(kind));
   button.disabled = disabled || !!state?.busy;
-  button.textContent = state?.busy ? (final ? 'Checking…' : 'Extracting…') : (final ? 'Check saved version with ILMUcode' : 'Extract requirements');
+  button.textContent = state?.busy ? (final ? 'Checking…' : 'Extracting…') : (final ? 'Check latest report with ILMUcode' : 'Extract requirements');
   status.textContent = state?.message || '';
   status.classList.toggle('is-error', !!state?.error);
 }
@@ -918,13 +942,18 @@ $('#requirements-list').addEventListener('click', (event) => {
   const match = requirementSourceMatch(current?.requirements?.find(r => r.id === Number(button.dataset.briefSource)));
   if (!match) return;
   const {source,quote,content,offset} = match;
-  const start = Math.max(0, offset - 140), end = offset + quote.length;
-  const contextEnd = Math.min(content.length, end + 140);
+  const end = offset + quote.length;
+  const before = content.slice(Math.max(0, offset - 240), offset);
+  const after = content.slice(end, Math.min(content.length, end + 240));
+  const clean = (text) => text.replace(/\s+/g, ' ').replace(/([.!?])(?=\d+\.\s|Task\s+\d)/g, '$1\n').trim();
+  const previousBoundary = Math.max(before.lastIndexOf('. '), before.lastIndexOf('? '), before.lastIndexOf('! '), before.lastIndexOf('\n'));
+  const nextBoundary = after.search(/[.!?](?:\s|$)|\n/);
+  const prefix = previousBoundary < 0 ? '' : clean(before.slice(previousBoundary + 1));
+  const suffix = nextBoundary < 0 ? '' : clean(after.slice(0, nextBoundary + 1));
   const mark = document.createElement('mark');
-  mark.textContent = quote;
+  mark.textContent = clean(quote);
   $('#requirement-source-name').textContent = (source.filename || 'Pasted instructions') + (source.has_original ? ' · Saved text' : '');
-  $('#requirement-source-context').replaceChildren((start ? '…' : '') + content.slice(start,offset), mark,
-    content.slice(end, contextEnd) + (contextEnd < content.length ? '…' : ''));
+  $('#requirement-source-context').replaceChildren(prefix ? prefix + ' ' : '', mark, suffix ? ' ' + suffix : '');
   const download = $('#requirement-source-download');
   download.hidden = !source.has_original;
   if (source.has_original) download.href = '/api/projects/' + currentId + '/sources/' + source.id + '/file';
@@ -1033,18 +1062,10 @@ function renderBrief() {
   updateBriefList();
   syncBriefSelection();
   $('#task-requirement').innerHTML = activeRequirements.filter((r) => r.confirmed).map((r) => `<label class="check-label"><input type="checkbox" name="requirement_ids" value="${r.id}"/>${escapeHtml(r.text)}</label>`).join('') || '<p class="field-help">No confirmed report requirements yet.</p>';
-  const sourceSelect = $('#requirement-source'), previousSource = sourceSelect.value, sameProject = sourceSelect.dataset.project === String(currentId);
-  if (!sameProject) delete sourceSelect.dataset.touched;
-  $('#requirement-source').innerHTML = '<option value="">Manual clarification</option>' + (current?.sources || []).filter((source) => ['brief','announcement'].includes(source.kind)).map((source) => `<option value="${source.id}">${escapeHtml(sourceLabel(source))}</option>`).join('');
-  sourceSelect.value = sameProject && sourceSelect.dataset.touched === 'true' && [...sourceSelect.options].some((option) => option.value === previousSource) ? previousSource : String(brief?.id || '');
-  sourceSelect.dataset.project = String(currentId);
   $('#open-requirement-row').hidden = !canEdit();
   const requirementRow = $('#requirement-add-row');
-  if (!canEdit() || (!sameProject && !requirementRow.hidden)) closeRequirementRow();
-  const priorReplacement = sameProject ? $('#requirement-supersedes').value : '';
-  $('#requirement-replaces-wrap').hidden = !requirements.some((r) => r.active);
-  $('#requirement-supersedes').innerHTML = '<option value="">None</option>' + requirements.filter((r) => r.active).map((r) => `<option value="${r.id}">#${r.id} ${escapeHtml(r.text.slice(0,65))}</option>`).join('');
-  $('#requirement-supersedes').value = requirements.some((r) => r.active && String(r.id) === priorReplacement) ? priorReplacement : '';
+  if (!canEdit() || (requirementRow.dataset.project && requirementRow.dataset.project !== String(currentId))) closeRequirementRow();
+  requirementRow.dataset.project = String(currentId);
   $('#task-owner').innerHTML = '<option value="">Unassigned</option>' + (current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
   if ((current?.members || []).filter((m) => m.role !== 'teacher').length === 1) $('#task-owner').value = String(user?.id || '');
   $('#task-participants').innerHTML = (current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
@@ -1324,6 +1345,27 @@ function renderSharedGoogleReport() {
   panel.hidden = !canImportGoogleReport();
   $('#shared-google-report-button').disabled = sharedImportBusy || pickerBusy;
 }
+async function checkConnectedReport(projectId) {
+  if (projectId !== currentId) return;
+  navigate('check');
+  const report = latestSource('report');
+  const inputHash = current?.final_input_hash;
+  if (!report || !inputHash) {
+    aiStates.set(aiKey('final'), {error:true,message:'Confirm at least one requirement and make sure the connected document has readable text before checking.'});
+    renderCheck();
+    return;
+  }
+  const checked = current?.checks?.find((item) => item.kind === 'final');
+  if (checked && !checked.stale && checked.source_id === report.id) return;
+  await runAIAction('final', async (id) => {
+    const body = new FormData();
+    body.append('kind','final');
+    body.append('expected_source_id',String(report.id));
+    body.append('expected_input_hash',inputHash);
+    await api(`/projects/${id}/checks`,{method:'POST',body});
+    return `Final check finished for Google Doc version #${report.id}. Review the evidence and any unreadable material below.`;
+  });
+}
 $('#shared-google-report-form').onsubmit = async (event) => {
   event.preventDefault();
   if (!canImportGoogleReport() || sharedImportBusy || pickerBusy) return;
@@ -1347,6 +1389,7 @@ $('#shared-google-report-form').onsubmit = async (event) => {
     if (currentId !== projectId) return;
     form.reset();
     setReportImportStage(projectId,100,result.unchanged ? 'Already up to date' : 'Import complete');
+    await checkConnectedReport(projectId);
   } catch (error) {
     setReportImportStage(projectId,null);
     status(error.message);
@@ -1426,7 +1469,10 @@ function pickGoogleReport() {
                   body:json({document_id:id, expected_source_id:expectedId, include_visuals:true}),
                 });
                 if (currentId === projectId) { setReportImportStage(projectId,67,'Copy saved · loading version'); await loadCurrent(false); }
-                if (currentId === projectId) setReportImportStage(projectId,100,result.unchanged ? 'Already up to date' : 'Import complete');
+                if (currentId === projectId) {
+                  setReportImportStage(projectId,100,result.unchanged ? 'Already up to date' : 'Import complete');
+                  await checkConnectedReport(projectId);
+                }
                 finish('');
               } catch (error) { setReportImportStage(projectId,null); finish(error.message); }
             }).build().setVisible(true);
@@ -1445,7 +1491,7 @@ function renderCheck() {
   $('#check-time').textContent = report ? `Latest saved report: version #${report.id} · ${formatTimestamp(report.created_at)}${report.filename ? ` · ${report.filename}` : ''}` : 'No report version saved yet.';
   $('#report-extraction').textContent = extractionHint(report);
   renderAIAction('final', !canEdit() || pendingRequirementSaves.size > 0 || !current?.final_input_hash || !!readDraft('report') || !!$('#report-file').files.length);
-  $('#report-check-hint').textContent = pendingRequirementSaves.size ? 'Saving requirement choices…' : !report ? 'No saved report yet. Open Report draft to add one.' : readDraft('report') || $('#report-file').files.length ? 'Open Report draft and save your changes before checking.' : !current?.final_input_hash ? 'Confirm at least one report content requirement and save readable report text.' : 'The check will use the latest saved version.';
+  $('#report-check-hint').textContent = pendingRequirementSaves.size ? 'Saving requirement choices…' : !report ? 'Connect a Google Doc or upload a report to begin.' : readDraft('report') || $('#report-file').files.length ? 'Save or discard your local report edits before checking.' : !current?.final_input_hash ? 'Confirm at least one report content requirement and ensure the connected report has readable text.' : report.picker_doc_id ? 'Checking the imported Google Doc version shown above. Reconnect after editing the Doc.' : 'The check will use the latest saved version.';
   const check = current?.checks?.find((c) => c.kind === 'final');
   if (readDraft('report') || $('#report-file').files.length) {
     $('#check-results').className = 'empty-state';
@@ -1465,7 +1511,7 @@ function showCheck(items, check) {
     container.className = 'empty-state';
     container.innerHTML = savedReport
       ? '<strong>Version #' + savedReport.id + ' has not been checked</strong><p>Run the check to compare it with the confirmed requirements.</p>'
-      : '<strong>No report version saved</strong><p>Save a report version to start the check.</p>';
+      : '<strong>No report connected yet</strong><p>Connect a Google Doc or upload a report to start the check.</p>';
     return;
   }
   container.className = '';
@@ -1671,8 +1717,6 @@ document.addEventListener('change', (event) => {
 });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !$('#notification-panel').hidden) { closeNotifications(); $('#notification-toggle').focus(); } });
 document.addEventListener('change', (event) => {
-  if (event.target.id === 'requirement-source') event.target.dataset.touched = 'true';
-
   if (event.target.dataset.confirm) {
     const r = editableBriefItems().find(item => item.id === Number(event.target.dataset.confirm));
     if (r) queueRequirementChoices([r],event.target.checked);
@@ -2104,7 +2148,6 @@ $('#open-requirement-row').addEventListener('click', () => {
   if (!canEdit()) return;
   const row = $('#requirement-add-row');
   if (row.hidden) {
-    delete $('#requirement-source').dataset.touched;
     renderBrief();
     row.hidden = false;
     $('#open-requirement-row').setAttribute('aria-expanded','true');
@@ -2125,7 +2168,7 @@ $('#requirement-add-row').addEventListener('submit', async (event) => {
   save.disabled = cancel.disabled = true;
   error.textContent = '';
   try {
-    await api(`/projects/${projectId}/requirements`,{method:'POST',body:json({text:value,source_id:Number($('#requirement-source').value) || null,supersedes_id:Number($('#requirement-supersedes').value) || null})});
+    await api(`/projects/${projectId}/requirements`,{method:'POST',body:json({text:value})});
     if (projectId !== currentId) return;
     closeRequirementRow(activeView === 'brief');
     await loadCurrent();
