@@ -4381,3 +4381,39 @@ html[data-theme] .app-shell.reference-layout #view-people .project-people-list l
  #view-people .people-row-actions button.project-person-message,
  #view-people .people-row-actions .people-row-menu summary{width:44px;height:44px;min-height:44px}
 }
+
+/* Report connection stays on Team progress without crowding the calendar. */
+.app-shell.reference-layout #view-tasks .team-report-connection[hidden],
+#view-tasks #toggle-google-report[hidden]{display:none!important}
+.app-shell.reference-layout #view-tasks .team-report-connection:not([hidden]){
+ margin:0 0 20px;padding:10px 0 12px;border-bottom:1px solid var(--workspace-divider,#d6d8d0)
+}
+#view-tasks .team-report-heading{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+#view-tasks #toggle-google-report{margin:0;min-height:40px}
+#view-tasks #report-google-methods[hidden]{display:none!important}
+@media(max-width:540px){
+ #view-tasks .team-report-heading{align-items:flex-start}
+}
+
+/* Assignment lives with requirements; only the optional AI plan expands. */
+#view-brief .brief-assignment-actions{display:flex;flex-wrap:wrap;gap:5px 13px;margin-top:12px}
+#view-brief #section-plan{margin-top:12px}
+#view-brief #section-plan[hidden],#view-brief .brief-assignment-actions>[hidden],
+#task-form [data-task-full][hidden],#quick-assignment-title[hidden],#task-form-error[hidden]{display:none!important}
+#task-form #quick-assignment-title{margin:0 0 15px;overflow-wrap:anywhere}
+#view-brief #section-plan{padding:14px 0;border-top:1px solid var(--workspace-divider,#d6d8d0)}
+#view-brief .section-plan-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#view-brief .section-plan-head h2{margin:0;font-size:16px}
+#view-brief :is(.section-plan-columns,.section-plan-row){display:grid;grid-template-columns:24px minmax(0,1.5fr) minmax(145px,.7fr);gap:10px;align-items:start}
+#view-brief .section-plan-columns{margin:12px 0 3px;font-size:12px}
+#view-brief .section-plan-row{border-bottom:1px solid var(--workspace-divider,#d6d8d0);padding:10px 0}
+#view-brief .section-plan-assignment{display:grid;gap:7px;min-width:0}
+#view-brief .section-plan-row :is(textarea,select,input){box-sizing:border-box;min-height:40px;width:100%;min-width:0}
+#view-brief .section-plan-row textarea{resize:vertical}
+#view-brief .section-plan-source{font-size:12px;margin-top:4px}
+#view-brief .section-plan-footer{display:flex;justify-content:flex-end;padding-top:12px}
+@media(max-width:620px){
+ #view-brief .section-plan-columns{display:none}
+ #view-brief .section-plan-row{grid-template-columns:22px minmax(0,1fr)}
+ #view-brief .section-plan-assignment{grid-column:2}
+}
