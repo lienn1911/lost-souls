@@ -16,7 +16,7 @@ import zipfile
 from contextlib import contextmanager
 from contextvars import ContextVar
 from threading import Lock
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, urlencode
 from xml.etree import ElementTree as ET
@@ -281,6 +281,12 @@ def require_schedule_date(value: str, zone: str, label: str, previous: str = "")
     if value and value != previous and value < datetime.fromtimestamp(now(), ZoneInfo(zone)).date().isoformat():
         raise HTTPException(400, f"{label} cannot be in the past ({zone})")
     return value
+
+
+def require_task_due(value: str, zone: str, previous: str | None = None):
+    if not value and previous != "":
+        raise HTTPException(400, "Due date is required for tasks")
+    return require_schedule_date(value, zone, "Due date", previous or "")
 
 
 def project_schedule_timezone(db, project_id: int):
@@ -2280,6 +2286,7 @@ async def suggest_sections(project_id: int, request: Request, threadline_session
     user = auth(threadline_session)
     with database() as db:
         membership(db, project_id, user["id"], write=True)
+        schedule = db.execute("SELECT deadline,timezone FROM projects WHERE id=?", (project_id,)).fetchone()
         members = [row_dict(row) for row in db.execute("SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.role!='teacher' ORDER BY u.name", (project_id,))]
         requirements = [row_dict(row) for row in db.execute("SELECT id,text,source_quote FROM requirements WHERE project_id=? AND active=1 AND confirmed=1 ORDER BY id", (project_id,))]
         covered = {row["requirement_id"] for row in db.execute("SELECT tr.requirement_id FROM task_requirements tr JOIN tasks t ON t.id=tr.task_id WHERE t.project_id=?", (project_id,))}
@@ -2288,9 +2295,13 @@ async def suggest_sections(project_id: int, request: Request, threadline_session
         raise HTTPException(409, "No unassigned confirmed requirements remain")
     if not members:
         raise HTTPException(409, "Invite a team member before planning sections")
+    today = datetime.fromtimestamp(now(), ZoneInfo(schedule["timezone"])).date()
+    end = date.fromisoformat(schedule["deadline"]) if schedule["deadline"] else None
+    end = end if end and end >= today else None
+    fallback = (max(today, end - timedelta(days=2)) if end else today + timedelta(days=5)).isoformat()
     result = await ilmu([
-        {"role": "system", "content": "Suggest a fair division of assignment sections among the listed team members. Return JSON object with items array, each {requirement_id, title, owner_id}. Include every requirement exactly once. Use only the supplied member IDs and requirement IDs. Titles should be short student-facing task names. This is a proposal for human review, not a saved assignment. Do not invent skills, availability or preferences."},
-        {"role": "user", "content": json.dumps({"members": members, "requirements": pending[:30]}, ensure_ascii=False)},
+        {"role": "system", "content": "Suggest a fair division of assignment sections among the listed team members. Return JSON object with items array, each {requirement_id, title, owner_id, due}. Include every requirement exactly once. Use only the supplied member IDs and requirement IDs. Titles should be short student-facing task names. Suggest a practical due date in ISO YYYY-MM-DD for each task. Use the provided project timezone and today as the earliest date; do not exceed the project deadline when given. Leave time for final review where possible. This is a proposal for human review, not a saved assignment. Do not invent skills, availability or preferences."},
+        {"role": "user", "content": json.dumps({"members": members, "requirements": pending[:30], "today": today.isoformat(), "project_deadline": end.isoformat() if end else None, "timezone": schedule["timezone"]}, ensure_ascii=False)},
     ])
     valid_members = {member["id"] for member in members}
     valid_requirements = {item["id"] for item in pending[:30]}
@@ -2304,7 +2315,15 @@ async def suggest_sections(project_id: int, request: Request, threadline_session
         rid, uid = item.get("requirement_id"), item.get("owner_id")
         title = str(item.get("title", "")).strip()[:200]
         if type(rid) is int and type(uid) is int and rid in valid_requirements and uid in valid_members and len(title) >= 2:
-            proposed[rid] = {"requirement_id": rid, "owner_id": uid, "title": title}
+            try:
+                due = date.fromisoformat(item.get("due") or "")
+                if due < today or (end and due > end):
+                    raise ValueError("Date is outside the planning window")
+                due = due.isoformat()
+                date_source = "ai"
+            except (ValueError, TypeError):
+                due, date_source = fallback, "default"
+            proposed[rid] = {"requirement_id": rid, "owner_id": uid, "title": title, "due": due, "date_source": date_source}
     if set(proposed) != valid_requirements:
         raise HTTPException(502, "ILMUcode missed a section. Try again or assign it manually")
     return {"items": [proposed[item["id"]] for item in pending[:30]], "model": TEXT_MODEL}
@@ -2328,7 +2347,7 @@ def confirm_sections(project_id: int, payload: SectionPlan, request: Request, th
         if covered.intersection(ids):
             raise HTTPException(409, "A section was already assigned. Refresh the plan")
         zone = project_schedule_timezone(db, project_id)
-        dates = [require_schedule_date(item.due, zone, "Due date") for item in payload.items]
+        dates = [require_task_due(item.due, zone) for item in payload.items]
         created = []
         for item, due in zip(payload.items, dates):
             cur = db.execute("INSERT INTO tasks(project_id,requirement_id,title,owner_id,due,status,evidence,updated_at,blocker_note,teacher_visible) VALUES(?,?,?,?,?,'Not started','',?,'',0)", (project_id, item.requirement_id, require_text(item.title, "Task title", 2), item.owner_id, due, now()))
@@ -2348,14 +2367,14 @@ def add_task(project_id: int, payload: TaskInput, request: Request, threadline_s
         raise HTTPException(400, "Invalid status")
     with database() as db:
         membership(db, project_id, user["id"], write=True)
-        require_schedule_date(payload.due, project_schedule_timezone(db, project_id), "Due date")
+        due = require_task_due(payload.due, project_schedule_timezone(db, project_id))
         if payload.owner_id and not db.execute("SELECT 1 FROM members WHERE project_id=? AND user_id=? AND role!='teacher'", (project_id, payload.owner_id)).fetchone():
             raise HTTPException(400, "Owner is not a project member")
         if payload.status == "Submitted":
             raise HTTPException(409, "Create the task, save evidence, then have its owner submit it")
         links = validate_requirement_ids(db, project_id, payload.requirement_ids if payload.requirement_ids is not None else [payload.requirement_id] if payload.requirement_id else [])
         participants = valid_participants(db, project_id, payload.participant_ids)
-        cur = db.execute("INSERT INTO tasks(project_id,requirement_id,title,owner_id,due,status,evidence,updated_at,blocker_note,teacher_visible) VALUES(?,?,?,?,?,?,?,?,?,?)", (project_id, links[0] if links else None, title, payload.owner_id, payload.due, payload.status, payload.evidence, now(), payload.blocker_note.strip(), int(payload.teacher_visible)))
+        cur = db.execute("INSERT INTO tasks(project_id,requirement_id,title,owner_id,due,status,evidence,updated_at,blocker_note,teacher_visible) VALUES(?,?,?,?,?,?,?,?,?,?)", (project_id, links[0] if links else None, title, payload.owner_id, due, payload.status, payload.evidence, now(), payload.blocker_note.strip(), int(payload.teacher_visible)))
         invalidate_submission(db, project_id)
         db.executemany("INSERT INTO task_participants(task_id,user_id) VALUES(?,?)", ((cur.lastrowid, uid) for uid in participants))
         db.executemany("INSERT INTO task_requirements(task_id,requirement_id) VALUES(?,?)", ((cur.lastrowid, rid) for rid in links))
@@ -2408,7 +2427,7 @@ def patch_task(project_id: int, task_id: int, payload: TaskPatch, request: Reque
         merged_source_id = latest_report["id"] if payload.merged_to_report else None if payload.merged_to_report is not None else task["merged_report_source_id"]
         if not merged:
             merged_source_id = None
-        db.execute("UPDATE tasks SET status=?,evidence=?,owner_id=?,updated_at=?,blocker_note=?,teacher_visible=?,merged_to_report=?,merged_report_source_id=?,due=? WHERE id=?", (status, payload.evidence if payload.evidence is not None else task["evidence"], owner, max(now(), task["updated_at"] + 1), blocker, teacher_visible, merged, merged_source_id, require_schedule_date(payload.due, project_schedule_timezone(db, project_id), "Due date", task["due"]) if payload.due is not None else task["due"], task_id))
+        db.execute("UPDATE tasks SET status=?,evidence=?,owner_id=?,updated_at=?,blocker_note=?,teacher_visible=?,merged_to_report=?,merged_report_source_id=?,due=? WHERE id=?", (status, payload.evidence if payload.evidence is not None else task["evidence"], owner, max(now(), task["updated_at"] + 1), blocker, teacher_visible, merged, merged_source_id, require_task_due(payload.due, project_schedule_timezone(db, project_id), task["due"]) if payload.due is not None else task["due"], task_id))
         invalidate_submission(db, project_id)
         if payload.participant_ids is not None:
             participants = valid_participants(db, project_id, payload.participant_ids)
