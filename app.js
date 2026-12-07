@@ -653,7 +653,7 @@ function projectProgress() {
 }
 function renderProjectProgress(place) {
   const section = $(`#${place}-progress`);
-  const data = projectProgress();
+  const data = place === 'project-overview' && !(current?.tasks || []).length ? null : projectProgress();
   section.hidden = !data;
   if (!data) return;
   $(`#${place}-progress-title`).textContent = place === 'project-overview' ? 'Team progress' : current.name + ' progress';

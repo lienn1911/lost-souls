@@ -4274,3 +4274,31 @@ html[data-theme] .app-shell.reference-layout #view-workspace-tasks .workspace-ta
  #threadline-tour .tour-controls{margin-top:3px;padding-top:6px}
  #threadline-tour .tour-link{min-height:29px}
 }
+
+/* Project dashboard: put the next action first and keep progress proportional. */
+.app-shell.reference-layout.project-mode #view-project.active{display:flex;flex-direction:column;gap:0}
+.app-shell.reference-layout.project-mode #view-project .project-home-head{order:0;margin-bottom:22px}
+.app-shell.reference-layout.project-mode #view-project .project-focus{order:1;min-height:116px;margin:0 0 26px!important;padding:22px 24px;border:1px solid #d9dfd8;border-left:4px solid #353b38;border-radius:8px;background:#f7f8f5!important;box-shadow:none}
+.app-shell.reference-layout.project-mode #view-project .project-focus h2{margin-bottom:7px;font-size:17px}
+.app-shell.reference-layout.project-mode #view-project .project-home-stats{order:2;gap:0;margin:0 0 22px;border-block:1px solid #e1e5df}
+.app-shell.reference-layout.project-mode #view-project .project-home-stats button{min-height:94px;padding:17px 22px;border:0;border-radius:0;background:transparent;box-shadow:none;transform:none}
+.app-shell.reference-layout.project-mode #view-project .project-home-stats button+button{border-left:1px solid #e1e5df}
+.app-shell.reference-layout.project-mode #view-project .project-home-stats button:hover{background:#f4f6f2;transform:none}
+.app-shell.reference-layout.project-mode #view-project .project-home-stats span{color:#58635b;font-size:13px}
+.app-shell.reference-layout.project-mode #view-project .project-home-stats strong{font-size:26px}
+.app-shell.reference-layout.project-mode #view-project .project-overview-progress:not([hidden]){order:3;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 18px;margin:0 0 20px;padding:0 0 20px;border:0;border-bottom:1px solid #e1e5df;box-shadow:none}
+.app-shell.reference-layout.project-mode #view-project .project-overview-progress-head{display:contents}
+.app-shell.reference-layout.project-mode #view-project .project-overview-progress-head>div{grid-column:1}
+.app-shell.reference-layout.project-mode #view-project .project-overview-progress .overview-eyebrow{display:none}
+.app-shell.reference-layout.project-mode #view-project .project-overview-progress h2{margin:0;font-size:14px}
+.app-shell.reference-layout.project-mode #view-project .project-overview-progress strong{grid-column:2;font-size:17px}
+.app-shell.reference-layout.project-mode #view-project .project-overview-progress progress{grid-column:1/-1;width:100%;height:7px}
+.app-shell.reference-layout.project-mode #view-project .project-overview-progress p{grid-column:1/-1;margin:0;color:#5e6860;font-size:12px}
+.app-shell.reference-layout.project-mode #view-project .project-overview-progress .subtle-button{display:none}
+.app-shell.reference-layout.project-mode #view-project .share-strip{order:4;margin-top:0!important}
+@media(max-width:760px){
+ .app-shell.reference-layout.project-mode #view-project .project-focus{align-items:stretch;gap:16px;padding:18px}
+ .app-shell.reference-layout.project-mode #view-project .project-home-stats button{min-height:76px;padding:11px}
+ .app-shell.reference-layout.project-mode #view-project .project-home-stats span{font-size:11px}
+ .app-shell.reference-layout.project-mode #view-project .project-home-stats strong{font-size:22px}
+}
