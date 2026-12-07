@@ -1273,7 +1273,7 @@ def get_project(project_id: int, threadline_session: str | None = Cookie(None)):
             requirement["submission_logistics"] = bool(is_submission_logistics(requirement["text"]) or is_submission_logistics(requirement["source_quote"]))
         p["deliverables"] = [row_dict(r) for r in db.execute("SELECT d.id,d.title,d.owner_id,d.due,d.file_ref,d.file_name,d.status,d.created_at,CASE WHEN d.file_data='' THEN 0 ELSE 1 END has_original,u.name owner_name FROM deliverables d LEFT JOIN users u ON u.id=d.owner_id WHERE d.project_id=? ORDER BY d.id", (project_id,))]
         p["resources"] = [row_dict(r) for r in db.execute("SELECT id,name,url,created_at,teacher_visible FROM resources WHERE project_id=? ORDER BY id DESC", (project_id,))]
-        p["sources"] = [row_dict(r) for r in db.execute("SELECT id,kind,filename,content,created_at,extraction_status,CASE WHEN file_data='' THEN 0 ELSE 1 END has_original FROM sources WHERE project_id=? ORDER BY id DESC", (project_id,))]
+        p["sources"] = [row_dict(r) for r in db.execute("SELECT id,kind,filename,content,created_at,extraction_status,CASE WHEN file_data='' THEN 0 ELSE 1 END has_original,CASE WHEN picker_doc_id='' THEN 0 ELSE 1 END connected_google_doc FROM sources WHERE project_id=? ORDER BY id DESC", (project_id,))]
         p["tasks"] = [row_dict(r) for r in db.execute("SELECT t.*,u.name owner_name FROM tasks t LEFT JOIN users u ON u.id=t.owner_id WHERE t.project_id=? ORDER BY t.id DESC", (project_id,))]
         latest_report_id = next((s["id"] for s in p["sources"] if s["kind"] == "report"), None)
         for task in p["tasks"]:

@@ -198,6 +198,7 @@ class ApiFlow(unittest.TestCase):
             body=self.member.get(base).json()
             self.assertEqual(body["sources"][0]["content"],"Current team write")
             self.assertNotIn("picker_doc_id",body["sources"][1])
+            self.assertTrue(body["sources"][1]["connected_google_doc"])
             self.assertEqual(body["sources"][1]["content"],"Synthetic text")
 
     def test_shared_google_doc_requires_owner_and_consent_and_pins_version(self):

@@ -1517,7 +1517,8 @@ function renderCheck() {
   renderAIAction('final', !canEdit() || pendingRequirementSaves.size > 0 || !current?.final_input_hash || !!readDraft('report') || !!$('#report-file').files.length);
   $('#report-check-hint').textContent = pendingRequirementSaves.size ? 'Saving requirement choices.' :
     !report || readDraft('report') || $('#report-file').files.length ? '' :
-    !current?.final_input_hash ? 'Confirm at least one report requirement and save readable report text.' : '';
+    !current?.final_input_hash ? 'Confirm at least one report requirement and save readable report text.' :
+    report.connected_google_doc ? 'Checks the saved Google Doc version. Reconnect after editing the Doc.' : '';
   const check = current?.checks?.find((c) => c.kind === 'final');
   if (readDraft('report') || $('#report-file').files.length) {
     $('#check-results').className = 'empty-state';
