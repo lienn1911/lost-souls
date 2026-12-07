@@ -215,7 +215,7 @@ function syncNavigationContext() {
   shell.classList.toggle('sidebar-collapsed', !insideProject && localStorage.getItem('threadline-sidebar-collapsed') === '1');
   localNav.hidden = !insideProject || current?.role === 'teacher';
   localNav.querySelectorAll('[data-go]').forEach((button) => {
-    if (button.dataset.go === activeView || (button.hasAttribute('data-report-workspace') && activeView === 'check')) button.setAttribute('aria-current','page');
+    if (button.dataset.go === activeView || (button.hasAttribute('data-report-workspace') && activeView === 'draft')) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   });
   const teams = projects.filter(project => !project.archived_at && ['owner','member'].includes(project.role));
@@ -1179,7 +1179,7 @@ function renderTasks() {
     const evening = daily?.sections?.find((section) => section.task_id === t.id);
     const eveningNote = evening && t.updated_at <= daily.created_at ? `<p class="task-evening-note"><strong>Evening review · ${escapeHtml(evening.stage.replaceAll('_',' '))}</strong> ${escapeHtml(evening.note)}</p>` : '';
     return `${ownerHeading}<article class="task-card" id="task-${t.id}">
-      <div class="task-card-top"><div><h3>${escapeHtml(t.title)}</h3><small>${linked.length ? `${linked.map((r) => escapeHtml(r.text)).join(' · ')}` : 'No linked requirements'}</small></div></div>
+      <div class="task-card-top"><div><h3>${escapeHtml(t.title)}</h3><small>${linked.length ? `${linked.map((r) => escapeHtml(r.text)).join(' · ')}` :  'No linked requirements'}</small>${renderTeamTaskEvidence(t.id)}</div></div>
       <div class="task-card-body">${canEdit() ? `<select data-status="${t.id}" aria-label="Task status">${(t.status === 'Submitted' ? ['Submitted','Not started','In progress','Blocked'] : ['Not started','In progress','Blocked']).map((s) => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select><select data-task-owner="${t.id}" aria-label="Task owner"><option value="">Unassigned</option>${(current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}" ${m.id === t.owner_id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select>` : `<span class="status-pill">${escapeHtml(t.status)}</span><span class="owner-pill">${escapeHtml(t.owner_name || 'Unassigned')}</span>`}${t.participants?.length ? `<span class="owner-pill">With ${escapeHtml(t.participants.map((p) => p.name).join(', '))}</span>` : ''}<span class="due-pill">◷ ${formatDate(t.due)}</span>${dueLabel ? `<span class="status-pill ${dueLabel === 'Overdue' ? 'blocked' : 'unowned'}">${dueLabel}</span>` : ''}</div>${eveningNote}
       ${current?.role !== 'teacher' ? `<details><summary>Task details &amp; evidence</summary>${canEdit() && t.owner_id === user?.id && t.status !== 'Submitted' ? `<div class="task-contribution-action"><button type="button" class="secondary-button" data-submit-task="${t.id}" ${!(t.evidence?.trim() || t.attachments?.length) ? 'disabled' : ''}>Submit contribution</button>${!(t.evidence?.trim() || t.attachments?.length) ? '<small>Save evidence first.</small>' : ''}</div>` : ''}${t.status === 'Submitted' ? `<p class="field-help">Contribution submitted · ${t.merged_to_report ? 'Merged into main report' : 'Not yet merged into main report'}</p>` : ''}${canEdit() && t.status === 'Submitted' ? `<label class="check-label"><input type="checkbox" data-merged="${t.id}" ${t.merged_to_report ? 'checked' : ''}/> Merged into the current main report</label>` : ''}${t.blocker_note ? `<p class="evidence-text">Blocker: ${escapeHtml(t.blocker_note)}</p>` : ''}<p class="evidence-text">${linkifyText(t.evidence || 'No evidence added yet.')}</p>${(t.attachments || []).map((attachment) => `<div class="resource-item"><a href="/api/projects/${currentId}/tasks/${t.id}/attachments/${attachment.id}/file" download>${escapeHtml(attachment.filename)}</a><small>${attachment.extraction_status === 'unavailable' ? 'Text unavailable' : attachment.extraction_status === 'partial' ? 'Text partly readable' : 'Original file'} · #${attachment.id}</small></div>`).join('')}${taskCheck?.stale ? '<p class="field-help">Evidence changed since the last AI check. Run it again.</p>' : taskItems.map((i) => `<div class="task-ai-result"><b>ILMUcode: ${escapeHtml(i.status.replaceAll('_',' '))}</b>${renderEvidenceCitation(i)}<p>${escapeHtml(i.reason)}</p>${i.question ? `<p>Question: ${escapeHtml(i.question)}</p>` : ''}</div>`).join('')}${canEdit() ? `<textarea data-evidence-input="${t.id}" aria-label="Task evidence" placeholder="Paste your update or a Google Docs link…"></textarea><div class="button-row"><button class="secondary-button" data-save-evidence="${t.id}">Save evidence</button><button class="secondary-button" data-ai-task="${t.id}">Ask ILMUcode to review</button></div><div class="evidence-upload"><input type="file" data-evidence-file="${t.id}" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp" aria-label="Evidence file"/><button class="secondary-button" data-upload-evidence="${t.id}">Upload evidence</button></div><div class="add-line"><input data-blocker-input="${t.id}" value="${escapeHtml(t.blocker_note || '')}" placeholder="Blocker note (optional)"/><button data-save-blocker="${t.id}" aria-label="Save blocker note">✓</button></div><label class="check-label"><input type="checkbox" data-teacher-visible="${t.id}" ${t.teacher_visible ? 'checked' : ''}/>Include progress in the next teacher snapshot</label>` : ''}<div class="comment-list">${comments.map((c) => `<p><strong>${escapeHtml(c.author)}</strong>${c.attachment_id ? ` <small>${escapeHtml(c.attachment_name)} · #${c.attachment_id}</small>` : ''} ${escapeHtml(c.content)}</p>`).join('')}</div>${canEdit() ? `${attachmentOptions ? `<label class="field-label">Discussion relates to<select data-discussion-attachment="${t.id}"><option value="">Whole task</option>${attachmentOptions}</select></label>` : ''}<div class="add-line"><input data-comment-input="${t.id}" placeholder="Add a comment"/><button data-add-comment="${t.id}" aria-label="Add comment">＋</button></div>` : ''}<div class="comment-list">${issues.map((i) => `<p><strong>${escapeHtml(i.author)} · ${i.resolved ? 'Resolved' : 'Open issue'}</strong>${i.attachment_id ? ` <small>${escapeHtml(i.attachment_name)} · #${i.attachment_id}</small>` : ''} ${escapeHtml(i.content)} ${canEdit() ? `<button class="subtle-button" data-resolve-issue="${i.id}" data-resolved="${i.resolved ? 0 : 1}">${i.resolved ? 'Reopen' : 'Resolve'}</button>` : ''}</p>`).join('')}</div>${canEdit() ? `<div class="add-line"><input data-issue-input="${t.id}" placeholder="Raise a specific issue"/><button data-add-issue="${t.id}" aria-label="Raise issue">＋</button></div>` : ''}</details>` : ''}
     </article>`;
@@ -1190,12 +1190,27 @@ function renderTasks() {
   $('#deliverable-list').innerHTML = (current?.deliverables || []).length ? current.deliverables.map((item) => `<div class="deliverable-row"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.owner_name || 'Unassigned')} · ${escapeHtml(formatDate(item.due))}</small><input data-deliverable-file="${item.id}" value="${escapeHtml(item.file_ref)}" placeholder="Link to the file (Drive, OneDrive, etc.)" aria-label="File link for ${escapeHtml(item.title)}"/><select data-deliverable-status="${item.id}" aria-label="Status for ${escapeHtml(item.title)}">${['Not started','Ready','Submitted'].map((status) => `<option ${status === item.status ? 'selected' : ''}>${status}</option>`).join('')}</select><button type="button" class="secondary-button" data-save-deliverable="${item.id}">Save</button><div class="deliverable-file-actions"><input type="file" data-deliverable-upload="${item.id}" aria-label="Upload file for ${escapeHtml(item.title)}"/><button type="button" class="secondary-button" data-upload-deliverable="${item.id}">Upload file</button>${item.has_original ? `<button type="button" class="subtle-button" data-download-deliverable="${item.id}">Download ${escapeHtml(item.file_name || 'file')}</button>` : ''}</div></div>`).join('') : '<p class="field-help">No additional files required yet.</p>';
   renderProjectTimeline();
 }
+let activityProject = null;
+$('#activity-member').addEventListener('change',renderProjectTimeline);
 function renderProjectTimeline() {
+  const events = current?.activity || [];
+  const members = (current?.members || []).filter(member => member.role !== 'teacher');
+  const picker = $('#activity-member');
+  const value = activityProject === currentId ? picker.value : '';
+  activityProject = currentId;
+  const options = members.map(member => [String(member.id), member.name]);
+  const choices = '<option value="">All teammates</option>' + options.map(([id,name]) => '<option value="' + id + '">' + escapeHtml(name) + '</option>').join('');
+  if (picker.innerHTML !== choices) picker.innerHTML = choices;
+  picker.value = options.some(([id]) => id === value) ? value : '';
+  $('#activity-member-wrap').hidden = options.length < 2 || !events.length;
+  if ($('#activity-member-wrap').hidden) picker.value = '';
+  const selected = picker.value;
   const timezone = current?.timezone || 'UTC';
   const dayLabel = new Intl.DateTimeFormat('en-MY',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:timezone});
   const clock = new Intl.DateTimeFormat('en-MY',{hour:'numeric',minute:'2-digit',timeZone:timezone});
   const groups = new Map();
-  for (const event of (current?.activity || []).slice(0,20)) {
+  for (const event of events) {
+    if (selected && String(event.author_id) !== selected) continue;
     const date = new Date(Number(event.created_at) * 1000);
     if (!Number.isFinite(date.getTime())) continue;
     const day = dayLabel.format(date);
@@ -1210,12 +1225,78 @@ function renderProjectTimeline() {
     const title = labels[action] || (readable[0].toUpperCase() + readable.slice(1));
     const newest = latest;
     latest = false;
-    return `<li class="timeline-event${newest ? ' is-latest' : ''}"><div><strong>${escapeHtml(title)}${newest ? ' <span class="timeline-latest">Latest</span>' : ''}</strong><p>${escapeHtml(event.detail || '')}</p><span class="timeline-author">${escapeHtml(event.author || 'Team member')}</span></div><time datetime="${date.toISOString()}">${escapeHtml(clock.format(date))}</time></li>`;
-  }).join('')}</ol></li>`).join('') || '<li class="project-activity-empty">No updates yet.</li>';
+    return `<li class="timeline-event${newest ? ' is-latest' : ''}"><div><div class="timeline-event-title"><strong>${escapeHtml(title)}</strong>${newest ? '<span class="timeline-latest">Latest</span>' : ''}</div><p>${escapeHtml(event.detail || '')}</p><span class="timeline-author">${escapeHtml(event.author || 'Team member')}</span></div><time datetime="${date.toISOString()}">${escapeHtml(clock.format(date))}</time></li>`;
+  }).join('')}</ol></li>`).join('') || '<li class="project-activity-empty">' + (selected ? 'No recent updates from this teammate.' : 'No updates yet.') + '</li>';
 }
 
 let pickerLoading, pickerReady = false, pickerBusy = false;
 let sharedImportBusy = false, sharedImportProject = null;
+let trackingBusy = false, trackingNextAttempt = 0, reportImportStage = null;
+function setReportImportStage(projectId, percent, label) {
+  if (percent) reportImportStage = {projectId,percent,label};
+  else if (reportImportStage?.projectId === projectId) reportImportStage = null;
+  renderTeamReportProgress();
+}
+function renderTeamTaskEvidence(taskId) {
+  const item = current?.report_tracking?.items?.find(match => match.task_id === taskId);
+  return item ? '<details class="team-task-evidence"><summary>AI found report evidence</summary><p>' + escapeHtml(item.quote) + '</p></details>' : '';
+}
+function renderTeamReportProgress() {
+  const tracking = current?.report_tracking;
+  const working = tracking?.items || [];
+  const tasks = current?.tasks || [];
+  const relevant = working.filter(item => tasks.some(task => task.id === item.task_id));
+  const stage = reportImportStage?.projectId === currentId ? reportImportStage : null;
+  $('#team-report-import').hidden = !stage;
+  if (stage) {
+    $('#team-report-import-label').textContent = stage.label;
+    $('#team-report-import-percent').textContent = stage.percent + '%';
+    $('#team-report-import-meter').value = stage.percent;
+  }
+  const status = $('#team-report-status');
+  status.textContent = trackingBusy ? 'Checking the linked document…' :
+    tracking?.status === 'unavailable' || tracking?.status === 'unreadable' ? 'Could not check the linked document. Check sharing or try again.' :
+    tracking?.checked_at ? 'Checked ' + formatTimestamp(tracking.checked_at) + (tracking.status === 'partial' ? ' · Text only' : '') :
+    tracking ? 'Connected. Waiting for task evidence.' :
+    latestSource('report') ? 'A report version is saved. Connect a shared Doc to track new changes.' : '';
+  $('#team-report-tools').hidden = !tracking || !canImportGoogleReport();
+  $('#check-team-report').disabled = trackingBusy || !tasks.length;
+  $('#stop-team-report').disabled = trackingBusy;
+  const coverage = $('#team-report-meter');
+  coverage.hidden = !tracking?.checked_at || !['checked','partial'].includes(tracking?.status) || !tasks.length;
+  $('#team-report-coverage').textContent = relevant.length + ' of ' + tasks.length + ' tasks have evidence in the report';
+  $('#team-report-progress-label').max = Math.max(1,tasks.length);
+  $('#team-report-progress-label').value = relevant.length;
+}
+async function refreshTeamReport(force = false) {
+  if (!current?.report_tracking || !canImportGoogleReport() || !current?.tasks?.length || trackingBusy || sharedImportBusy || pickerBusy) return;
+  const projectId = currentId;
+  if (!force && (activeView !== 'tasks' || document.hidden || Date.now() < trackingNextAttempt ||
+      Date.now() - (current.report_tracking.requested_at || 0) * 1000 < 600000)) return;
+  trackingBusy = true;
+  trackingNextAttempt = Date.now() + 120000;
+  renderTeamReportProgress();
+  try {
+    const result = await api('/projects/' + projectId + '/google-docs/progress',{method:'POST'});
+    if (projectId === currentId) {
+      if (force && result.status === 'recent') toast('A check was just requested. Give it a moment.');
+      await loadCurrent(false);
+    }
+  } catch (error) {
+    if (force && projectId === currentId) toast(error.message);
+  } finally {
+    trackingBusy = false;
+    renderTeamReportProgress();
+  }
+}
+$('#check-team-report').onclick = () => refreshTeamReport(true);
+$('#stop-team-report').onclick = () => handle(async () => {
+  if (!canImportGoogleReport() || trackingBusy) return;
+  const projectId = currentId;
+  await api('/projects/' + projectId + '/google-docs/progress',{method:'DELETE'});
+  if (currentId === projectId) await loadCurrent(false);
+});
+setInterval(() => { void refreshTeamReport(); }, 30000);
 function canImportGoogleReport() {
   return canEdit() && current?.role === 'owner' && current.submission_status !== 'Submitted';
 }
@@ -1241,23 +1322,26 @@ $('#shared-google-report-form').onsubmit = async (event) => {
   }
   const status = (text) => { if (currentId === projectId) $('#shared-google-report-status').textContent = text; };
   sharedImportBusy = true;
+  setReportImportStage(projectId,33,'Link submitted · importing report');
   renderGoogleReportImport();
-  status('Reading the shared report…');
   try {
     const result = await api('/projects/' + projectId + '/google-docs/import-link', {
       method: 'POST', body: json({url: $('#shared-google-report-url').value.trim(),
-        consent: $('#shared-google-report-consent').checked, include_visuals: true, expected_source_id: latestSource('report')?.id || 0}),
+        consent: $('#shared-google-report-consent').checked, include_visuals: true, track_progress: $('#shared-google-report-track').checked, expected_source_id: latestSource('report')?.id || 0}),
     });
     if (currentId !== projectId) return;
+    setReportImportStage(projectId,67,'Copy saved · loading version');
     await loadCurrent(false);
     if (currentId !== projectId) return;
     form.reset();
-    status(result.unchanged ? 'The saved Google Docs snapshot is unchanged.' : 'Google Docs snapshot saved with images and layout. Run Final check to review it.');
+    setReportImportStage(projectId,100,result.unchanged ? 'Already up to date' : 'Import complete');
   } catch (error) {
+    setReportImportStage(projectId,null);
     status(error.message);
   } finally {
     sharedImportBusy = false;
     renderGoogleReportImport();
+    if (currentId === projectId) void refreshTeamReport();
   }
 };
 function renderGoogleReportImport() {
@@ -1266,6 +1350,7 @@ function renderGoogleReportImport() {
   $('#pick-google-report').disabled = pickerBusy || sharedImportBusy;
   renderSharedGoogleReport();
   $('#report-google-methods').hidden = panel.hidden && $('#shared-google-report').hidden;
+  renderTeamReportProgress();
 }
 function loadGooglePicker() {
   const load = (url) => new Promise((resolve, reject) => {
@@ -1292,7 +1377,7 @@ function pickGoogleReport() {
   pickerBusy = true; renderGoogleReportImport();
   if (!pickerReady) {
     status('Loading Google…');
-    loadGooglePicker().then(() => finish('Google is ready. Click Connect Google Docs.'))
+    loadGooglePicker().then(() => finish('Google is ready. Click Choose a private Google Doc.'))
       .catch(() => finish('Google did not load. Try again or upload your report.'));
     return;
   }
@@ -1322,15 +1407,16 @@ function pickGoogleReport() {
               const authorization = 'Bearer ' + token; token = '';
               if (currentId !== projectId || dirty()) return finish('Your draft or project changed. Try again when ready.');
               if (!/^[A-Za-z0-9_-]{15,160}$/.test(id || '')) return finish('Google did not return a valid document.');
-              status('Importing the selected report…');
+              setReportImportStage(projectId,33,'Document selected · importing report…');
               try {
                 const result = await api('/projects/' + projectId + '/google-docs/import', {
                   method:'POST', headers:{Authorization:authorization},
                   body:json({document_id:id, expected_source_id:expectedId, include_visuals:true}),
                 });
-                if (currentId === projectId) await loadCurrent(false);
-                finish(result.unchanged ? 'The saved Google Docs snapshot is unchanged.' : 'Google Docs snapshot saved with images and layout. Run Final check to review it.');
-              } catch (error) { finish(error.message); }
+                if (currentId === projectId) { setReportImportStage(projectId,67,'Copy saved · loading version'); await loadCurrent(false); }
+                if (currentId === projectId) setReportImportStage(projectId,100,result.unchanged ? 'Already up to date' : 'Import complete');
+                finish('');
+              } catch (error) { setReportImportStage(projectId,null); finish(error.message); }
             }).build().setVisible(true);
           status('Choose one Google Doc.');
         } catch { token = ''; finish('Google Picker did not open. Try again or upload a file.'); }
@@ -1462,13 +1548,13 @@ document.addEventListener('click', (event) => {
   if (attentionTask) { openTeamTask(attentionTask.dataset.attentionTask); return; }
   if (event.target.closest('#suggest-sections')) { handle(async () => {
     if (sectionPlanBusy || !canEdit()) return;
-    sectionPlanBusy = true; $('#section-plan-status').textContent = 'ILMUcode is suggesting a division. Review every owner before confirming.'; renderSectionPlan(current?.tasks || []);
+    sectionPlanBusy = true; $('#section-plan-status').textContent = 'Generating AI suggestions…'; renderSectionPlan(current?.tasks || []);
     try {
       const projectId = currentId;
       const result = await api(`/projects/${projectId}/sections/suggest`,{method:'POST'});
       if (projectId !== currentId) return;
       sectionPlanDraft = new Map(result.items.map((item) => [item.requirement_id,item]));
-      $('#section-plan-status').textContent = 'Suggestion ready. Edit any section or owner, then confirm the plan.';
+      $('#section-plan-status').textContent = '';
     } catch (error) { $('#section-plan-status').textContent = error.message; }
     finally { sectionPlanBusy = false; renderSectionPlan(current?.tasks || []); }
   }); return; }
@@ -1479,7 +1565,7 @@ document.addEventListener('click', (event) => {
     const items = rows.map((row) => ({requirement_id:Number(row.dataset.planRow),title:row.querySelector('[data-plan-title]').value.trim().replace(/\s+/g, ' '),owner_id:Number(row.querySelector('[data-plan-owner]').value)}));
     if (items.some((item) => item.title.length < 2 || !item.owner_id)) { $('#section-plan-status').textContent = 'Give every section a task name and owner.'; return; }
     sectionPlanBusy = true; $('#section-plan-status').textContent = 'Saving the confirmed plan…'; renderSectionPlan(current?.tasks || []);
-    try { await api(`/projects/${projectId}/sections/confirm`,{method:'POST',body:json({items})}); if (projectId !== currentId) return; sectionPlanDraft = new Map(); await loadCurrent(); toast('Assignments confirmed. Each member can now update their section.'); }
+    try { await api(`/projects/${projectId}/sections/confirm`,{method:'POST',body:json({items})}); if (projectId !== currentId) return; sectionPlanDraft = new Map(); $('#section-plan-status').textContent = ''; await loadCurrent(); toast('Assignments confirmed. Each member can now update their section.'); }
     catch (error) { $('#section-plan-status').textContent = error.message; }
     finally { sectionPlanBusy = false; renderSectionPlan(current?.tasks || []); }
   }); return; }

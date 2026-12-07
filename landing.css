@@ -3970,3 +3970,34 @@ html[data-theme] .app-shell.reference-layout #view-projects button.folder-first[
 #view-brief #brief-selection-bar label{display:flex;align-items:center;gap:9px;font-size:13px;min-height:34px;font-weight:650;cursor:pointer}
 #view-brief #brief-select-all{width:16px;height:16px;margin:0;accent-color:#39463e}
 #view-brief #brief-selection-status{font-size:12px;color:var(--muted)}
+
+.app-shell.reference-layout #view-tasks .section-plan-head{flex-direction:row;justify-content:flex-end;align-items:center;margin-bottom:8px}
+
+.app-shell.reference-layout #view-activity .activity-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:920px;margin-bottom:14px;
+}
+#view-activity .activity-heading h2{margin:0}
+#activity-member-wrap:not([hidden]){display:block;flex:0 1 180px;max-width:52%}
+#activity-member{width:100%;min-height:40px;padding:7px 10px;font-size:13px}
+#view-activity .timeline-event-title{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;min-width:0}
+.app-shell.reference-layout #view-activity .timeline-event-title strong{margin:0;line-height:1.35}
+.app-shell.reference-layout #view-activity .timeline-event-title .timeline-latest{margin:0;line-height:1.2;white-space:nowrap}
+.app-shell.reference-layout #view-activity .timeline-event{align-items:start}
+.app-shell.reference-layout #view-activity .timeline-event time{line-height:20px}
+
+#view-tasks .team-report-connection{margin:8px 0 18px;padding-block:10px;border-block:1px solid var(--separator)}
+#view-tasks .team-report-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#view-tasks .team-report-heading h2{margin:0;font-size:17px}
+#view-tasks #report-google-methods:not([hidden]){margin-top:8px}
+#view-tasks .team-report-connection [hidden]{display:none!important}
+#view-tasks .team-report-connection .field-help:empty{display:none}
+#view-tasks .team-report-connection progress{display:block;width:min(100%,420px);margin:6px 0;height:8px;accent-color:#7b6944}
+#view-tasks .team-report-import>div{display:flex;justify-content:space-between;gap:10px;width:min(100%,420px);font-size:13px}
+#view-tasks .team-report-import{margin-top:8px}
+#view-tasks #shared-google-report-track{width:auto}
+#view-tasks #shared-google-report-form label{display:block;margin:7px 0}
+#view-tasks #team-report-coverage{font-size:13px;color:var(--muted)}
+#view-tasks .team-task-evidence{margin-top:6px}
+#view-tasks .team-task-evidence summary{font-size:12px;color:#48624d;cursor:pointer}
+#view-tasks .team-task-evidence p{margin:6px 0 0;font-size:13px}
+#view-check .final-upload-link{margin:0 0 10px}
