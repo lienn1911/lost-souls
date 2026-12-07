@@ -8,8 +8,9 @@ function linkifyText(value) { return String(value ?? '').split(/(https?:\/\/[^\s
 let user = null, projects = [], current = null, currentId = null, authMode = 'login', activeView = 'overview';
 let detailRequest = 0, workspaceRequest = 0, switchRequest = 0, pendingSwitch = 0, lastProjectRead = 0, polling = false;
 const projectReads = new Map();
+const projectDetailPath = id => '/projects/' + id + '?compact=true';
 function readProject(id) {
-  if (!projectReads.has(id)) projectReads.set(id, api('/projects/' + id).finally(() => projectReads.delete(id)));
+  if (!projectReads.has(id)) projectReads.set(id, api(projectDetailPath(id)).finally(() => projectReads.delete(id)));
   return projectReads.get(id);
 }
 function setStartupMessage(message, retry = false) {
@@ -131,7 +132,7 @@ async function loadCurrent(refreshProjects = true, reuseRead = false) {
   const requestedId = currentId, signedIn = user, revision = ++detailRequest;
   const [newProjects, newCurrent] = await Promise.all([
     refreshProjects ? api('/projects') : Promise.resolve(null),
-    requestedId ? (reuseRead ? readProject(requestedId) : api('/projects/' + requestedId)) : Promise.resolve(null),
+    requestedId ? (reuseRead ? readProject(requestedId) : api(projectDetailPath(requestedId))) : Promise.resolve(null),
   ]);
   if (user !== signedIn || currentId !== requestedId || revision !== detailRequest || pendingSwitch) return;
   const changed = (newProjects && JSON.stringify(newProjects) !== JSON.stringify(projects)) || JSON.stringify(newCurrent) !== JSON.stringify(current) || lastRenderedDay !== localToday();
@@ -1216,7 +1217,22 @@ function renderTasks() {
   dailyNote.innerHTML = daily ? `<summary>Evening review · ${escapeHtml(daily.local_date)}</summary><p>ILMUcode reviewed ${Number(daily.reviewed_task_count)} saved sections. The estimate uses 0% for no update, 35% for working, 70% for evidence shared, and 100% only after submission. Check the original work before relying on it.</p>` : '<summary>Evening review</summary><p>After 8 p.m. in the project time zone, ILMUcode will summarize saved section updates while the server is running.</p>';
   if (selectedTaskProject !== currentId) { selectedTaskProject = currentId; selectedTaskOwner = 'all'; }
   const today = localToday();
-  const openIssues = new Set((current?.issues || []).filter((issue) => !issue.resolved).map((issue) => issue.task_id));
+  const openIssues = new Set((current?.issues || []).filter(issue => !issue.resolved).map(issue => issue.task_id));
+  const byTask = items => {
+    const index = new Map();
+    for (const item of items) {
+      if (!index.has(item.task_id)) index.set(item.task_id, []);
+      index.get(item.task_id).push(item);
+    }
+    return index;
+  };
+  const commentsByTask = byTask(current?.comments || []);
+  const issuesByTask = byTask(current?.issues || []);
+  const checkByTask = byTask((current?.checks || []).filter(check => check.kind === 'task'));
+  const dailyByTask = byTask(daily?.sections || []);
+  const requirementById = new Map((current?.requirements || []).map(requirement => [requirement.id, requirement]));
+  const ownerCounts = new Map();
+  for (const task of tasks) ownerCounts.set(task.owner_id, 1 + (ownerCounts.get(task.owner_id) || 0));
   const attention = tasks.filter((task) => task.status !== 'Submitted').map((task) => {
     const reasons = [];
     if (task.status === 'Blocked' || task.blocker_note || openIssues.has(task.id)) reasons.push('Blocked');
@@ -1231,9 +1247,9 @@ function renderTasks() {
   $('.task-list-heading h2').textContent = 'Team sections';
   $('.task-list-heading p').textContent = 'Each member updates their own work here.';
   const members = (current?.members || []).filter((member) => member.role !== 'teacher');
-  const ownerChoices = [{id:'all',name:'Everyone',count:tasks.length},...members.map((member) => ({id:String(member.id),name:member.name,count:tasks.filter((task) => task.owner_id === member.id).length})),{id:'unassigned',name:'Unassigned',count:tasks.filter((task) => !task.owner_id).length}];
+  const ownerChoices = [{id:'all',name:'Everyone',count:tasks.length},...members.map((member) => ({id:String(member.id),name:member.name,count:ownerCounts.get(member.id) || 0})),{id:'unassigned',name:'Unassigned',count:tasks.filter((task) => !task.owner_id).length}];
   $('#task-owner-filters').innerHTML = `<label for="task-owner-select">Show</label><select id="task-owner-select" aria-label="Show sections for teammate">${ownerChoices.map((owner) => `<option value="${escapeHtml(owner.id)}" ${selectedTaskOwner === owner.id ? 'selected' : ''}>${escapeHtml(owner.name)} (${owner.count})</option>`).join('')}</select>`;
-  $('#task-count-all').textContent = tasks.length; $('#task-count-working').textContent = tasks.filter((t) => t.status === 'In progress').length; $('#task-count-blocked').textContent = tasks.filter((t) => t.status === 'Blocked' || !t.owner_name || current?.issues?.some((issue) => issue.task_id === t.id && !issue.resolved)).length;
+  $('#task-count-all').textContent = tasks.length; $('#task-count-working').textContent = tasks.filter((t) => t.status === 'In progress').length; $('#task-count-blocked').textContent = tasks.filter((t) => t.status === 'Blocked' || !t.owner_name || openIssues.has(t.id)).length;
   renderTaskCharts(tasks);
   renderTaskWeek(tasks);
   const query = $('#task-search').value.trim().toLowerCase();
@@ -1244,13 +1260,13 @@ function renderTasks() {
     const ownerHeading = (t.owner_name || 'Unassigned') !== previousOwner ? `<h3 class="teammate-section-heading">${escapeHtml(t.owner_name || 'Unassigned')}${ownerProgress ? `<span>${Number(ownerProgress.percent)}% at last evening review</span>` : ''}</h3>` : '';
     previousOwner = t.owner_name || 'Unassigned';
     const attachmentOptions = (t.attachments || []).map((file) => `<option value="${file.id}">${escapeHtml(file.filename)} · #${file.id}</option>`).join('');
-    const linkedIds = t.requirement_ids?.length ? t.requirement_ids : t.requirement_id ? [t.requirement_id] : []; const linked = current?.requirements?.filter((r) => linkedIds.includes(r.id)) || []; const comments = (current?.comments || []).filter((c) => c.task_id === t.id); const issues = (current?.issues || []).filter((i) => i.task_id === t.id);
-    const taskCheck = current?.checks?.find((c) => c.kind === 'task' && c.task_id === t.id);
+    const linkedIds = t.requirement_ids?.length ? t.requirement_ids : t.requirement_id ? [t.requirement_id] : []; const linked = linkedIds.map(id => requirementById.get(id)).filter(Boolean).sort((a,b) => a.id-b.id); const comments = commentsByTask.get(t.id) || []; const issues = issuesByTask.get(t.id) || [];
+    const taskCheck = checkByTask.get(t.id)?.[0];
     const taskItems = taskCheck && !taskCheck.stale ? JSON.parse(taskCheck.result_json) : [];
     const dueDay = t.due ? new Date(`${t.due}T12:00:00`) : null;
-    const daysLeft = dueDay ? Math.round((dueDay - new Date(`${localToday()}T12:00:00`)) / 86400000) : null;
+    const daysLeft = dueDay ? Math.round((dueDay - new Date(`${today}T12:00:00`)) / 86400000) : null;
     const dueLabel = t.status !== 'Submitted' && daysLeft !== null && daysLeft < 0 ? 'Overdue' : t.status !== 'Submitted' && daysLeft !== null && daysLeft <= 2 ? 'Due soon' : '';
-    const evening = daily?.sections?.find((section) => section.task_id === t.id);
+    const evening = dailyByTask.get(t.id)?.[0];
     const eveningNote = evening && t.updated_at <= daily.created_at ? `<p class="task-evening-note"><strong>Evening review · ${escapeHtml(evening.stage.replaceAll('_',' '))}</strong> ${escapeHtml(evening.note)}</p>` : '';
     return `${ownerHeading}<article class="task-card" id="task-${t.id}">
       <div class="task-card-top"><div><h3>${escapeHtml(t.title)}</h3><small>${linked.length ? `${linked.map((r) => escapeHtml(r.text)).join(' · ')}` :  'No linked requirements'}</small>${renderTeamTaskEvidence(t.id)}</div></div>
@@ -1712,7 +1728,15 @@ document.addEventListener('click', (event) => {
   const draftAction = event.target.closest('[data-draft-action]');
   if (draftAction && canEdit()) { const {draftAction:action,draftKind:kind} = draftAction.dataset; const source = latestSource(kind); if (!source) return; if (action === 'compare') { document.querySelector(`[data-open-source="${source.id}"]`)?.click(); return; } const draft = readDraft(kind); if (draft) writeDraft(kind,draft.value,source.id); const file = $(`#${kind}-file`); if (file.files.length) file.dataset.baseId = String(source.id); draftStatus(kind,source); toast('Draft kept. Save to create a new version; the previous team version remains in history.'); return; }
   const filePicker = event.target.closest('[data-pick-file]'); if (filePicker && canEdit()) { document.getElementById(filePicker.dataset.pickFile)?.click(); return; }
-  const sourceButton = event.target.closest('[data-open-source]'); if (sourceButton) { const source = current?.sources?.find((item) => item.id === Number(sourceButton.dataset.openSource)); if (source && activeView === 'brief' && source.id === latestSource('brief')?.id && sourceButton.closest('#requirements-list')) { setBriefPane('original'); $('#brief-preview').focus({preventScroll:true}); $('#brief-preview').scrollIntoView({block:'nearest'}); return; } if (source) { $('#source-history-title').textContent = `${source.kind === 'report' ? 'Report' : source.kind === 'announcement' ? 'Teacher update' : 'Brief'} version #${source.id}${source.filename ? ` · ${source.filename}` : ''}`; $('#source-history-content').value = source.content; $('#download-source').hidden = !source.has_original; $('#download-source').dataset.sourceId = source.id; $('#source-history-dialog').showModal(); if (sourceButton.dataset.evidencePosition !== undefined) { const input = $('#source-history-content'); const start = Number(sourceButton.dataset.evidencePosition), end = Number(sourceButton.dataset.evidenceEnd); input.focus(); input.setSelectionRange(start,end); } } return; }
+  const sourceButton = event.target.closest('[data-open-source]');
+  if (sourceButton) {
+    const source = current?.sources?.find(item => item.id === Number(sourceButton.dataset.openSource));
+    if (source && activeView === 'brief' && source.id === latestSource('brief')?.id && sourceButton.closest('#requirements-list')) {
+      setBriefPane('original'); $('#brief-preview').focus({preventScroll:true}); $('#brief-preview').scrollIntoView({block:'nearest'}); return;
+    }
+    if (source) void openSourceHistory(source, sourceButton.dataset);
+    return;
+  }
   const reviewButton = event.target.closest('[data-review-item]'); if (reviewButton) { const form = $('#review-form'); form.reset(); form.elements.decision.value = ''; form.dataset.projectId = String(currentId); form.dataset.checkId = reviewButton.dataset.checkId; form.dataset.requirementId = reviewButton.dataset.reviewItem; $('#review-dialog').showModal(); return; }
   const saveDeliverable = event.target.closest('[data-save-deliverable]'); if (saveDeliverable) handle(async () => { const id = Number(saveDeliverable.dataset.saveDeliverable), item = current.deliverables.find((entry) => entry.id === id); await api(`/projects/${currentId}/deliverables/${id}`, {method:'PATCH',body:json({title:item.title,owner_id:item.owner_id,due:item.due,file_ref:item.has_original ? item.file_ref : document.querySelector(`[data-deliverable-file="${id}"]`).value.trim(),status:document.querySelector(`[data-deliverable-status="${id}"]`).value})}); await loadCurrent(); toast('Deliverable updated.'); });
   const uploadDeliverable = event.target.closest('[data-upload-deliverable]'); if (uploadDeliverable) handle(async () => { const id = Number(uploadDeliverable.dataset.uploadDeliverable), file = document.querySelector(`[data-deliverable-upload="${id}"]`).files[0]; if (!file) return toast('Choose a file first.'); const body = new FormData(); body.append('file', file); await api(`/projects/${currentId}/deliverables/${id}/file`, {method:'POST',body}); await loadCurrent(); toast('Deliverable file uploaded. Mark it ready when checked.'); });
@@ -2479,10 +2503,11 @@ async function enterWorkspace(fromLogin = false) {
   $('#app-shell').hidden = true;
   $('#auth-screen').hidden = true;
   activeView = 'overview';
-  // Both requests use the same existing session cookie; neither depends on the other.
-  const list = api('/projects');
   try {
-    [user] = await Promise.all([api('/auth/me'), list]);
+    const workspace = await api('/projects?workspace=true');
+    // When a rolling deploy serves an older backend, its list is still usable.
+    user = Array.isArray(workspace) ? await api('/auth/me') : workspace.user;
+    const list = Array.isArray(workspace) ? workspace : workspace.projects;
     const params = new URLSearchParams(location.search);
     const savedView = fromLogin ? 'overview' : sessionStorage.getItem('threadline-view-' + user.id);
     const view = params.get('view') === 'api-settings' ? 'api-settings' : params.has('google_linked') || params.has('microsoft_linked') ? 'profile' : savedView;
@@ -2550,9 +2575,35 @@ $('#review-form').addEventListener('submit', (event) => {
     $('#review-dialog').close(); await loadCurrent(); toast('Human review recorded.');
   });
 });
+let sourceReadSequence = 0;
+async function openSourceHistory(source, {evidencePosition, evidenceEnd} = {}) {
+  const dialog = $('#source-history-dialog'), input = $('#source-history-content'), download = $('#download-source');
+  const sequence = ++sourceReadSequence, projectId = currentId, account = user;
+  $('#source-history-title').textContent = `${source.kind === 'report' ? 'Report' : source.kind === 'announcement' ? 'Teacher update' : 'Brief'} version #${source.id}${source.filename ? ` · ${source.filename}` : ''}`;
+  input.value = source.content ?? 'Loading this version…';
+  download.hidden = !source.has_original;
+  download.dataset.sourceId = source.id;
+  if (!dialog.open) dialog.showModal();
+  try {
+    if (source.content == null) {
+      const result = await api(`/projects/${projectId}/sources/${source.id}/content`);
+      if (sequence !== sourceReadSequence || user !== account || currentId !== projectId || !dialog.open) return;
+      input.value = result.content;
+    }
+    if (evidencePosition !== undefined) {
+      input.focus(); input.setSelectionRange(Number(evidencePosition), Number(evidenceEnd));
+    }
+  } catch {
+    if (sequence === sourceReadSequence && user === account && projectId === currentId && dialog.open) input.value = 'Could not load this version. Close and reopen it to retry.';
+  }
+}
+$('#source-history-dialog').addEventListener('close', () => { ++sourceReadSequence; });
+let projectSearchTimer, projectSearchSequence = 0;
 function searchCurrentProject() {
   const box = $('#project-search-results');
   const query = $('#project-search-input').value.trim().toLocaleLowerCase();
+  const sequence = ++projectSearchSequence;
+  clearTimeout(projectSearchTimer);
   if (!query || !current || current.role === 'teacher') { box.innerHTML = '<p class="field-help">Type to search this project only.</p>'; return; }
   const matches = [];
   const add = (title, searchable, where, item, group) => { if (String(searchable).toLocaleLowerCase().includes(query)) matches.push({title,where,item,group}); };
@@ -2564,7 +2615,27 @@ function searchCurrentProject() {
   for (const r of current.resources || []) add(r.name, [r.name,r.url].join(' '), 'resources', r.id, 'Resource');
   for (const d of current.deliverables || []) add(d.title, [d.title,d.file_ref,d.owner_name].join(' '), 'deliverables', d.id, 'Deliverable');
   for (const s of current.sources || []) add(s.filename || `${s.kind} version #${s.id}`, [s.filename,s.content].join(' '), 'source', s.id, 'Document');
-  box.innerHTML = matches.length ? matches.slice(0,30).map((hit) => `<button type="button" class="search-result" data-search-view="${hit.where}" data-search-item="${hit.item}"><small>${escapeHtml(hit.group)}</small><strong>${escapeHtml(hit.title)}</strong></button>`).join('') + (matches.length > 30 ? '<p class="field-help">Showing the first 30 results. Refine your search.</p>' : '') : '<p class="field-help">No matching requirements, tasks or documents.</p>';
+  const paint = () => { box.innerHTML = matches.length ? matches.slice(0,30).map((hit) => `<button type="button" class="search-result" data-search-view="${hit.where}" data-search-item="${hit.item}"><small>${escapeHtml(hit.group)}</small><strong>${escapeHtml(hit.title)}</strong></button>`).join('') + (matches.length > 30 ? '<p class="field-help">Showing the first 30 results. Refine your search.</p>' : '') : '<p class="field-help">No matching requirements, tasks or documents.</p>'; };
+  paint();
+  const project = current, account = user;
+  if (query.length <= 200 && project.sources?.some(s => s.kind === 'report' && s.content == null)) {
+    projectSearchTimer = setTimeout(async () => {
+      try {
+        const result = await api(`/projects/${project.id}/sources/search?q=${encodeURIComponent(query)}`);
+        if (sequence !== projectSearchSequence || user !== account || currentId !== project.id || !$('#project-search-dialog').open) return;
+        const already = new Set(matches.filter(m => m.where === 'source').map(m => m.item));
+        const byId = new Map(project.sources.map(source => [source.id, source]));
+        for (const id of result.ids) {
+          const source = byId.get(id);
+          if (source && !already.has(id)) matches.push({title:source.filename || `report version #${id}`,where:'source',item:id,group:'Document'});
+        }
+        paint();
+      } catch {
+        if (sequence !== projectSearchSequence || user !== account || currentId !== project.id || !$('#project-search-dialog').open) return;
+        box.insertAdjacentHTML('beforeend', '<p class="field-help">Older report versions could not be searched. Try again.</p>');
+      }
+    }, 180);
+  }
 }
 $('#project-search-button')?.addEventListener('click', () => {
   if (!current || current.role === 'teacher') return;
@@ -2581,7 +2652,7 @@ $('#project-search-results').addEventListener('click', (event) => {
   $('#project-search-dialog').close();
   if (view === 'source') {
     const source = current?.sources?.find((s) => s.id === Number(id));
-    if (source) { navigate(source.kind === 'report' ? 'draft' : 'brief'); document.querySelector(`[data-open-source="${id}"]`)?.click(); }
+    if (source) { navigate(source.kind === 'report' ? 'draft' : 'brief'); void openSourceHistory(source); }
     return;
   }
   navigate(view === 'brief' ? 'brief' : 'tasks');

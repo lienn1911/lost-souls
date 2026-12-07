@@ -33,7 +33,7 @@ except ImportError:
     dict_row = None
     PostgresIntegrityError = sqlite3.IntegrityError
 from fastapi import Cookie, FastAPI, File, Form, Header, HTTPException, Request, Response, UploadFile
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -495,11 +495,13 @@ def verify_password(password: str, saved: str):
         return False
 
 
-def auth(token: str | None):
+def auth(token: str | None, db=None):
     if not token:
         raise HTTPException(401, "Sign in required")
-    with database() as db:
-        row = db.execute("SELECT u.id,u.name,u.email,EXISTS(SELECT 1 FROM user_identities gi WHERE gi.user_id=u.id AND gi.provider='google') AS google_connected,EXISTS(SELECT 1 FROM user_identities mi WHERE mi.user_id=u.id AND mi.provider='microsoft') AS microsoft_connected FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?", (hashlib.sha256(token.encode()).hexdigest(), now())).fetchone()
+    if db is None:
+        with database() as session_db:
+            return auth(token, session_db)
+    row = db.execute("SELECT u.id,u.name,u.email,EXISTS(SELECT 1 FROM user_identities gi WHERE gi.user_id=u.id AND gi.provider='google') AS google_connected,EXISTS(SELECT 1 FROM user_identities mi WHERE mi.user_id=u.id AND mi.provider='microsoft') AS microsoft_connected FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?", (hashlib.sha256(token.encode()).hexdigest(), now())).fetchone()
     if not row:
         raise HTTPException(401, "Session expired")
     return row_dict(row)
@@ -1102,9 +1104,11 @@ def me(threadline_session: str | None = Cookie(None)):
 
 
 @app.get("/api/projects")
-def list_projects(threadline_session: str | None = Cookie(None)):
-    user = auth(threadline_session)
+def list_projects(threadline_session: str | None = Cookie(None), workspace: bool = False):
+    if not threadline_session:
+        raise HTTPException(401, "Sign in required")
     with database() as db:
+        user = auth(threadline_session, db)
         rows = db.execute("SELECT p.id,p.name,p.course,p.deadline,p.timezone,p.color,p.submission_status,p.readiness_status,p.archived_at,m.role FROM projects p JOIN members m ON m.project_id=p.id WHERE m.user_id=? ORDER BY p.id DESC", (user["id"],)).fetchall()
         team_previews = {}
         for member in db.execute("""
@@ -1173,6 +1177,8 @@ def list_projects(threadline_session: str | None = Cookie(None)):
             project["open_issues"] = issue_counts.get(pid, 0)
             project["unmerged_tasks"] = unmerged_counts.get(pid, 0)
             projects.append(project)
+    if workspace:
+        return JSONResponse({"user": user, "projects": projects}, headers={"Cache-Control": "private, no-store"})
     return projects
 
 
@@ -1243,9 +1249,11 @@ def teacher_share(project_id: int, payload: dict, request: Request, threadline_s
 
 
 @app.get("/api/projects/{project_id}")
-def get_project(project_id: int, threadline_session: str | None = Cookie(None)):
-    user = auth(threadline_session)
+def get_project(project_id: int, threadline_session: str | None = Cookie(None), compact: bool = False):
+    if not threadline_session:
+        raise HTTPException(401, "Sign in required")
     with database() as db:
+        user = auth(threadline_session, db)
         role = membership(db, project_id, user["id"])
         p = row_dict(db.execute("SELECT id,name,course,deadline,timezone,color,invite_code,submission_status,submission_by,submission_where,readiness_status,archived_at FROM projects WHERE id=?", (project_id,)).fetchone())
         if not p:
@@ -1273,7 +1281,19 @@ def get_project(project_id: int, threadline_session: str | None = Cookie(None)):
             requirement["submission_logistics"] = bool(is_submission_logistics(requirement["text"]) or is_submission_logistics(requirement["source_quote"]))
         p["deliverables"] = [row_dict(r) for r in db.execute("SELECT d.id,d.title,d.owner_id,d.due,d.file_ref,d.file_name,d.status,d.created_at,CASE WHEN d.file_data='' THEN 0 ELSE 1 END has_original,u.name owner_name FROM deliverables d LEFT JOIN users u ON u.id=d.owner_id WHERE d.project_id=? ORDER BY d.id", (project_id,))]
         p["resources"] = [row_dict(r) for r in db.execute("SELECT id,name,url,created_at,teacher_visible FROM resources WHERE project_id=? ORDER BY id DESC", (project_id,))]
-        p["sources"] = [row_dict(r) for r in db.execute("SELECT id,kind,filename,content,created_at,extraction_status,CASE WHEN file_data='' THEN 0 ELSE 1 END has_original,CASE WHEN picker_doc_id='' THEN 0 ELSE 1 END connected_google_doc FROM sources WHERE project_id=? ORDER BY id DESC", (project_id,))]
+        # Keep all version metadata but defer old report bodies for interactive clients.
+        if compact:
+            source_rows = db.execute("""
+                SELECT id,kind,filename,CASE WHEN kind<>'report' OR id=(
+                    SELECT MAX(id) FROM sources WHERE project_id=? AND kind='report'
+                ) THEN content ELSE NULL END content,
+                created_at,extraction_status,CASE WHEN file_data='' THEN 0 ELSE 1 END has_original,
+                CASE WHEN picker_doc_id='' THEN 0 ELSE 1 END connected_google_doc
+                FROM sources WHERE project_id=? ORDER BY id DESC
+            """, (project_id, project_id))
+            p["sources"] = [row_dict(row) for row in source_rows]
+        else:
+            p["sources"] = [row_dict(r) for r in db.execute("SELECT id,kind,filename,content,created_at,extraction_status,CASE WHEN file_data='' THEN 0 ELSE 1 END has_original,CASE WHEN picker_doc_id='' THEN 0 ELSE 1 END connected_google_doc FROM sources WHERE project_id=? ORDER BY id DESC", (project_id,))]
         p["tasks"] = [row_dict(r) for r in db.execute("SELECT t.*,u.name owner_name FROM tasks t LEFT JOIN users u ON u.id=t.owner_id WHERE t.project_id=? ORDER BY t.id DESC", (project_id,))]
         latest_report_id = next((s["id"] for s in p["sources"] if s["kind"] == "report"), None)
         for task in p["tasks"]:
@@ -1979,6 +1999,41 @@ def word_brief_preview(data: bytes) -> str:
     return ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Word preview</title>'
             '<style>body{font:14px/1.6 system-ui,sans-serif;margin:0;padding:16px;color:#262a28;background:white;overflow-wrap:anywhere}p{margin:0 0 .55em}h2{font-size:1.2em}table{border-collapse:collapse;width:100%;margin-bottom:1em}td{border:1px solid #deded6;padding:.4em}aside{font-size:12px;color:#59605a;margin:0 0 1rem}</style>'
             '<body><aside>Word preview. Download the original for images and exact formatting.</aside>' + "".join(parts) + '</body></html>')
+
+
+@app.get("/api/projects/{project_id}/sources/search")
+def search_report_versions(project_id: int, q: str = "", threadline_session: str | None = Cookie(None)):
+    if not threadline_session:
+        raise HTTPException(401, "Sign in required")
+    with database() as db:
+        user = auth(threadline_session, db)
+        if membership(db, project_id, user["id"]) == "teacher":
+            raise HTTPException(403, "Report history is private to the team")
+        if not q.strip() or len(q) > 200:
+            return {"ids": []}
+        # Search literal text, not SQL LIKE wildcard characters entered by the user.
+        pattern = "%" + q.strip().lower().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+        rows = db.execute("""
+            SELECT id FROM sources WHERE project_id=? AND kind='report'
+            AND id<>(SELECT MAX(id) FROM sources WHERE project_id=? AND kind='report')
+            AND LOWER(filename || ' ' || content) LIKE ? ESCAPE '!'
+            ORDER BY id DESC LIMIT 31
+        """, (project_id, project_id, pattern))
+        return {"ids": [row["id"] for row in rows]}
+
+
+@app.get("/api/projects/{project_id}/sources/{source_id}/content")
+def source_content(project_id: int, source_id: int, threadline_session: str | None = Cookie(None)):
+    if not threadline_session:
+        raise HTTPException(401, "Sign in required")
+    with database() as db:
+        user = auth(threadline_session, db)
+        if membership(db, project_id, user["id"]) == "teacher":
+            raise HTTPException(403, "Source content is private to the team")
+        source = db.execute("SELECT content FROM sources WHERE id=? AND project_id=?", (source_id, project_id)).fetchone()
+        if not source:
+            raise HTTPException(404, "Source version not found")
+        return JSONResponse({"content": source["content"]}, headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/api/projects/{project_id}/sources/{source_id}/file")
@@ -2862,6 +2917,8 @@ def index():
 
 @app.get("/artwork/{filename}")
 def artwork(filename: str):
+    if filename == "threadline-signin.webp":
+        return FileResponse(ROOT / "artwork" / filename, media_type="image/webp", headers={"Cache-Control": "public, max-age=86400"})
     if filename == "threadline-studio.jpg":
         return FileResponse(ROOT / "artwork" / filename, media_type="image/jpeg")
     if filename == "threadline-signin.png":

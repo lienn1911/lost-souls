@@ -46,6 +46,40 @@ class ApiFlow(unittest.TestCase):
         self.member.post("/api/auth/register", json={"name": "Daniel", "email": f"d{suffix}@example.com", "password": "long-password-2"}).raise_for_status()
         self.other.post("/api/auth/register", json={"name": "Outsider", "email": f"o{suffix}@example.com", "password": "long-password-3"}).raise_for_status()
 
+    def test_workspace_and_compact_project_preserve_saved_report_access(self):
+        pid = self.client.post("/api/projects", json={"name": "Performance test"}).json()["id"]
+        base = f"/api/projects/{pid}"
+        previous_text = "Historical detail with 25% and a_b. " * 1000
+        old = self.client.post(base + "/sources", data={"kind": "report", "text": previous_text}).json()["id"]
+        latest = self.client.post(base + "/sources", data={"kind": "report", "text": "Current report."}).json()["id"]
+        self.client.post(base + "/requirements", json={"text": "Include a conclusion.", "confirmed": True}).raise_for_status()
+
+        full = self.client.get(base).json()
+        compact_response = self.client.get(base, params={"compact": True})
+        compact_response.raise_for_status()
+        compact = compact_response.json()
+        self.assertEqual(full["final_input_hash"], compact["final_input_hash"])
+        versions = {item["id"]: item for item in compact["sources"]}
+        self.assertEqual(versions[latest]["content"], "Current report.")
+        self.assertIsNone(versions[old]["content"])
+        old_url = base + f"/sources/{old}/content"
+        old_response = self.client.get(old_url)
+        self.assertEqual(old_response.json()["content"].strip(), previous_text.strip())
+        self.assertIn("no-store", old_response.headers["cache-control"])
+        self.assertEqual(self.client.get(base + "/sources/search", params={"q": "25% and a_b"}).json()["ids"], [old])
+        self.assertEqual(self.client.get(base + "/sources/search", params={"q": "25_"}).json()["ids"], [])
+        self.assertEqual(self.other.get(old_url).status_code, 403)
+        self.assertEqual(self.other.get(base + "/sources/search", params={"q": "historical"}).status_code, 403)
+        self.client.post(base + "/teacher-invite", json={"email": self.other.get("/api/auth/me").json()["email"]}).raise_for_status()
+        self.assertEqual(self.other.get(old_url).status_code, 403)
+        self.assertEqual(self.other.get(base + "/sources/search", params={"q": "historical"}).status_code, 403)
+        self.assertEqual(self.other.get(base, params={"compact": True}).json()["sources"], [])
+        workspace = self.client.get("/api/projects", params={"workspace": True})
+        workspace.raise_for_status()
+        self.assertEqual(workspace.json()["projects"], self.client.get("/api/projects").json())
+        self.assertEqual(workspace.json()["user"], self.client.get("/api/auth/me").json())
+        self.assertIn("no-store", workspace.headers["cache-control"])
+
     def test_section_plan_requires_human_confirmation_and_evening_review_is_read_only(self):
         project_id = self.client.post("/api/projects", json={"name": "Section plan", "timezone": "Asia/Kuala_Lumpur"}).json()["id"]
         path = f"/api/projects/{project_id}"
