@@ -1640,11 +1640,14 @@ function renderTeamAiLine(tasks, reviews = recentTaskReviews()) {
     tracking ? 'Linked Doc connected. Waiting for the first check.' :
     'Saved task updates are checked automatically.';
   gap.hidden = !suggested;
-  if (suggested) gap.dataset.teamWorkTask = String(suggested.id);
+  if (suggested) {
+    gap.dataset.teamWorkTask = String(suggested.id);
+    gap.setAttribute('aria-label', 'Review AI suggestion for ' + suggested.title);
+  }
   else delete gap.dataset.teamWorkTask;
   const reviewReason = needsReview ? reviews.get(needsReview.id)?.reason : reportEstimateItem(suggested?.id)?.next_step;
   line.hidden = !current || current.role === 'teacher' || !(suggested || tracking || trackingBusy);
-  $('#team-ai-title').textContent = needsReview ? 'AI flagged a possible gap' : suggested ? 'AI suggested a next step' : 'AI report tracking';
+  $('#team-ai-title').textContent = needsReview ? 'AI: Something may be missing' : suggested ? 'AI: Suggested next step' : 'AI progress from your report';
   $('#team-ai-summary').textContent = suggested ? reviewReason || suggested.title : state;
 }
 function renderTaskAi(task, check, findings, hasWork) {
@@ -1669,7 +1672,7 @@ function renderTeamDocument() {
   $('#team-doc-status').textContent = trackingBusy ? 'Checking progress…' :
     ['unavailable','unreadable'].includes(tracking?.status) ? 'Connected · AI could not read this Doc' :
     tracking && !avail && current?.submission_status === 'Submitted' ? 'Tracking paused · Project submitted' :
-    tracking ? 'Connected · Auto-tracking on' : copy ? 'Saved copy · Not tracking changes' : 'Not connected';
+    tracking ? 'Connected · Auto-tracking on' : copy ? 'Saved copy · Not tracking changes' : 'Optional: Use a shared draft to estimate task progress.';
   const original = $('#team-doc-original');
   const url = tracking?.original_url;
   if (url) original.href = url;
@@ -1700,7 +1703,7 @@ function renderTeamReportProgress() {
     tracking?.checked_at ? 'Checked ' + formatTimestamp(tracking.checked_at) + (tracking.status === 'partial' ? ' · Text only' : '') :
     tracking ? 'Connected. Checks run automatically while this page is open.' :
     latestSource('report') ? 'Report version saved.' :
-    'Connect a shared Doc to estimate task progress.';
+    'AI uses a shared draft to estimate task progress. Your team decides when tasks are complete.';
   $('#team-report-tools').hidden = !tracking || !canImportGoogleReport();
   $('#check-team-report').hidden = !['unavailable','unreadable'].includes(tracking?.status);
   $('#check-team-report').disabled = trackingBusy || !tasks.length;
