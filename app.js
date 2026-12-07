@@ -1238,14 +1238,22 @@ function setReportImportStage(projectId, percent, label) {
   renderTeamReportProgress();
 }
 function renderTeamTaskEvidence(taskId) {
-  const item = current?.report_tracking?.items?.find(match => match.task_id === taskId);
-  return item ? '<details class="team-task-evidence"><summary>AI found report evidence</summary><p>' + escapeHtml(item.quote) + '</p></details>' : '';
+  const tracking = current?.report_tracking;
+  if (!tracking?.checked_at) return '';
+  if (['unreadable','unavailable'].includes(tracking.status)) return '';
+  const item = tracking.items?.find(match => match.task_id === taskId);
+  if (!Number.isInteger(item?.percent)) return '<p class="team-task-estimate-unavailable">AI estimate unavailable</p>';
+  const nextStep = item.next_step ? '<p><strong>Next:</strong> ' + escapeHtml(item.next_step) + '</p>' : '';
+  const quote = item.quote ? '<details><summary>View evidence</summary><p>' + escapeHtml(item.quote) + '</p></details>' : '';
+  return '<div class="team-task-estimate"><strong>AI estimate: ~' + item.percent +
+    '%</strong><progress max="100" value="' + item.percent +
+    '" aria-label="AI estimated task completion"></progress>' + nextStep + quote + '</div>';
 }
 function renderTeamReportProgress() {
   const tracking = current?.report_tracking;
   const working = tracking?.items || [];
   const tasks = current?.tasks || [];
-  const relevant = working.filter(item => tasks.some(task => task.id === item.task_id));
+  const relevant = working.filter(item => Number.isInteger(item.percent) && tasks.some(task => task.id === item.task_id));
   const stage = reportImportStage?.projectId === currentId ? reportImportStage : null;
   $('#team-report-import').hidden = !stage;
   if (stage) {
@@ -1257,16 +1265,14 @@ function renderTeamReportProgress() {
   status.textContent = trackingBusy ? 'Checking the linked document…' :
     tracking?.status === 'unavailable' || tracking?.status === 'unreadable' ? 'Could not check the linked document. Check sharing or try again.' :
     tracking?.checked_at ? 'Checked ' + formatTimestamp(tracking.checked_at) + (tracking.status === 'partial' ? ' · Text only' : '') :
-    tracking ? 'Connected. Waiting for task evidence.' :
+    tracking ? 'Connected. Waiting for the first estimate.' :
     latestSource('report') ? 'A report version is saved. Connect a shared Doc to track new changes.' : '';
   $('#team-report-tools').hidden = !tracking || !canImportGoogleReport();
   $('#check-team-report').disabled = trackingBusy || !tasks.length;
   $('#stop-team-report').disabled = trackingBusy;
-  const coverage = $('#team-report-meter');
+  const coverage = $('#team-report-coverage');
   coverage.hidden = !tracking?.checked_at || !['checked','partial'].includes(tracking?.status) || !tasks.length;
-  $('#team-report-coverage').textContent = relevant.length + ' of ' + tasks.length + ' tasks have evidence in the report';
-  $('#team-report-progress-label').max = Math.max(1,tasks.length);
-  $('#team-report-progress-label').value = relevant.length;
+  coverage.textContent = relevant.length + ' of ' + tasks.length + ' tasks estimated. Review estimates before marking work complete.';
 }
 async function refreshTeamReport(force = false) {
   if (!current?.report_tracking || !canImportGoogleReport() || !current?.tasks?.length || trackingBusy || sharedImportBusy || pickerBusy) return;

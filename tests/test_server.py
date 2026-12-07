@@ -382,13 +382,19 @@ class ApiFlow(unittest.TestCase):
         self.assertEqual(self.client.get(path + f"/sources/{source_id}/file").content, b"synthetic-file")
         self.assertEqual(self.client.post(path + f"/requirements/suggest?source_id={source_id}").status_code, 409)
 
-    def test_linked_report_progress_uses_verified_quotes_without_updating_task_status(self):
+    def test_linked_report_progress_estimates_with_verified_quotes_without_updating_task_status(self):
         from google_docs_source import GoogleDocSnapshot
         project = self.client.post("/api/projects", json={"name": "Linked report"}).json()["id"]
         path = f"/api/projects/{project}"
-        created = self.client.post(path + "/tasks", json={"title": "Explain how survey data was gathered."})
+        requirement = self.client.post(path + "/requirements", json={
+            "text": "Explain the survey sample, method and response rate.", "confirmed": True})
+        requirement.raise_for_status()
+        created = self.client.post(path + "/tasks", json={"title": "Explain how survey data was gathered.",
+                                    "requirement_id": requirement.json()["id"]})
         created.raise_for_status()
         task = created.json()["id"]
+        other = self.client.post(path + "/tasks", json={"title": "Include a chart."})
+        other.raise_for_status()
         url = path + "/google-docs/progress"
         phrase = "We surveyed thirty students using a structured questionnaire."
         fixture = GoogleDocSnapshot(phrase, "partial", "Shared report")
@@ -398,13 +404,22 @@ class ApiFlow(unittest.TestCase):
                                         "expected_source_id": 0, "consent": True, "track_progress": True})
             imported.raise_for_status()
             self.assertEqual(self.other.post(url).status_code, 403)
-            with patch.object(server, "ilmu", return_value={"items": [{"task_id": task, "quote": "This text is not in the report."},
-                             {"task_id": task, "quote": phrase}, {"task_id": 999999, "quote": phrase}]}) as model:
+            with patch.object(server, "ilmu", return_value={"items": [
+                {"task_id": task, "percent": 100, "quote": "This text is not in the report.", "next_step": ""},
+                {"task_id": task, "percent": True, "quote": phrase, "next_step": ""},
+                {"task_id": task, "percent": 85, "quote": phrase, "next_step": "Add the response rate."},
+                {"task_id": task, "percent": 60, "quote": phrase, "next_step": ""},
+                {"task_id": other.json()["id"], "percent": 0, "quote": "", "next_step": "Add a chart."},
+                {"task_id": task, "percent": 60, "quote": phrase, "next_step": "Add the response rate."},
+                {"task_id": 999999, "percent": 100, "quote": phrase, "next_step": ""},
+            ]}) as model:
                 self.client.post(url).raise_for_status()
                 self.assertEqual(self.client.post(url).json()["status"], "recent")
                 model.assert_awaited_once()
+                self.assertIn("Explain the survey sample, method and response rate.", model.await_args.args[0][-1]["content"])
             current = self.client.get(path).json()
-            self.assertEqual(current["report_tracking"]["items"], [{"task_id": task, "quote": phrase}])
+            self.assertEqual(current["report_tracking"]["items"], [{"task_id": task, "percent": 60,
+                "quote": phrase, "next_step": "Add the response rate."}])
             self.assertNotIn("doc_id", current["report_tracking"])
             self.assertEqual(current["tasks"][0]["status"], "Not started")
             self.assertEqual(len(current["sources"]), 1)

@@ -4001,3 +4001,9 @@ html[data-theme] .app-shell.reference-layout #view-projects button.folder-first[
 #view-tasks .team-task-evidence summary{font-size:12px;color:#48624d;cursor:pointer}
 #view-tasks .team-task-evidence p{margin:6px 0 0;font-size:13px}
 #view-check .final-upload-link{margin:0 0 10px}
+
+#view-tasks .team-task-estimate{display:grid;gap:5px;margin-top:8px;min-width:0;font-size:13px}
+#view-tasks .team-task-estimate progress{width:min(12rem,100%);height:6px;accent-color:#556d52}
+#view-tasks .team-task-estimate p{margin:0;overflow-wrap:anywhere}
+#view-tasks .team-task-estimate summary{cursor:pointer;font-size:12px;margin-top:2px}
+#view-tasks .team-task-estimate-unavailable{margin:8px 0 0;font-size:12px}
