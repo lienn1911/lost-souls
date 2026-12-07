@@ -41,7 +41,7 @@ function draftStatus(kind, source) {
   const draft = readDraft(kind), file = $(`#${kind}-file`);
   const el = $(`#${kind}-draft-status`);
   const conflict = (draft && draft.baseId !== (source?.id || 0)) || (file.files.length && Number(file.dataset.baseId ?? source?.id ?? 0) !== (source?.id || 0));
-  el.textContent = conflict ? 'A teammate saved a newer version. Your changes are still here.' : draft ? 'Unsaved draft kept on this device.' : '';
+  el.textContent = conflict ? 'A teammate saved a newer version. Your changes are still here.' : draft ? 'Unsaved · this device.' : '';
   let controls = $(`#${kind}-draft-actions`);
   if (!controls) {
     controls = document.createElement('div'); controls.id = `${kind}-draft-actions`; controls.className = 'button-row draft-recovery'; el.after(controls);
@@ -166,7 +166,6 @@ async function showProject(id, view) {
     return true;
   } catch (error) {
     if (user !== signedIn || revision !== switchRequest) return;
-    $('#project-switcher').value = String(currentId ?? '');
     throw error;
   } finally {
     if (revision === switchRequest) {
@@ -176,6 +175,37 @@ async function showProject(id, view) {
   }
 }
 const projectViews = ['project','brief','tasks','draft','check','people','activity','teacher'];
+let pickerKey = '';
+function renderProjectSwitcher() {
+  const trigger = $('#project-switcher'), label = $('#project-switcher-label');
+  const title = projects.find((p) => p.id === currentId)?.name || current?.name || 'Switch project';
+  if (label.textContent !== title) {
+    label.textContent = title;
+    trigger.setAttribute('aria-label','Switch project: ' + title);
+  }
+  const rows = projects.map((p) => [p.id,p.name,projectColour(p),Boolean(p.archived_at)]);
+  const key = JSON.stringify([currentId,rows]);
+  if (pickerKey === key) return;
+  pickerKey = key;
+  const tick = '<svg class="ui-icon switcher-check" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  $('#project-switcher-list').innerHTML = rows.map(([id,name,colour,archived]) => {
+    const selected = id === currentId;
+    return '<li><button type="button" data-switch-project="' + Number(id) + '" data-project-colour="' + colour + '"' + (selected ? ' aria-current="true"' : '') +
+      '><span class="switcher-colour-dot" aria-hidden="true"></span><span class="switcher-option-name">' + escapeHtml(name) +
+      (archived ? '<small>Archived</small>' : '') + '</span>' + (selected ? tick : '') + '</button></li>';
+  }).join('');
+}
+function positionProjectSwitcher() {
+  const panel = $('#project-switcher-panel');
+  const rect = $('#project-switcher').getBoundingClientRect();
+  const width = Math.min(Math.max(rect.width,238),innerWidth - 24);
+  const below = innerHeight - rect.bottom - 16, above = rect.top - 16;
+  const flip = below < 172 && above > below;
+  panel.style.width = width + 'px';
+  panel.style.left = Math.max(12,Math.min(rect.left,innerWidth - width - 12)) + 'px';
+  panel.style.maxHeight = Math.max(0,Math.min(340,flip ? above : below)) + 'px';
+  panel.style.top = (flip ? Math.max(8,rect.top - panel.offsetHeight - 6) : rect.bottom + 6) + 'px';
+}
 function syncNavigationContext() {
   const insideProject = !!current && projectViews.includes(activeView);
   const localNav = $('#project-detail-nav');
@@ -199,6 +229,7 @@ function syncNavigationContext() {
   }).join('') : '<p class="sidebar-team-empty">No teams to show.</p>';
   $('#workspace-create').hidden = insideProject || ['overview','projects','profile','workspace-tasks','calendar'].includes(activeView);
   $('#project-switcher').hidden = !insideProject;
+  if (!insideProject && $('#project-switcher-panel').matches(':popover-open')) $('#project-switcher-panel').hidePopover();
   $('#workspace-current').hidden = true;
 }
 function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view && (!el.dataset.taskNav || el.dataset.taskNav === workspaceTaskTab)); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'calendar') renderOverviewCalendar(); if (view === 'brief') renderBrief(); for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
@@ -442,6 +473,7 @@ function openAssistantReference(type, id) {
     targetId = `task-${taskId}`;
   } else if (type === 'requirement') {
     navigate('brief');
+    revealBriefRequirement(id);
     targetId = `requirement-${id}`;
   } else if (type === 'check') {
     navigate('check');
@@ -461,7 +493,7 @@ function renderOverview() {
   $('#welcome-name').textContent = user?.name || '';
   $('#view-overview').classList.toggle('has-project', projects.length > 0);
   $('#overview-role').textContent = current?.role === 'teacher' ? 'Invited teacher' : 'Project member';
-  $('#project-switcher').innerHTML = projects.map((p) => `<option value="${p.id}" ${p.id === currentId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('');
+  renderProjectSwitcher();
   $('#workspace-empty').hidden = projects.length !== 0;
   syncNavigationContext();
   const nearest = [...projects].filter((project) => project.role !== 'teacher' && !project.archived_at && project.deadline).sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
@@ -752,6 +784,27 @@ function queueBriefRequirements(projectId, source) {
     else sessionStorage.removeItem(key);
   });
 }
+const briefPageSize = 6;
+function updateBriefList() {
+  const button = $('#more-brief-requirements');
+  const rows = [...$('#requirements-list').querySelectorAll('.requirement-item')];
+  const expanded = button.getAttribute('aria-expanded') === 'true';
+  rows.forEach((row, index) => { row.hidden = !expanded && index >= briefPageSize; });
+  button.hidden = rows.length <= briefPageSize;
+  button.textContent = expanded ? 'Show fewer requirements' : 'Show ' + Math.max(0, rows.length - briefPageSize) + ' more requirements';
+}
+function revealBriefRequirement(id) {
+  if (!document.getElementById('requirement-' + id)?.hidden) return;
+  $('#more-brief-requirements').setAttribute('aria-expanded', 'true');
+  updateBriefList();
+}
+$('#more-brief-requirements').addEventListener('click', (event) => {
+  const button = event.currentTarget;
+  const expand = button.getAttribute('aria-expanded') !== 'true';
+  button.setAttribute('aria-expanded', String(expand));
+  updateBriefList();
+  if (expand) $('#requirements-list .requirement-item:nth-child(7) summary')?.focus();
+});
 function renderBrief() {
   const brief = current?.sources?.find((s) => s.kind === 'brief');
   $('#view-brief').classList.toggle('has-brief', !!brief || !!current?.requirements?.length);
@@ -765,22 +818,35 @@ function renderBrief() {
     preview.dataset.source = previewKey;
     const fileUrl = `/api/projects/${currentId}/sources/${brief.id}/file`;
     const suffix = (brief.filename || '').split('.').pop().toLowerCase();
-    const visual = brief.has_original && ['pdf','png','jpg','jpeg','webp'].includes(suffix);
-    const original = visual ? (suffix === 'pdf' ? `<iframe class="brief-file-frame" src="${fileUrl}?inline=true" title="Original assignment file"></iframe>` : `<img class="brief-file-image" src="${fileUrl}?inline=true" alt="Original assignment file"/>`) : '';
-    preview.innerHTML = `<div class="brief-document-heading"><div><span class="brief-preview-label">Original brief</span><strong>${escapeHtml(brief.filename || 'Pasted instructions')}</strong></div>${brief.has_original ? `<a class="subtle-button" href="${fileUrl}" download="${escapeHtml(brief.filename || 'assignment-brief')}">Download original</a>` : ''}</div>${original}${visual ? '<details class="quiet-disclosure brief-readable-copy"><summary>Text used by AI</summary>' : '<div class="brief-readable-copy"><span>' + (brief.has_original ? 'Extracted text preview' : 'Saved instructions') + '</span>'}<pre>${escapeHtml(brief.content || 'No readable text found. Compare with the original or add the requirements manually.')}</pre>${visual ? '</details>' : '</div>'}`;
+    const file = brief.has_original;
+    const original = suffix === 'pdf'
+      ? '<iframe class="brief-file-frame" loading="lazy" src="' + fileUrl + '?inline=true" title="Original PDF"></iframe>'
+      : suffix === 'docx'
+        ? '<iframe class="brief-file-frame" sandbox loading="lazy" src="' + fileUrl + '?preview=true" title="Word document preview"></iframe>'
+        : ['png','jpg','jpeg','webp'].includes(suffix)
+          ? '<img class="brief-file-image" loading="lazy" src="' + fileUrl + '?inline=true" alt="Original assignment file"/>'
+          : '';
+    const plain = !file || suffix === 'txt';
+    const pasted = brief.content || '';
+    const short = pasted.split(/\r?\n/).slice(0, 8).join('\n').slice(0, 520).trimEnd();
+    const long = short.length < pasted.trimEnd().length;
+    const copy = plain ? '<div class="brief-readable-copy"><pre>' + escapeHtml(short || 'No text saved.') + '</pre>' +
+      (long ? '<details class="brief-full-text"><summary>Show full brief</summary><pre>' + escapeHtml(pasted) + '</pre></details>' : '') + '</div>' : '';
+    preview.innerHTML = '<div class="brief-document-heading"><div><span class="brief-preview-label">Original brief</span><strong>' + escapeHtml(brief.filename || 'Pasted instructions') + '</strong></div>' +
+      (file ? '<a class="subtle-button" href="' + fileUrl + '" download>Download original</a>' : '') +
+      '</div>' + (file ? original : '') + copy;
   }
   const reading = $('#brief-reading-status');
-  if (reading) {
-    reading.hidden = !brief;
-    if (brief) reading.textContent = `${brief.filename ? `${brief.filename} · ` : ''}${brief.extraction_status === 'unavailable' ? 'Text could not be read. Add readable text below.' : brief.extraction_status === 'partial' ? 'Text partly extracted. Review the original for missing details.' : `${brief.filename ? 'Text read' : 'Text saved'} · ${(brief.content || '').length.toLocaleString('en-MY')} characters. Review against the original.`}`;
-  }
+  const warning = brief?.extraction_status === 'unavailable' ? 'AI could not read this file.' : brief?.extraction_status === 'partial' ? 'AI could only read part of this file. Check the original.' : '';
+  reading.hidden = !warning;
+  reading.textContent = warning;
   const editor = $('#brief-edit');
   if (editor.dataset.project !== String(currentId)) {
     editor.dataset.project = String(currentId);
     editor.open = !brief || !!readDraft('brief');
   }
-  $('#brief-edit-label').setAttribute('aria-label', brief ? 'Edit brief' : 'Add brief');
-  $('#brief-edit-label').title = brief ? 'Edit brief' : 'Add brief';
+  $('#brief-edit-label').textContent = brief ? 'Replace brief' : 'Add brief';
+  editor.hidden = !canEdit();
   setBriefInputMode($('#brief-file').files.length ? 'file' : readDraft('brief') ? 'text' : $('#brief-input-mode').dataset.mode || 'file');
   renderDraftEditor('announcement', latestSource('announcement'));
   const sourceLabel = (source) => `${source.kind === 'announcement' ? 'Update' : 'Brief'} #${source.id} · ${formatTimestamp(source.created_at)}${source.filename ? ` · ${source.filename}` : ''}`;
@@ -791,7 +857,8 @@ function renderBrief() {
   const nextSource = sources.find((source) => source.id === selected && source.extraction_status !== 'unavailable') || sources.find((source) => source.kind === 'brief' && source.extraction_status !== 'unavailable') || sources.find((source) => source.extraction_status !== 'unavailable');
   $('#extract-source').value = nextSource?.id || '';
   renderAIAction('extract', !canEdit() || !nextSource);
-  for (const kind of ['brief', 'announcement']) $('#'+kind+'-extraction').textContent = extractionHint(latestSource(kind));
+  $('#brief-extraction').textContent = '';
+  $('#announcement-extraction').textContent = extractionHint(latestSource('announcement'));
   const history = (kind) => (current?.sources || []).filter((source) => source.kind === kind).map((source) => `<button type="button" class="history-row" data-open-source="${source.id}" data-source-kind="${kind}">${escapeHtml(sourceLabel(source))}</button>`).join('') || '<p class="field-help">None saved yet.</p>';
   $('#brief-history').innerHTML = history('brief');
   $('#announcement-history').innerHTML = history('announcement');
@@ -806,7 +873,27 @@ function renderBrief() {
   if (!timingNote) { timingNote = document.createElement('div'); timingNote.id = 'submission-timing-note'; timingNote.className = 'submission-timing-note'; $('#requirements-list').after(timingNote); }
   timingNote.hidden = !submissionTiming.length;
   if (submissionTiming.length) timingNote.innerHTML = `<strong>Submission timing</strong><p>${submissionTiming.length} saved ${submissionTiming.length === 1 ? 'instruction is' : 'instructions are'} excluded from the report text check. ${current.deadline ? `Project deadline: ${escapeHtml(formatDate(current.deadline))}.` : 'Set the project deadline so the team can track it.'}</p>${current?.role === 'owner' && !current.deadline ? '<button type="button" class="secondary-button" data-set-project-deadline>Set project deadline</button>' : ''}`;
-  $('#requirements-list').innerHTML = requirements.length ? requirements.map((r) => `<div class="requirement-item${r.active ? '' : ' superseded'}" id="requirement-${r.id}">${r.submission_logistics ? '<span class="submission-tag">Timing</span>' : `<input type="checkbox" data-confirm="${r.id}" ${r.confirmed ? 'checked' : ''} ${!canEdit() || !r.active ? 'disabled' : ''} aria-label="Confirm requirement"/>`}<div><strong>${escapeHtml(r.text)}</strong><small>${r.active ? (r.supersedes_id ? `Replaces #${r.supersedes_id} · ` : '') : 'Superseded · '}${escapeHtml(r.source_quote ? `Source: “${r.source_quote.slice(0,120)}”` : r.source_id ? '' : 'Added manually')}</small>${r.source_id && r.source_id !== brief?.id ? `<button type="button" class="subtle-button" data-open-source="${r.source_id}">View earlier source</button>` : ''}</div>${canEdit() && r.active && r.confirmed && !r.submission_logistics && !(current?.tasks || []).some(t => (t.requirement_ids || []).includes(r.id) || t.requirement_id === r.id) ? `<button type="button" class="secondary-button requirement-create-task" data-requirement-task="${r.id}">Create task</button>` : ''}${canEdit() && r.active ? `<button class="icon-button" data-edit-requirement="${r.id}" title="Edit requirement">Edit</button><button class="icon-button" data-remove-requirement="${r.id}" title="Remove requirement">×</button>` : ''}</div>`).join('') : `<div class="empty-state"><strong>${aiStates.get(aiKey('extract'))?.busy ? 'Analyzing the brief…' : 'No requirements yet.'}</strong><p>${brief ? 'Extract a checklist from the brief, or add a requirement manually.' : 'Submit a brief to begin.'}</p></div>`;
+  const list = $('#requirements-list'), more = $('#more-brief-requirements');
+  const sameListProject = list.dataset.project === String(currentId);
+  if (!sameListProject) more.setAttribute('aria-expanded', 'false');
+  list.dataset.project = String(currentId);
+  const openDetails = new Set(sameListProject ? [...list.querySelectorAll('details[open]')].map(el => el.closest('.requirement-item').id) : []);
+  const ordered = [...requirements].sort((a,b) => Number(!!b.active) - Number(!!a.active) || Number(!!a.submission_logistics) - Number(!!b.submission_logistics));
+  const taskUsed = new Set((current?.tasks || []).flatMap(t => [...(t.requirement_ids || []), t.requirement_id]));
+  list.innerHTML = ordered.length ? ordered.map((r) => {
+    const id = 'requirement-' + r.id;
+    const labels = r.active ? (r.supersedes_id ? 'Replaces #' + r.supersedes_id : '') : 'Superseded';
+    const actions = canEdit() && r.active ? '<button type="button" class="subtle-button" data-edit-requirement="' + r.id + '">Correct checklist item</button><button type="button" class="subtle-button" data-remove-requirement="' + r.id + '">Remove item</button>' : '';
+    const source = r.source_quote ? '<small>Source: '+ escapeHtml(r.source_quote) + '</small>' : !r.source_id ? '<small>Added manually</small>' : '';
+    return '<div class="requirement-item' + (r.active ? '' : ' superseded') + '" id="' + id + '">' +
+      (r.submission_logistics ? '<span class="submission-tag">Timing</span>' : '<input type="checkbox" data-confirm="' + r.id + '" ' + (r.confirmed ? 'checked ' : '') + (!canEdit() || !r.active ? 'disabled ' : '') + 'aria-labelledby="' + id + '-text"/>') +
+      '<div class="brief-checklist-body"><strong id="' + id + '-text">' + escapeHtml(r.text) + '</strong><details class="brief-checklist-details"' + (openDetails.has(id) ? ' open' : '') + '><summary>Details</summary>' +
+      (labels ? '<small>' + labels + '</small>' : '') + source +
+      (r.source_id ? '<button type="button" class="subtle-button" data-open-source="' + r.source_id + '">View source</button>' : '') +
+      (canEdit() && r.active && r.confirmed && !r.submission_logistics && !taskUsed.has(r.id) ? '<button type="button" class="secondary-button requirement-create-task" data-requirement-task="' + r.id + '">Create task</button>' : '') +
+      actions + '</details></div></div>';
+  }).join('') : '<div class="empty-state"><strong>' + (aiStates.get(aiKey('extract'))?.busy ? 'Analyzing the brief.' : 'No requirements yet.') + '</strong><p>' + (brief ? 'Let AI draft a checklist, or add an item.' : 'Add the original brief to begin.') + '</p></div>';
+  updateBriefList();
   $('#task-requirement').innerHTML = activeRequirements.filter((r) => r.confirmed).map((r) => `<label class="check-label"><input type="checkbox" name="requirement_ids" value="${r.id}"/>${escapeHtml(r.text)}</label>`).join('') || '<p class="field-help">No confirmed report requirements yet.</p>';
   const sourceSelect = $('#requirement-source'), previousSource = sourceSelect.value, sameProject = sourceSelect.dataset.project === String(currentId);
   if (!sameProject) delete sourceSelect.dataset.touched;
@@ -1278,7 +1365,7 @@ document.addEventListener('click', (event) => {
   const draftAction = event.target.closest('[data-draft-action]');
   if (draftAction && canEdit()) { const {draftAction:action,draftKind:kind} = draftAction.dataset; const source = latestSource(kind); if (!source) return; if (action === 'compare') { document.querySelector(`[data-open-source="${source.id}"]`)?.click(); return; } const draft = readDraft(kind); if (draft) writeDraft(kind,draft.value,source.id); const file = $(`#${kind}-file`); if (file.files.length) file.dataset.baseId = String(source.id); draftStatus(kind,source); toast('Draft kept. Save to create a new version; the previous team version remains in history.'); return; }
   const filePicker = event.target.closest('[data-pick-file]'); if (filePicker && canEdit()) { document.getElementById(filePicker.dataset.pickFile)?.click(); return; }
-  const sourceButton = event.target.closest('[data-open-source]'); if (sourceButton) { const source = current?.sources?.find((item) => item.id === Number(sourceButton.dataset.openSource)); if (source) { $('#source-history-title').textContent = `${source.kind === 'report' ? 'Report' : source.kind === 'announcement' ? 'Teacher update' : 'Brief'} version #${source.id}${source.filename ? ` · ${source.filename}` : ''}`; $('#source-history-content').value = source.content; $('#download-source').hidden = !source.has_original; $('#download-source').dataset.sourceId = source.id; $('#source-history-dialog').showModal(); if (sourceButton.dataset.evidencePosition !== undefined) { const input = $('#source-history-content'); const start = Number(sourceButton.dataset.evidencePosition), end = Number(sourceButton.dataset.evidenceEnd); input.focus(); input.setSelectionRange(start,end); } } return; }
+  const sourceButton = event.target.closest('[data-open-source]'); if (sourceButton) { const source = current?.sources?.find((item) => item.id === Number(sourceButton.dataset.openSource)); if (source && activeView === 'brief' && source.id === latestSource('brief')?.id && sourceButton.closest('#requirements-list')) { $('#brief-preview').focus({preventScroll:true}); $('#brief-preview').scrollIntoView({block:'nearest'}); return; } if (source) { $('#source-history-title').textContent = `${source.kind === 'report' ? 'Report' : source.kind === 'announcement' ? 'Teacher update' : 'Brief'} version #${source.id}${source.filename ? ` · ${source.filename}` : ''}`; $('#source-history-content').value = source.content; $('#download-source').hidden = !source.has_original; $('#download-source').dataset.sourceId = source.id; $('#source-history-dialog').showModal(); if (sourceButton.dataset.evidencePosition !== undefined) { const input = $('#source-history-content'); const start = Number(sourceButton.dataset.evidencePosition), end = Number(sourceButton.dataset.evidenceEnd); input.focus(); input.setSelectionRange(start,end); } } return; }
   const reviewButton = event.target.closest('[data-review-item]'); if (reviewButton) { const form = $('#review-form'); form.reset(); form.elements.decision.value = ''; form.dataset.projectId = String(currentId); form.dataset.checkId = reviewButton.dataset.checkId; form.dataset.requirementId = reviewButton.dataset.reviewItem; $('#review-dialog').showModal(); return; }
   const saveDeliverable = event.target.closest('[data-save-deliverable]'); if (saveDeliverable) handle(async () => { const id = Number(saveDeliverable.dataset.saveDeliverable), item = current.deliverables.find((entry) => entry.id === id); await api(`/projects/${currentId}/deliverables/${id}`, {method:'PATCH',body:json({title:item.title,owner_id:item.owner_id,due:item.due,file_ref:item.has_original ? item.file_ref : document.querySelector(`[data-deliverable-file="${id}"]`).value.trim(),status:document.querySelector(`[data-deliverable-status="${id}"]`).value})}); await loadCurrent(); toast('Deliverable updated.'); });
   const uploadDeliverable = event.target.closest('[data-upload-deliverable]'); if (uploadDeliverable) handle(async () => { const id = Number(uploadDeliverable.dataset.uploadDeliverable), file = document.querySelector(`[data-deliverable-upload="${id}"]`).files[0]; if (!file) return toast('Choose a file first.'); const body = new FormData(); body.append('file', file); await api(`/projects/${currentId}/deliverables/${id}/file`, {method:'POST',body}); await loadCurrent(); toast('Deliverable file uploaded. Mark it ready when checked.'); });
@@ -1355,19 +1442,53 @@ document.addEventListener('change', (event) => {
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !$('#notification-panel').hidden) { closeNotifications(); $('#notification-toggle').focus(); } });
 document.addEventListener('change', (event) => {
   if (event.target.id === 'requirement-source') event.target.dataset.touched = 'true';
-  if (event.target.id === 'project-switcher') {
-    const id = Number(event.target.value);
-    event.target.value = String(currentId ?? '');
-    handle(() => showProject(id, 'project'));
-  }
+
   if (event.target.dataset.confirm) handle(async () => { const r = current.requirements.find((x) => x.id === Number(event.target.dataset.confirm)); const checkbox = event.target; pendingRequirementSaves.add(r.id); checkbox.disabled = true; $('#requirements-count').textContent = 'Saving requirement choices…'; try { await api(`/projects/${currentId}/requirements/${r.id}`,{method:'PATCH',body:json({text:r.text,confirmed:checkbox.checked})}); await loadCurrent(); } finally { pendingRequirementSaves.delete(r.id); checkbox.disabled = false; renderAll(); } });
   if (event.target.dataset.status) handle(async () => { const id = Number(event.target.dataset.status), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({status:event.target.value,expected_updated_at:task.updated_at})}); await loadCurrent(); });
   if (event.target.dataset.merged) handle(async () => { const id = Number(event.target.dataset.merged), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({merged_to_report:event.target.checked,expected_updated_at:task.updated_at})}); await loadCurrent(); toast(event.target.checked ? 'Marked as merged into the main report.' : 'Marked as not yet merged.'); });
   if (event.target.dataset.taskOwner) handle(async () => { const id = Number(event.target.dataset.taskOwner), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({owner_id:event.target.value ? Number(event.target.value) : null,expected_updated_at:task.updated_at})}); await loadCurrent(); toast('Task owner updated.'); });
   if (event.target.dataset.teacherVisible) handle(async () => { const id = Number(event.target.dataset.teacherVisible), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({teacher_visible:event.target.checked,expected_updated_at:task.updated_at})}); await loadCurrent(); });
   const fileKind = draftKinds.find((kind) => event.target.id === `${kind}-file`);
-  if (fileKind) { const selected = event.target.files[0]; event.target.dataset.baseId = String(latestSource(fileKind)?.id || 0); const label = $(`#${event.target.id}-name`); if (label) label.textContent = selected?.name ? `Selected: ${selected.name}${fileKind === 'brief' ? ' · Extracting text…' : ' · Text recognition runs after saving.'}` : fileKind === 'brief' ? '' : fileHint; if (fileKind === 'brief') { const previewRequest = ++briefPreviewRequest; briefPreviewPending = false; delete event.target.dataset.previewReady; $('#brief-dropzone').classList.toggle('has-file', !!selected); setBriefInputMode('file'); if (selected) { const input = $('#brief-input'), startingText = input.value, projectId = currentId, body = new FormData(); body.append('file',selected); briefPreviewPending = true; handle(async () => { try { const preview = await api(`/projects/${projectId}/sources/preview`,{method:'POST',body}); if ($('#brief-file').files[0] !== selected || currentId !== projectId) return; if (input.value === startingText) { input.value = preview.content; writeDraft('brief',preview.content,latestSource('brief')?.id || 0); } event.target.dataset.previewReady = '1'; label.textContent = `Selected: ${selected.name} · Text extracted${preview.extraction_status === 'partial' ? ' partly' : ''}; review before submitting.`; draftStatus('brief',latestSource('brief')); } catch (error) { if ($('#brief-file').files[0] !== selected || currentId !== projectId) return; label.textContent = `Selected: ${selected.name} · ${error.message}. You can type the brief above.`; } finally { if (previewRequest === briefPreviewRequest) briefPreviewPending = false; } }); } } draftStatus(fileKind,latestSource(fileKind)); if (fileKind === 'report') renderCheck(); }
+  if (fileKind) { const selected = event.target.files[0]; event.target.dataset.baseId = String(latestSource(fileKind)?.id || 0); const label = $(`#${event.target.id}-name`); if (label) label.textContent = selected?.name ? `Selected: ${selected.name}${fileKind === 'brief' ? ' · Extracting text…' : ' · Text recognition runs after saving.'}` : fileKind === 'brief' ? '' : fileHint; if (fileKind === 'brief') { const previewRequest = ++briefPreviewRequest; briefPreviewPending = false; delete event.target.dataset.previewReady; $('#brief-dropzone').classList.toggle('has-file', !!selected); setBriefInputMode('file'); if (selected) { const input = $('#brief-input'), startingText = input.value, projectId = currentId, body = new FormData(); body.append('file',selected); briefPreviewPending = true; handle(async () => { try { const preview = await api(`/projects/${projectId}/sources/preview`,{method:'POST',body}); if ($('#brief-file').files[0] !== selected || currentId !== projectId) return; if (input.value === startingText) { input.value = preview.content; writeDraft('brief',preview.content,latestSource('brief')?.id || 0); } event.target.dataset.previewReady = '1'; label.textContent = `${selected.name} · ${preview.extraction_status === 'partial' ? 'Partial text. Review before submitting.' : 'Review before submitting.'}`; draftStatus('brief',latestSource('brief')); } catch (error) { if ($('#brief-file').files[0] !== selected || currentId !== projectId) return; label.textContent = `${selected.name} · ${error.message}. You can type the brief above.`; } finally { if (previewRequest === briefPreviewRequest) briefPreviewPending = false; } }); } } draftStatus(fileKind,latestSource(fileKind)); if (fileKind === 'report') renderCheck(); }
 });
+const projectSwitcherButton = $('#project-switcher');
+const projectSwitcherPanel = $('#project-switcher-panel');
+projectSwitcherPanel.addEventListener('beforetoggle', (event) => {
+  if (event.newState === 'open') positionProjectSwitcher();
+});
+projectSwitcherPanel.addEventListener('toggle', (event) => {
+  const open = event.newState === 'open';
+  projectSwitcherButton.setAttribute('aria-expanded',String(open));
+  if (open) positionProjectSwitcher();
+});
+projectSwitcherPanel.addEventListener('click', (event) => {
+  const choice = event.target.closest('[data-switch-project]');
+  if (!choice) return;
+  projectSwitcherPanel.hidePopover();
+  projectSwitcherButton.focus({preventScroll:true});
+  const id = Number(choice.dataset.switchProject);
+  if (id !== currentId) handle(() => showProject(id,'project'));
+});
+function projectSwitcherKeys(event) {
+  if (!['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
+  event.preventDefault();
+  if (!projectSwitcherPanel.matches(':popover-open')) projectSwitcherPanel.showPopover({source:projectSwitcherButton});
+  const items = [...projectSwitcherPanel.querySelectorAll('[data-switch-project]')];
+  if (!items.length) return;
+  const index = items.indexOf(document.activeElement);
+  const selected = items.findIndex((button) => button.getAttribute('aria-current') === 'true');
+  const step = event.key === 'ArrowUp' ? -1 : 1;
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length-1 :
+    index < 0 ? Math.max(0,selected) : (index+step+items.length)%items.length;
+  items[next].focus();
+}
+projectSwitcherButton.addEventListener('keydown', projectSwitcherKeys);
+projectSwitcherPanel.addEventListener('keydown', projectSwitcherKeys);
+function repositionOpenSwitcher() {
+  if (projectSwitcherPanel.matches(':popover-open')) positionProjectSwitcher();
+}
+window.addEventListener('resize',repositionOpenSwitcher);
+window.addEventListener('scroll',repositionOpenSwitcher,{passive:true});
 $('#brief-input-mode').addEventListener('click', (event) => {
   const button = event.target.closest('[data-brief-mode]');
   if (!button) return;
@@ -1974,6 +2095,7 @@ $('#project-search-results').addEventListener('click', (event) => {
   }
   navigate(view === 'brief' ? 'brief' : 'tasks');
   if (view === 'tasks') { $('#task-search').value = ''; renderTasks(); }
+  if (view === 'brief') revealBriefRequirement(id);
   const node = view === 'brief' ? $(`#requirement-${id}`) : view === 'tasks' ? $(`#task-${id}`) : view === 'resources' ? $('#resource-list') : $('#deliverable-list');
   requestAnimationFrame(() => { if (node) { node.tabIndex = -1; node.focus({preventScroll:true}); node.scrollIntoView({block:'center'}); } });
 });

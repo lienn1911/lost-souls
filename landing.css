@@ -2520,12 +2520,12 @@ html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidde
 .app-shell.reference-layout #assistant-toggle .assistant-launch-icon{display:block;width:30px;height:30px;pointer-events:none}
 .app-shell.reference-layout #assistant-toggle .assistant-launch-accent{color:var(--tl-gold)}
 
-[data-project-colour="blue"]{--project-bg:#83e9d6;--project-fg:#242424;--project-dot:#236b63}
-[data-project-colour="sage"]{--project-bg:#b2ef86;--project-fg:#242424;--project-dot:#4c702d}
-[data-project-colour="lavender"]{--project-bg:#d4b5ff;--project-fg:#242424;--project-dot:#694695}
-[data-project-colour="peach"]{--project-bg:#ffad9c;--project-fg:#242424;--project-dot:#8b4537}
-[data-project-colour="gold"]{--project-bg:#ffe274;--project-fg:#242424;--project-dot:#78611b}
-[data-project-colour="cocoa"]{--project-bg:#ffb786;--project-fg:#242424;--project-dot:#86502b}
+[data-project-colour="blue"]{--project-bg:#dce4ef;--project-fg:#242424;--project-dot:#263953;--folder-glass:#71849e}
+[data-project-colour="sage"]{--project-bg:#dde0e1;--project-fg:#242424;--project-dot:#292e31;--folder-glass:#72797c}
+[data-project-colour="lavender"]{--project-bg:#e7e3ec;--project-fg:#242424;--project-dot:#4d485e;--folder-glass:#898498}
+[data-project-colour="peach"]{--project-bg:#ede1d9;--project-fg:#242424;--project-dot:#624637;--folder-glass:#9d8274}
+[data-project-colour="gold"]{--project-bg:#e6d9ce;--project-fg:#242424;--project-dot:#4c3528;--folder-glass:#8e735e}
+[data-project-colour="cocoa"]{--project-bg:#e3e5dc;--project-fg:#242424;--project-dot:#434a3c;--folder-glass:#888c7d}
 /* Calendar markers use the same project fill as the cards above. */
 .app-shell.reference-layout .dashboard-calendar .calendar-project-dots>i[data-project-colour],
 .app-shell.reference-layout .dashboard-calendar .calendar-agenda-project[data-project-colour]::before{background:var(--project-bg)!important;border:1px solid var(--project-dot);box-sizing:border-box}
@@ -2702,8 +2702,8 @@ html[data-theme="dark"] .app-shell.reference-layout .project-detail-nav button[a
 
 /* The project library has roomier folders and readable secondary text. */
 .app-shell.reference-layout #view-projects{width:100%;max-width:none;margin-inline:0}
-.app-shell.reference-layout #view-projects .page-head{align-items:center;margin-bottom:30px}
-.app-shell.reference-layout #view-projects .page-head h1{font-size:30px;line-height:1.2}
+.app-shell.reference-layout #view-projects > .page-head{display:flex;align-items:center;gap:12px;margin:0 0 8px}
+.app-shell.reference-layout #view-projects #project-library-title{font-size:clamp(21px,2vw,25px);line-height:1.2;letter-spacing:-.035em;margin:0 0 4px}
 .app-shell.reference-layout #view-projects .project-library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),440px));gap:30px 24px}
 .app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]{min-height:208px;padding:23px 24px;gap:18px}
 .app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]::before,
@@ -3034,7 +3034,7 @@ html[data-theme="dark"] .app-shell.reference-layout #view-projects .project-clas
 }
 .project-colour-chip {
   flex: 0 0 18px; width: 18px; height: 18px; border-radius: 6px;
-  background: var(--project-bg, linear-gradient(135deg,#aed5cb 0 33%,#e8cc87 33% 66%,#cfb8e9 66%));
+  background: var(--project-bg, linear-gradient(135deg,#72797c 0 33%,#71849e 33% 66%,#8e735e 66%));
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
 }
 .project-colour-chevron {
@@ -3726,7 +3726,7 @@ html[data-theme] .app-shell.reference-layout :is(#view-projects,#view-overview) 
 /* Original 3D pocket motion, with one sheet and the project's own glass tint. */
 .app-shell.reference-layout .folder-first .project-folder-motion{
   position:relative;display:block;flex:0 0 auto;width:144px;height:126px;isolation:isolate;pointer-events:none;
-  --glass:var(--project-bg,#a8baf6);--glass-deep:var(--project-dot,#3858b1);
+  --glass:var(--folder-glass,#71849e);--glass-deep:var(--project-dot,#263953);
   --flap-top:28px;--flap-angle:0deg;--paper-lift:0px;
   filter:drop-shadow(0 5px 5px #211d1b24);
 }
@@ -3743,7 +3743,7 @@ html[data-theme] .app-shell.reference-layout :is(#view-projects,#view-overview) 
 }
 .project-folder-flap{
   position:absolute;inset:var(--flap-top) 3px 4px;border-radius:13px;
-  background:linear-gradient(110deg,color-mix(in srgb,var(--glass-deep) 63%,transparent),color-mix(in srgb,var(--glass) 64%,transparent) 28%,#fff6 46%,color-mix(in srgb,var(--glass) 68%,transparent) 60%,color-mix(in srgb,var(--glass-deep) 78%,transparent));
+  background:linear-gradient(110deg,color-mix(in srgb,var(--glass-deep) 63%,transparent),color-mix(in srgb,var(--glass) 64%,transparent) 28%,color-mix(in srgb,var(--glass) 82%,white) 46%,color-mix(in srgb,var(--glass) 76%,transparent) 60%,color-mix(in srgb,var(--glass-deep) 78%,transparent));
   box-shadow:inset 0 1px 0 #fff9,inset 0 -2px 4px #1115;
   clip-path:polygon(0 8%,2% 2%,5% 0,39% 0,44% 6%,51% 18%,94% 18%,98% 22%,100% 29%,94% 87%,90% 98%,85% 100%,15% 100%,9% 98%,5% 89%);
   transform-origin:50% 100%;transform:perspective(230px) rotateX(var(--flap-angle));
@@ -3853,3 +3853,70 @@ html[data-theme] .app-shell.reference-layout #view-people .project-people-list,
 .app-shell.reference-layout #view-people .people-teacher-info {width:min(100%,980px)}
 html[data-theme] .app-shell.reference-layout #view-people .people-row-person .project-person-avatar {width:36px;height:36px;min-height:36px;flex:0 0 36px}
 html[data-theme] .app-shell.reference-layout #view-people .people-row-person .project-person-identity {flex-direction:row}
+
+/* The project picker uses the same quiet surfaces as the workspace. */
+html[data-theme] .app-shell.reference-layout .topbar button#project-switcher:not([hidden]){
+  display:flex;align-items:center;gap:8px;min-height:40px;min-width:0;width:100%;padding:6px 9px!important;
+  border:1px solid #d6dace!important;border-radius:8px;background:#f8f9f5!important;color:#2d3730!important;text-align:left;
+  box-shadow:none;outline-offset:2px
+}
+html[data-theme] .app-shell.reference-layout .topbar button#project-switcher:not([hidden]):is(:hover,[aria-expanded=true]){background:#f1f2eb!important;border-color:#aeb7a9!important}
+.app-shell.reference-layout .topbar .workspace-name:has(button#project-switcher:not([hidden])){overflow:visible}
+#project-switcher .ui-icon{width:16px;height:16px;flex:0 0 16px;color:#566557}
+#project-switcher .switcher-chevron{transition:transform 140ms ease}
+#project-switcher[aria-expanded=true] .switcher-chevron{transform:rotate(180deg)}
+#project-switcher-label{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-switcher-panel{
+  position:fixed;inset:auto;margin:0;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;padding:5px;
+  background:#fff;color:#303830;border:1px solid #dedfd6;border-radius:10px;box-shadow:0 7px 22px #222a2220;
+}
+.project-switcher-panel p{margin:5px 8px 4px;color:#636b61;font-size:11px;font-weight:650}
+.project-switcher-panel ul{list-style:none;margin:0;padding:0}
+.project-switcher-panel button{box-sizing:border-box;width:100%;min-height:40px;padding:7px 8px;display:grid;grid-template-columns:10px minmax(0,1fr) 16px;align-items:center;gap:8px;border:0;border-radius:6px;background:transparent;color:#303830;font:inherit;font-size:13px;text-align:left}
+.project-switcher-panel button[aria-current=true]{background:#eff2e9;font-weight:700}
+.project-switcher-panel button:hover,.project-switcher-panel button:focus-visible{background:#f4ecd7}
+.project-switcher-panel button:focus-visible{outline:2px solid #758170;outline-offset:-2px}
+.switcher-colour-dot{width:9px;height:9px;border-radius:50%;background:var(--project-bg,#b2baad);border:1px solid color-mix(in srgb,var(--project-dot,#758170) 35%,transparent)}
+.switcher-option-name{overflow-wrap:anywhere}
+.switcher-option-name small{display:block;color:#667064;font-weight:400}
+.project-switcher-panel .switcher-check{width:15px;height:15px;color:#435741}
+@media(prefers-reduced-motion:reduce){#project-switcher .switcher-chevron{transition:none}}
+
+/* Compact Projects header, without changing the folder's open animation. */
+.app-shell.reference-layout #view-projects #project-library-count{margin:0;font-size:13px}
+.app-shell.reference-layout #view-projects #project-library-create{margin:0}
+html[data-theme] .app-shell.reference-layout #view-projects button.folder-first[data-project-colour]{margin-block-start:0;padding-block-start:1px}
+.app-shell.reference-layout #view-projects .folder-first .project-folder-motion{margin-block-start:-8px}
+
+/* Assignment brief: read the original beside a focused AI checklist. */
+.app-shell.reference-layout #view-brief.has-brief .form-panel{
+  display:grid;width:100%;max-width:none;grid-template-columns:minmax(0,.96fr) minmax(0,1fr);
+  gap:16px clamp(20px,3vw,38px);align-items:start;
+}
+.app-shell.reference-layout #view-brief.has-brief .brief-source-column{grid-column:1;grid-row:1;position:static;margin:0;width:100%}
+.app-shell.reference-layout #view-brief.has-brief .requirements-panel{grid-column:2;grid-row:1 / span 2;min-width:0;width:100%}
+.app-shell.reference-layout #view-brief.has-brief #teacher-updates:not([hidden]){grid-column:1;grid-row:2}
+.app-shell.reference-layout #view-brief.has-brief .source-preview{margin:0;padding:16px;max-height:none;overflow:visible}
+.app-shell.reference-layout #view-brief.has-brief .brief-document-heading{padding:0}
+.app-shell.reference-layout #view-brief.has-brief .brief-file-frame{height:clamp(280px,55vh,560px);background:white}
+.app-shell.reference-layout #view-brief.has-brief .brief-readable-copy pre{margin:0;max-height:320px;overflow:auto}
+#view-brief .brief-readable-copy:has(.brief-full-text[open])>pre{display:none}
+#view-brief .brief-readable-copy .brief-full-text[open]>pre{margin-top:8px}
+#view-brief :is(.brief-full-text,.brief-checklist-details)>summary{font-size:13px;color:var(--muted);cursor:pointer;min-height:32px;align-content:center}
+.app-shell.reference-layout #view-brief.has-brief .brief-reading-status:not([hidden]){display:block;margin:8px 0;color:var(--muted)}
+.app-shell.reference-layout #view-brief #brief-edit:not([hidden]){margin-top:8px!important}
+.app-shell.reference-layout #view-brief #brief-edit > #brief-edit-label{
+  position:static;display:inline-flex;width:auto;min-height:36px;padding:4px 10px;color:var(--muted);
+}
+#view-brief #brief-edit[hidden],#view-brief #requirements-list .requirement-item[hidden],#view-brief #more-brief-requirements[hidden]{display:none!important}
+.app-shell.reference-layout #view-brief #requirements-list .requirement-item{padding-block:10px;align-items:start}
+#view-brief .brief-checklist-body:not(:has(details[open]))>strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#view-brief .brief-checklist-details>small{display:block;overflow-wrap:anywhere;margin:4px 0 7px}
+#view-brief .brief-checklist-details>button{min-height:34px;margin:0 5px 5px 0;padding-inline:8px}
+#view-brief #more-brief-requirements{margin-top:12px}
+@media(max-width:960px){
+  .app-shell.reference-layout #view-brief.has-brief .form-panel{display:flex;flex-direction:column;gap:18px}
+  .app-shell.reference-layout #view-brief.has-brief .requirements-panel{order:1}
+  .app-shell.reference-layout #view-brief.has-brief .brief-source-column{order:2}
+  .app-shell.reference-layout #view-brief.has-brief #teacher-updates:not([hidden]){order:3}
+}

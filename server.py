@@ -1694,8 +1694,54 @@ async def add_source(project_id: int, request: Request, kind: str = Form(...), t
     return {"id": cur.lastrowid, "filename": filename, "content": content, "extraction_status": extraction_status}
 
 
+def word_brief_preview(data: bytes) -> str:
+    """Read-only Word preview. Never load external document resources."""
+    import html
+    ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        part = archive.getinfo("word/document.xml")
+        if part.file_size > 4_000_000:
+            raise ValueError("Word content exceeds preview limits")
+        raw = archive.read(part)
+    # Require ordinary UTF-8 Word XML and disallow entity declarations.
+    xml = raw.decode("utf-8-sig")
+    if "<!DOCTYPE" in xml.upper() or "<!ENTITY" in xml.upper():
+        raise ValueError("Unsupported Word XML")
+    body = ET.fromstring(xml).find(ns + "body")
+    if body is None:
+        raise ValueError("Missing Word body")
+
+    def paragraph(node):
+        bits = []
+        for item in node.iter():
+            if item.tag == ns + "t":
+                bits.append(html.escape(item.text or ""))
+            elif item.tag == ns + "br":
+                bits.append("<br>")
+            elif item.tag == ns + "tab":
+                bits.append("&#8195;")
+        style = node.find(f"{ns}pPr/{ns}pStyle")
+        value = style.attrib.get(ns + "val", "").lower() if style is not None else ""
+        tag = "h2" if value == "title" or value.startswith("heading") else "p"
+        return f"<{tag}>{''.join(bits) or '&nbsp;'}</{tag}>"
+
+    parts = []
+    for node in body:
+        if node.tag == ns + "p":
+            parts.append(paragraph(node))
+        elif node.tag == ns + "tbl":
+            rows = []
+            for row in node.findall(ns + "tr"):
+                cells = ["<td>" + "".join(paragraph(p) for p in cell.findall(ns + "p")) + "</td>" for cell in row.findall(ns + "tc")]
+                rows.append("<tr>" + "".join(cells) + "</tr>")
+            parts.append("<table>" + "".join(rows) + "</table>")
+    return ('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Word preview</title>'
+            '<style>body{font:14px/1.6 system-ui,sans-serif;margin:0;padding:16px;color:#262a28;background:white;overflow-wrap:anywhere}p{margin:0 0 .55em}h2{font-size:1.2em}table{border-collapse:collapse;width:100%;margin-bottom:1em}td{border:1px solid #deded6;padding:.4em}aside{font-size:12px;color:#59605a;margin:0 0 1rem}</style>'
+            '<body><aside>Word preview. Download the original for images and exact formatting.</aside>' + "".join(parts) + '</body></html>')
+
+
 @app.get("/api/projects/{project_id}/sources/{source_id}/file")
-def download_source(project_id: int, source_id: int, inline: bool = False, threadline_session: str | None = Cookie(None)):
+def download_source(project_id: int, source_id: int, inline: bool = False, threadline_session: str | None = Cookie(None), preview: bool = False):
     user = auth(threadline_session)
     with database() as db:
         if membership(db, project_id, user["id"]) == "teacher":
@@ -1705,6 +1751,16 @@ def download_source(project_id: int, source_id: int, inline: bool = False, threa
             raise HTTPException(404, "Original file not available")
     safe_name = re.sub(r'[^A-Za-z0-9._-]', '_', source["filename"]) or "source-file"
     suffix = Path(safe_name).suffix.lower()
+    if preview and suffix == ".docx":
+        try:
+            rendered = word_brief_preview(base64.b64decode(source["file_data"]))
+        except (ValueError, KeyError, ET.ParseError, RuntimeError, zipfile.BadZipFile, NotImplementedError):
+            rendered = '<!doctype html><html lang="en"><meta charset="utf-8"><title>Word preview</title><p>Preview unavailable. Download the original Word document.</p></html>'
+        return Response(rendered, media_type="text/html", headers={
+            "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        })
     preview_type = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}.get(suffix)
     disposition = "inline" if inline and preview_type else "attachment"
     return Response(base64.b64decode(source["file_data"]), media_type=preview_type if disposition == "inline" else "application/octet-stream", headers={"Content-Disposition": f'{disposition}; filename="{safe_name}"', "X-Content-Type-Options": "nosniff"})

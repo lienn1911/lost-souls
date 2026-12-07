@@ -382,6 +382,27 @@ class ApiFlow(unittest.TestCase):
         self.assertEqual(self.client.get(path + f"/sources/{source_id}/file").content, b"synthetic-file")
         self.assertEqual(self.client.post(path + f"/requirements/suggest?source_id={source_id}").status_code, 409)
 
+    def test_word_brief_preview_is_read_only_and_private(self):
+        project_id = self.client.post("/api/projects", json={"name": "Word preview"}).json()["id"]
+        path = f"/api/projects/{project_id}"
+        word = io.BytesIO()
+        with zipfile.ZipFile(word, "w") as bundle:
+            bundle.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Original &lt;script&gt;brief&lt;/script&gt;</w:t></w:r></w:p></w:body></w:document>')
+        response = self.client.post(path + "/sources", data={"kind": "brief", "text": "Different extraction text."},
+                                    files={"file": ("brief.docx", word.getvalue(), "application/octet-stream")})
+        response.raise_for_status()
+        url = path + f"/sources/{response.json()['id']}/file"
+        preview = self.client.get(url, params={"preview": True})
+        preview.raise_for_status()
+        self.assertIn("Original &lt;script&gt;brief&lt;/script&gt;", preview.text)
+        self.assertNotIn("Different extraction text.", preview.text)
+        self.assertIn("sandbox", preview.headers["Content-Security-Policy"])
+        self.assertEqual(preview.headers["Cache-Control"], "private, no-store")
+        self.assertEqual(self.client.get(url).content, word.getvalue())
+        self.assertEqual(self.other.get(url, params={"preview": True}).status_code, 403)
+        self.client.post(path + "/teacher-invite", json={"email": self.member.get("/api/auth/me").json()["email"]}).raise_for_status()
+        self.assertEqual(self.member.get(url, params={"preview": True}).status_code, 403)
+
     def test_brief_file_preview_does_not_save_and_submit_keeps_reviewed_text(self):
         project_id = self.client.post("/api/projects", json={"name": "Brief preview"}).json()["id"]
         path = f"/api/projects/{project_id}"
