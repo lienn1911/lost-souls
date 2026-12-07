@@ -382,6 +382,23 @@ class ApiFlow(unittest.TestCase):
         self.assertEqual(self.client.get(path + f"/sources/{source_id}/file").content, b"synthetic-file")
         self.assertEqual(self.client.post(path + f"/requirements/suggest?source_id={source_id}").status_code, 409)
 
+    def test_bulk_requirement_confirmation_leaves_text_and_rejects_invalid_batch(self):
+        project_id = self.client.post("/api/projects", json={"name": "Checklist review"}).json()["id"]
+        path = f"/api/projects/{project_id}"
+        first, second = [
+            self.client.post(path + "/requirements", json={"text": title, "confirmed": False}).json()["id"]
+            for title in ("Include an introduction.", "Summarize the findings.")
+        ]
+        url = path + "/requirements/confirm"
+        changes = {"choices": {str(first): True, str(second): True}}
+        self.assertEqual(self.other.post(url, json=changes).status_code, 403)
+        self.assertEqual(self.client.post(url, json={"choices": {str(first): True, "99999999": True}}).status_code, 409)
+        self.assertFalse(self.client.get(path).json()["requirements"][0]["confirmed"])
+        self.client.post(url, json=changes).raise_for_status()
+        self.client.post(url, json={"choices": {str(second): False}}).raise_for_status()
+        result = {row["id"]: (row["text"], bool(row["confirmed"])) for row in self.client.get(path).json()["requirements"]}
+        self.assertEqual(result, {first: ("Include an introduction.", True), second: ("Summarize the findings.", False)})
+
     def test_word_brief_preview_is_read_only_and_private(self):
         project_id = self.client.post("/api/projects", json={"name": "Word preview"}).json()["id"]
         path = f"/api/projects/{project_id}"
