@@ -3470,10 +3470,11 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #proje
 .app-shell.reference-layout.project-mode .sidebar .brand strong{font-weight:750;letter-spacing:-.035em}
 .app-shell.reference-layout.project-mode .sidebar #project-detail-nav .project-nav-back,
 html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #project-detail-nav .project-nav-back{
-  width:auto!important;min-height:32px!important;align-self:flex-start!important;margin:0 0 10px!important;
-  padding:5px 10px!important;border:1px solid #d8ddd7!important;border-radius:6px!important;
+  width:100%!important;min-height:42px!important;align-self:stretch!important;margin:0 0 10px!important;
+  gap:8px;padding:8px 12px!important;border:1px solid #d8ddd7!important;border-radius:6px!important;
   background:#fff!important;color:#39423d!important;font-size:12px!important;font-weight:650!important;
 }
+.app-shell.reference-layout.project-mode .sidebar #project-detail-nav .project-nav-back .ui-icon{width:16px;height:16px;flex:0 0 16px}
 .app-shell.reference-layout.project-mode .sidebar #project-detail-nav .project-nav-back:hover{background:#f0f2ee!important;border-color:#aeb8af!important}
 .app-shell.reference-layout.project-mode .sidebar #project-detail-nav .project-nav-context{margin-bottom:14px;padding:10px 10px 15px;border-bottom:1px solid #e5e8e4}
 .app-shell.reference-layout.project-mode .sidebar #project-detail-nav .project-nav-context small{color:#7a847c;letter-spacing:.09em}
@@ -3697,7 +3698,7 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #proje
 /* The folder is the project tile. Only the project name sits underneath. */
 html[data-theme] .app-shell.reference-layout :is(#view-projects,#view-overview) button.folder-first[data-project-colour]{
   display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
-  min-height:0;padding:11px 12px 13px;gap:8px;text-align:center;
+  min-height:0;min-width:0;max-inline-size:var(--folder-column, 210px);padding:8px 8px 12px;gap:4px;text-align:center;
   border:1px solid transparent!important;background:transparent!important;
   border-radius:12px;box-shadow:none!important;transform:none!important
 }
@@ -3707,10 +3708,20 @@ html[data-theme] .app-shell.reference-layout :is(#view-projects,#view-overview) 
   background:#f2f1ed!important;border-color:#dedbd4!important
 }
 html[data-theme] .app-shell.reference-layout :is(#view-projects,#view-overview) button.folder-first .folder-title{
-  display:block;max-width:100%;font-size:15px;font-weight:650;line-height:1.3;color:#242424!important;white-space:normal;overflow-wrap:anywhere
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+  max-inline-size:min(100%, 196px);font-size:14px;font-weight:600;line-height:1.35;color:#363a35!important;
+  white-space:normal;overflow-wrap:anywhere;text-wrap:balance
 }
 .app-shell.reference-layout #view-projects .project-library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,154px),210px));gap:12px}
-.app-shell.reference-layout #view-overview #all-deadlines-list:has(> .folder-first){grid-auto-columns:min(210px,84%);gap:10px}
+.app-shell.reference-layout #view-overview .all-deadlines #all-deadlines-list:has(> .folder-first){
+  --folder-column:190px;
+  display:grid;grid-auto-flow:row;grid-auto-columns:auto;
+  inline-size:100%;min-inline-size:0;grid-template-columns:repeat(auto-fill,minmax(0,var(--folder-column)));
+  max-width:none;justify-content:start;align-items:start;gap:14px 10px;margin-block-start:0;padding-block-start:6px;
+}
+@media(max-width:540px){
+  .app-shell.reference-layout #view-overview .all-deadlines #all-deadlines-list:has(> .folder-first){--folder-column:170px}
+}
 .app-shell.reference-layout .folder-first .project-folder-motion{
   position:relative;display:block;flex:0 0 auto;width:144px;height:102px;isolation:isolate;pointer-events:none;
   --flap-rest:0deg;--lift-main:0px;--lift-edge:0px;--fan-left:-13deg;--fan-right:14deg;
@@ -3739,9 +3750,98 @@ html[data-theme] .app-shell.reference-layout :is(#view-projects,#view-overview) 
   .app-shell.reference-layout .folder-first:is(:hover,:focus-visible,:active) .project-folder-motion{--lift-main:0px;--lift-edge:0px;--fan-left:-13deg;--fan-right:14deg;--flap-rest:0deg}
 }
 
-/* Keep desktop priorities aligned with the full dashboard grid. */
+/* Dashboard separators frame the whole workspace, not just the task list. */
 @media (min-width: 1040px) {
-  .app-shell.reference-layout #view-overview.active.has-project > .overview-rail {
+  .app-shell.reference-layout .main-wrap:has(#view-overview.active.has-project) {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100dvh;
+  }
+  .app-shell.reference-layout .main-wrap:has(#view-overview.active.has-project) > .topbar {
+    flex-shrink: 0;
+  }
+  .app-shell.reference-layout #main-content:has(> #view-overview.active.has-project) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding-block: 0 !important;
+  }
+  .app-shell.reference-layout #view-overview.active.has-project {
+    flex: 1;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+  }
+  .app-shell.reference-layout #view-overview.active.has-project > .page-head {
+    padding-block-start: 20px;
+  }
+  html[data-theme] .app-shell.reference-layout #view-overview.active.has-project > .overview-rail {
+    grid-area: priorities;
     align-self: stretch;
+    padding-block: 20px 32px;
+    border-inline-start: 1px solid var(--workspace-divider) !important;
   }
 }
+@media (981px <= width < 1040px) {
+  html[data-theme] .app-shell.reference-layout #view-overview.active.has-project > .overview-rail {
+    grid-area: priorities;
+    border-inline-start: 0 !important;
+    padding-inline-start: 0;
+    border-block-start: 1px solid var(--workspace-divider) !important;
+    padding-block: 12px 0;
+  }
+}
+
+/* Project People: one roster, with member actions attached to each row. */
+.app-shell.reference-layout #view-people{max-width:1040px;margin-inline:auto}
+.app-shell.reference-layout #view-people .people-page-head{align-items:center;display:flex;gap:12px;margin-bottom:22px}
+.app-shell.reference-layout #view-people .people-page-head h2{margin-bottom:4px}
+.app-shell.reference-layout #view-people .people-page-head .intro{color:#585d56;overflow-wrap:anywhere}
+.app-shell.reference-layout #view-people #project-people-invite{min-height:42px;margin:0}
+.people-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:12px;border-bottom:1px solid var(--workspace-divider,#d6d8d0)}
+.people-filters{display:flex;gap:4px}
+.people-filters button{display:flex;align-items:center;gap:7px;white-space:nowrap;min-height:40px;padding:6px 12px;background:transparent;border:1px solid transparent;border-radius:7px;color:#535952;font-size:13px;font-weight:650}
+.people-filters button:hover,.people-filters button[aria-pressed="true"]{background:#eeeee8;color:#2c352d}
+.people-filters button span{color:#565d54;font-size:11px;font-variant-numeric:tabular-nums}
+#view-people :is(button,summary,input):focus-visible,#people-invite-dialog :is(button,input):focus-visible{outline:2px solid #596d51;outline-offset:2px}
+html[data-theme] .app-shell.reference-layout #view-people .project-people-list{display:block;list-style:none;margin:0;padding:0;max-width:none}
+html[data-theme] .app-shell.reference-layout #view-people .project-people-list li{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,155px) minmax(110px,140px);align-items:center;gap:12px;padding:11px 4px;margin:0;min-height:65px;border:0;border-bottom:1px solid var(--workspace-divider,#d6d8d0);background:transparent;box-shadow:none;border-radius:0}
+.people-row-person,.people-row-actions{display:flex;align-items:center;gap:9px;min-width:0}
+.people-row-actions{justify-content:flex-end}
+#view-people .people-row-person .project-person-avatar{flex:0 0 35px;width:35px;height:35px;border-radius:50%;font-size:14px}
+#view-people .people-row-person .project-person-identity{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 7px;min-width:0;overflow-wrap:anywhere}
+#view-people .people-row-person .project-person-identity strong{font-size:14px;font-weight:650}
+#view-people .project-person-role{font-size:12px;color:#50574f;font-weight:600}
+#view-people .people-row-actions button.project-person-message{min-height:36px;padding:6px 10px;white-space:nowrap}
+.people-row-menu{position:relative}
+.people-row-menu summary{display:grid;place-items:center;list-style:none;width:34px;height:36px;border-radius:7px;cursor:pointer;color:#333b34;font-size:20px}
+.people-row-menu summary::-webkit-details-marker{display:none}
+.people-row-menu summary:hover,.people-row-menu[open] summary{background:#eeeee8}
+.people-row-menu button{position:absolute;z-index:3;inset-inline-end:0;inset-block-start:calc(100% + 4px);min-height:40px;padding:8px 12px;border:1px solid #d9d9d1;border-radius:7px;background:#fff;color:#8d3333;font-size:13px;white-space:nowrap;box-shadow:0 4px 12px #24282417}
+.people-row-menu button:hover{background:#fbf1ee}
+.people-teacher-info{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 4px;color:#50574f;font-size:13px}
+.people-empty{padding:20px 4px;margin:0;color:#585d56;font-size:13px}
+#view-people [hidden],#people-invite-dialog [hidden]{display:none!important}
+#people-invite-dialog{width:min(500px,calc(100vw - 26px));border:1px solid #deded6;background:#fff;color:#252a25}
+.people-dialog-body{position:relative;padding:24px 22px}
+.people-dialog-body h2{margin:0 24px 16px 0}
+#people-invite-dialog label{margin:0;font-size:14px}
+#people-invite-dialog p{margin:5px 0 10px;color:#50574f;font-size:13px;line-height:1.45}
+#people-invite-dialog form{margin-top:14px;padding:14px 0 0;border-top:1px solid #deded6}
+.people-invite-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+#people-invite-dialog .people-invite-actions :is(input,button){min-height:42px}
+#people-invite-dialog .people-invite-actions input{margin:0;font-size:14px}
+#people-reset-link:not([hidden]){min-height:36px;margin-top:3px;padding:5px 0;text-decoration:underline;text-underline-offset:3px}
+#people-invite-dialog #people-invite-status{margin:8px 0 0}
+#people-invite-dialog #people-invite-status:empty{display:none}
+@media(max-width:600px){
+  html[data-theme] .app-shell.reference-layout #view-people .project-people-list li{grid-template-columns:minmax(0,1fr) auto;gap:3px 10px}
+  #view-people .project-person-role{grid-row:2;grid-column:1;padding-inline-start:44px}
+  .people-row-actions{grid-row:1/3;grid-column:2}
+}
+
+.app-shell.reference-layout #view-people .people-toolbar,
+.app-shell.reference-layout #view-people .people-page-head,
+html[data-theme] .app-shell.reference-layout #view-people .project-people-list,
+.app-shell.reference-layout #view-people .people-teacher-info {width:min(100%,980px)}
+html[data-theme] .app-shell.reference-layout #view-people .people-row-person .project-person-avatar {width:36px;height:36px;min-height:36px;flex:0 0 36px}
+html[data-theme] .app-shell.reference-layout #view-people .people-row-person .project-person-identity {flex-direction:row}

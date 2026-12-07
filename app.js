@@ -485,18 +485,69 @@ function renderOverview() {
   if (!$('#project-search-dialog').open) $('#project-search-results').replaceChildren();
   if (activeView === 'calendar') renderOverviewCalendar();
 }
+let peopleFilter = 'team', peopleProject = null, peopleRenderKey = '';
+function projectInviteUrl(code = current?.invite_code) {
+  return code ? location.origin + location.pathname + '?invite=' + encodeURIComponent(code) : '';
+}
+function openPeopleInvite() {
+  if (!canEdit() || !projectInviteUrl()) return;
+  const dialog = $('#people-invite-dialog');
+  if (dialog.open) return;
+  dialog.dataset.project = String(currentId);
+  $('#people-invite-url').value = projectInviteUrl();
+  $('#people-teacher-form').reset();
+  $('#people-teacher-form').hidden = current.role !== 'owner';
+  $('#people-reset-link').hidden = current.role !== 'owner';
+  $('#people-invite-status').textContent = '';
+  dialog.showModal();
+}
+function renderProjectPeople() {
+  if (peopleProject !== current?.id) {
+    peopleProject = current?.id;
+    peopleFilter = 'team';
+    if ($('#people-invite-dialog').open) $('#people-invite-dialog').close();
+  }
+  const isStudent = current && current.role !== 'teacher';
+  const members = isStudent ? (current.members || []) : [];
+  const canManage = Boolean(canEdit() && current.role === 'owner');
+  const team = members.filter((m) => m.role === 'member' || m.role === 'owner');
+  const teachers = members.filter((m) => m.role === 'teacher');
+  const list = (peopleFilter === 'teacher' ? teachers : team)
+    .sort((a,b) => Number(b.role === 'owner') - Number(a.role === 'owner') || a.name.localeCompare(b.name));
+  $('#project-people-count').textContent = current?.name || '';
+  $('#project-people-invite').hidden = !canEdit() || !projectInviteUrl();
+  $('#people-team-count').textContent = team.length;
+  $('#people-teacher-count').textContent = teachers.length;
+  $('#people-teacher-info').hidden = peopleFilter !== 'teacher';
+  $('#people-teacher-sharing').hidden = !canManage;
+  document.querySelectorAll('[data-people-filter]').forEach((b) => b.setAttribute('aria-pressed',String(b.dataset.peopleFilter === peopleFilter)));
+  const empty = $('#people-empty');
+  empty.hidden = list.length > 0;
+  const emptyText = peopleFilter === 'teacher' ? 'No teachers added yet.' : 'No teammates yet.';
+  if (empty.textContent !== emptyText) empty.textContent = emptyText;
+  const signature = JSON.stringify([current?.id,peopleFilter,canManage,Boolean(canEdit()),user?.id,list]);
+  if (peopleRenderKey === signature) return;
+  peopleRenderKey = signature;
+  const labels = {owner:'Owner',member:'Member',teacher:'Teacher · View only'};
+  $('#project-people-list').innerHTML = list.map((m) => {
+    const id = Number(m.id), self = id === Number(user?.id);
+    const name = escapeHtml(m.name || 'Unnamed member');
+    const initial = escapeHtml((m.name || '?').trim().slice(0,1).toUpperCase());
+    const message = canEdit() && !self && m.role !== 'teacher'
+      ? '<button type="button" class="secondary-button project-person-message" data-direct-peer="' + id + '" aria-label="Message ' + name + '">Message</button>' : '';
+    const actions = canManage && !self && m.role !== 'owner'
+      ? '<details class="people-row-menu"><summary aria-label="Manage ' + name + '">⋯</summary><button type="button" data-remove-member="' + id + '">Remove access</button></details>' : '';
+    return '<li><div class="people-row-person"><span class="project-person-avatar" aria-hidden="true">' + initial + '</span><div class="project-person-identity"><strong>' + name + '</strong>' +
+      (self ? '<span class="project-person-self">You</span>' : '') +
+      '</div></div><span class="project-person-role">' + labels[m.role] + '</span><div class="people-row-actions">' + message + actions + '</div></li>';
+  }).join('');
+}
+
 function renderProjectOverview() {
   $('#project-home-title').textContent = current?.name || 'Project';
   $('#project-overview-meta').textContent = current ? [current.course || 'Group project', current.deadline ? `Due ${formatDate(current.deadline)} (${current.timezone || 'UTC'})` : 'No deadline set'].join(' · ') : '';
   if (current?.archived_at) $('#project-overview-meta').textContent += ' · Archived, read-only';
-  const members = current && current.role !== 'teacher' ? (current.members || []) : [];
-  $('#project-people-count').textContent = members.length + (members.length === 1 ? ' project member' : ' project members');
-  $('#project-people-invite').hidden = !canEdit();
-  const roleLabel = {owner:'Owner',member:'Member',teacher:'Teacher'};
-  $('#project-people-list').innerHTML = [...members]
-    .sort((a,b) => Number(b.role === 'owner') - Number(a.role === 'owner') || a.name.localeCompare(b.name))
-    .map((member) => '<li><span class="project-person-avatar" aria-hidden="true">' + escapeHtml((member.name || '?').trim().slice(0,1).toUpperCase()) + '</span><div class="project-person-identity"><strong>' + escapeHtml(member.name) + (member.id === user?.id ? ' <span class="project-person-self">You</span>' : '') + '</strong><span class="project-person-role">' + escapeHtml(roleLabel[member.role] || 'Member') + '</span></div>' + (member.id !== user?.id && ['owner','member'].includes(member.role) ? '<button type="button" class="secondary-button project-person-message" data-direct-peer="' + Number(member.id) + '" aria-label="Message ' + escapeHtml(member.name) + '">Message</button>' : '') + '</li>')
-    .join('');
+  renderProjectPeople();
   const tasks = current?.tasks || [];
   const requirements = (current?.requirements || []).filter((item) => item.active && !item.submission_logistics);
   const unreviewed = requirements.filter((item) => !item.confirmed).length;
@@ -543,7 +594,7 @@ function renderAllDeadlines() {
 }
 function renderFolderTile(project, kind) {
   const title = escapeHtml(project.name);
-  return '<button type="button" class="' + kind + ' folder-first" data-project-colour="' + projectColour(project) + '" data-open-project="' + project.id + '">' + projectFolderMotion + '<span class="folder-title">' + title + '</span></button>';
+  return '<button type="button" class="' + kind + ' folder-first" data-project-colour="' + projectColour(project) + '" data-open-project="' + project.id + '" title="' + title + '">' + projectFolderMotion + '<span class="folder-title">' + title + '</span></button>';
 }
 const projectPalette = ['blue', 'sage', 'lavender', 'peach', 'gold', 'cocoa'];
 function projectColour(project) {
@@ -1290,7 +1341,7 @@ document.addEventListener('click', (event) => {
   const resolve = event.target.closest('[data-resolve-issue]'); if (resolve) handle(async () => { await api(`/projects/${currentId}/issues/${resolve.dataset.resolveIssue}`,{method:'PATCH',body:json({resolved:resolve.dataset.resolved === '1'})}); await loadCurrent(); });
   const blocker = event.target.closest('[data-save-blocker]'); if (blocker) handle(async () => { const id = Number(blocker.dataset.saveBlocker); const value = document.querySelector(`[data-blocker-input="${id}"]`).value.trim(); const task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({blocker_note:value,expected_updated_at:task.updated_at})}); await loadCurrent(); toast('Blocker note saved.'); });
   const aiTask = event.target.closest('[data-ai-task]'); if (aiTask) handle(async () => { aiTask.disabled = true; try { const form = new FormData(); form.append('kind','task'); form.append('task_id',aiTask.dataset.aiTask); const result = await api(`/projects/${currentId}/checks`,{method:'POST',body:form}); const lines = result.items.map((i) => `${i.status.replaceAll('_',' ')}: ${i.reason}${i.question ? ` Question: ${i.question}` : ''}`).join('\n\n'); alert(lines || 'No results returned.'); await loadCurrent(); } finally { aiTask.disabled = false; } });
-  const removeMember = event.target.closest('[data-remove-member]'); if (removeMember) handle(async () => { const id = Number(removeMember.dataset.removeMember); const member = current.members.find((m) => m.id === id); if (!member || !confirm(`Remove ${member.name} from this project? Their assigned tasks will become unassigned.`)) return; await api(`/projects/${currentId}/members/${id}`,{method:'DELETE'}); await loadCurrent(); renderManageMembers(); toast('Member removed.'); });
+  const removeMember = event.target.closest('[data-remove-member]'); if (removeMember) handle(async () => { const id = Number(removeMember.dataset.removeMember); const member = current.members.find((m) => m.id === id); if (!canEdit() || current.role !== 'owner' || !member || !confirm(`Remove ${member.name} from this project? Their tasks will become unassigned and the team invite link will reset.`)) return; await api(`/projects/${currentId}/members/${id}`,{method:'DELETE'}); await loadCurrent(); renderManageMembers(); toast('Access removed. The team invite link was reset.'); });
 });
 document.addEventListener('input', (event) => {
   const title = event.target.closest('[data-plan-title]');
@@ -1466,7 +1517,56 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && 
 document.addEventListener('pointerdown', (event) => { if ($('.sidebar').classList.contains('open') && !event.target.closest('.sidebar,#menu-toggle')) { $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); } });
 $('#new-project-button').addEventListener('click', () => $('#project-dialog').showModal());
 $('#project-library-create').addEventListener('click', () => $('#project-dialog').showModal());
-$('#project-people-invite').addEventListener('click', () => $('#copy-invite').click());
+$('#project-people-invite').addEventListener('click', openPeopleInvite);
+document.querySelectorAll('[data-people-filter]').forEach((button) => button.addEventListener('click', () => {
+  peopleFilter = button.dataset.peopleFilter;
+  renderProjectPeople();
+}));
+$('#people-teacher-sharing').addEventListener('click', () => $('#open-teacher-share').click());
+$('#people-copy-link').addEventListener('click', async () => {
+  const input = $('#people-invite-url'), status = $('#people-invite-status');
+  if (!input.value) return;
+  try { await navigator.clipboard.writeText(input.value); status.textContent = 'Link copied.'; }
+  catch { input.focus(); input.select(); status.textContent = 'Link selected. Copy it from the field.'; }
+});
+function activePeopleInvite() {
+  const dialog = $('#people-invite-dialog');
+  return dialog.open && Number(dialog.dataset.project) === currentId && canEdit();
+}
+$('#people-reset-link').addEventListener('click', () => handle(async () => {
+  if (!activePeopleInvite() || current.role !== 'owner' || !confirm('Reset this link? The old invitation will stop working.')) return;
+  const button = $('#people-reset-link'), id = currentId;
+  button.disabled = true;
+  try {
+    const result = await api('/projects/' + id + '/rotate-invite',{method:'POST'});
+    if (id === currentId && activePeopleInvite()) {
+      $('#people-invite-url').value = projectInviteUrl(result.invite_code);
+      $('#people-invite-status').textContent = 'New link ready. The old link no longer works.';
+    }
+    if (id === currentId) await loadCurrent();
+  } finally { button.disabled = false; }
+}));
+$('#people-teacher-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!activePeopleInvite() || current.role !== 'owner') return;
+  const form = event.currentTarget, id = currentId;
+  const submit = form.querySelector('[type="submit"]'), status = $('#people-invite-status');
+  submit.disabled = true;
+  status.textContent = '';
+  void (async () => {
+    try {
+      await api('/projects/' + id + '/teacher-invite',{method:'POST',body:json({email:form.elements.email.value.trim()})});
+      if (id !== currentId) return;
+      form.reset();
+      status.textContent = 'Teacher added. Use Teacher sharing to publish progress.';
+      peopleFilter = 'teacher';
+      await loadCurrent();
+      renderProjectPeople();
+    } catch (error) {
+      if (id === currentId) status.textContent = error.message;
+    } finally { submit.disabled = false; }
+  })();
+});
 $('#workspace-empty').addEventListener('click', () => $('#project-dialog').showModal());
 $('#workspace-create').addEventListener('click', () => $('#project-dialog').showModal());
 $('#hero-open').addEventListener('click', () => $('#project-dialog').showModal());
@@ -1726,7 +1826,11 @@ $('#lock-edition').addEventListener('click', () => handle(async () => {
     await loadCurrent(); toast(`Package #${edition.id} locked. Download it from the list.`);
   } finally { renderCheck(); }
 }));
-$('#invite-teacher').addEventListener('click', () => handle(async () => { if (current?.role !== 'owner') return; const email = prompt('Teacher email (they must create an account first)'); if (!email?.trim()) return; await api(`/projects/${currentId}/teacher-invite`,{method:'POST',body:json({email:email.trim()})}); await loadCurrent(); toast('Teacher added to this project.'); }));
+$('#invite-teacher').addEventListener('click', () => {
+  if (current?.role !== 'owner') return;
+  openPeopleInvite();
+  if ($('#people-invite-dialog').open) $('#people-teacher-email').focus();
+});
 function renderManageMembers() { $('#manage-members').innerHTML = (current?.members || []).map((m) => `<div class="resource-item"><span>${escapeHtml(m.name)} · ${escapeHtml(m.role)}</span>${m.role !== 'owner' ? `<button type="button" class="subtle-button" data-remove-member="${m.id}">Remove</button>` : ''}</div>`).join(''); $('#transfer-owner').innerHTML = '<option value="">Choose team member</option>' + (current?.members || []).filter((m) => m.role === 'member').map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join(''); }
 $('#manage-project').addEventListener('click', () => { if (current?.role !== 'owner') return; const form = $('#manage-form'); form.elements.name.value = current.name; form.elements.course.value = current.course || ''; form.elements.deadline.value = current.deadline || ''; form.elements.color.value = current.color || 'auto'; form.elements.color.dispatchEvent(new Event('change')); form.elements.timezone.value = current.timezone || 'UTC'; renderManageMembers(); form.querySelector('[type="submit"]').disabled = !!current.archived_at; $('#manage-dialog').showModal(); });
 $('#manage-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const form = event.currentTarget, data = new FormData(form); await api(`/projects/${currentId}`,{method:'PATCH',body:json({name:data.get('name'),course:data.get('course'),deadline:data.get('deadline'),timezone:data.get('timezone'),color:data.get('color')})}); await loadProjects(currentId); $('#manage-dialog').close(); toast('Project details saved.'); }); });
