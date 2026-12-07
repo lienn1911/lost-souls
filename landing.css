@@ -1108,59 +1108,69 @@ body{background:var(--background)}
 [data-theme="dark"] #landing-page#landing-page .landing-header .landing-signin { background: transparent !important; color: var(--landing-ink) !important; border-color: var(--landing-ink) !important; }
 [data-theme="dark"] #landing-page#landing-page .tl-hero .landing-cta { background: var(--landing-accent) !important; border-color: var(--landing-accent) !important; color: #fff !important; }
 
-/* Keep sign-in centered without adding another container around the content. */
-.tl-auth {
+/* Direct sign-in: a single compact composition with one primary action. */
+#auth-screen.tl-auth {
   min-height: 100svh;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto;
+  align-content: center;
 }
-.tl-auth .tl-auth-top { width: min(calc(100% - 96px), 1540px); }
-.tl-auth .tl-auth-form-side {
-  width: min(calc(100% - 96px), 1260px);
-  min-height: 0;
-  margin-block: auto;
-  padding: 28px 0;
+#auth-screen.tl-auth .tl-auth-form-side {
+  width: min(calc(100% - 40px), 800px);
+  margin: 0 auto;
+  padding: 32px 0;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  transform: translateY(-24px);
+  justify-content: center;
+  gap: 10px;
 }
-.tl-auth .tl-auth-character { width: min(100%, clamp(360px, 27vw, 440px)); height: auto; max-height: 440px; }
+#auth-screen.tl-auth .tl-auth-character {
+  width: 114px;
+  height: auto;
+  max-height: none;
+}
+#auth-screen.tl-auth .auth-card { width: min(100%, 400px); }
+#auth-screen.tl-auth .auth-card h2 {
+  font-size: clamp(26px, 5.5vw, 32px);
+  margin: 0 0 22px;
+}
+#auth-screen.tl-auth .auth-card :is(input, #auth-submit, .auth-google-button) { min-height: 48px; }
+#auth-screen.tl-auth .auth-card :is(label, #auth-submit, .auth-google-button) { font-size: 14px; }
+#auth-screen.tl-auth .auth-card input { font-size: 16px; }
+#auth-screen.tl-auth .auth-card form label { margin-bottom: 12px; }
+#auth-screen.tl-auth .auth-card #auth-submit { margin-top: 12px; }
+#auth-screen.tl-auth .auth-google-divider { margin: 14px 0 12px; }
+#auth-screen.tl-auth .auth-account-switch {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0 8px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+#auth-screen.tl-auth .auth-account-switch[hidden] { display: none; }
+#auth-screen.tl-auth .auth-account-switch button {
+  min-height: 44px;
+  border: 0;
+  padding: 4px 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 @media (min-width: 820px) {
-  .tl-auth .tl-auth-form-side {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    justify-content: center;
-    gap: clamp(32px, 4vw, 56px);
+  #auth-screen.tl-auth .tl-auth-form-side {
+    grid-template-columns: minmax(0, 320px) minmax(0, 400px);
+    column-gap: clamp(32px, 6vw, 80px);
   }
-  #auth-screen.tl-auth .auth-card { position: relative; top: 20px; }
+  #auth-screen.tl-auth .tl-auth-character { width: 100%; }
 }
 @media (max-width: 819px) {
-  .tl-auth .tl-auth-form-side {
-    min-height: 0;
-    align-content: start;
-    justify-items: center;
-    gap: 16px;
-    padding: 24px;
-    margin-block: 20px auto;
-    transform: translateY(-16px);
-  }
-  .tl-auth .tl-auth-character { width: min(100%, 152px); max-height: 152px; }
-}
-@media (max-width: 520px) {
-  .tl-auth .tl-auth-top,
-  .tl-auth .tl-auth-form-side { width: min(calc(100% - 32px), 1540px); }
-  .tl-auth .tl-auth-form-side { padding: 18px 0 32px; }
-}
-@media (min-width: 820px) {
-  #auth-screen.tl-auth .auth-card { width: min(100%, 440px); }
-  #auth-screen.tl-auth .auth-card h2 { font-size: clamp(29px, 2.4vw, 34px); }
-  #auth-screen.tl-auth .auth-card > p { font-size: 15px; line-height: 1.5; margin-block: 8px 18px; }
-  #auth-screen.tl-auth .auth-card :is(label, #auth-submit, .auth-tabs button) { font-size: 14px; }
-  #auth-screen.tl-auth .auth-card :is(input, #auth-submit, .auth-google-button) { min-height: 48px; }
-  #auth-screen.tl-auth .auth-card .auth-tabs button { min-height: 44px; }
-  #auth-screen.tl-auth .auth-card .auth-tabs { margin-bottom: 16px; }
-  #auth-screen.tl-auth .auth-card form label { margin-bottom: 12px; }
-  #auth-screen.tl-auth .auth-card #auth-submit { margin-top: 16px; }
+  #auth-screen.tl-auth { align-content: start; }
 }
 
 /* Dark dashboard: readable headline and a clear secondary assistant action. */

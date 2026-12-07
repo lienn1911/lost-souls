@@ -81,12 +81,9 @@ function setAuthPasswordVisibility(visible) {
 function setAuthMode(mode) {
   authMode = mode;
   const signup = mode === 'register';
-  for (const [id, active] of [['#login-tab', !signup], ['#register-tab', signup]]) {
-    $(id).classList.toggle('active', active);
-    $(id).setAttribute('aria-pressed', String(active));
-  }
-  $('#auth-heading').textContent = signup ? 'Create your account' : 'Sign in to Threadline';
-  $('#auth-intro').textContent = new URLSearchParams(location.search).has('invite') ? 'Sign in or create an account to join the project you were invited to.' : signup ? 'Start a project or join your classmates.' : 'Open your group projects.';
+  $('#auth-to-register').hidden = signup;
+  $('#auth-to-login').hidden = !signup;
+  $('#auth-heading').textContent = signup ? 'Create your Threadline account' : 'Sign in to Threadline';
   $('#auth-name-wrap').hidden = !signup;
   $('#auth-password').autocomplete = signup ? 'new-password' : 'current-password';
   setAuthPasswordVisibility(false);
@@ -1241,8 +1238,8 @@ draftKinds.forEach((kind) => {
   });
 });
 window.addEventListener('beforeunload', (event) => { if (draftKinds.some((kind) => $(`#${kind}-file`).files.length)) { event.preventDefault(); event.returnValue = ''; } });
-$('#login-tab').addEventListener('click', () => setAuthMode('login'));
-$('#register-tab').addEventListener('click', () => setAuthMode('register'));
+$('#login-tab').addEventListener('click', () => { setAuthMode('login'); $('#auth-heading').focus(); });
+$('#register-tab').addEventListener('click', () => { setAuthMode('register'); $('#auth-heading').focus(); });
 $('#auth-password-toggle').addEventListener('click', () => setAuthPasswordVisibility($('#auth-password').type === 'password'));
 $('#auth-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const data = new FormData(event.currentTarget); $('#auth-error').textContent = ''; try { await api(`/auth/${authMode}`,{method:'POST',body:json({name:data.get('name') || '',email:data.get('email'),password:data.get('password')})}); user = await api('/auth/me'); showApp(); navigate(await loadProjects() ? 'people' : 'overview'); maybeOpenTour(); } catch (error) { $('#auth-error').textContent = error.message; } }); });
 $('#google-login').addEventListener('click', (event) => { if (!googleAvailable) { event.preventDefault(); $('#auth-error').textContent = 'Google login is not configured yet. Use your email and password for now.'; } });
