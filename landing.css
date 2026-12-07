@@ -3685,3 +3685,8 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #proje
 .calendar-empty-day{color:#62605a;font-size:14px;margin:14px 0 2px}
 @media(max-width:990px){.workspace-calendar-layout{grid-template-columns:minmax(0,1fr);gap:14px}}
 @media(max-width:520px){.workspace-month,.workspace-day-agenda{padding:12px}.workspace-month .calendar-days>button{min-height:43px}.workspace-month-toolbar h2{font-size:15px}.workspace-month-controls button{min-width:38px;min-height:38px}}
+
+/* Short answers stay readable on narrow chat panels. */
+.app-shell .assistant-message.assistant p+p{margin-top:8px}
+.app-shell .assistant-message .assistant-answer-points{margin:7px 0 1px;padding-inline-start:1.25em;list-style:disc;line-height:1.55}
+.app-shell .assistant-message .assistant-answer-points li+li{margin-top:4px}

@@ -354,8 +354,9 @@ function renderNotifications() {
 function closeNotifications() { $('#notification-panel').hidden = true; $('#notification-toggle').setAttribute('aria-expanded', 'false'); }
 function syncAssistantProject() {
   $('#assistant-project-name').textContent = current?.name || 'No project selected';
-  if (assistantProjectId === currentId) return;
-  assistantProjectId = currentId;
+  const readyProjectId = current?.id ?? null;
+  if (assistantProjectId === readyProjectId) return;
+  assistantProjectId = readyProjectId;
   assistantRequest++;
   $('#assistant-question').disabled = !current;
   $('#assistant-send').disabled = !current;
@@ -363,12 +364,25 @@ function syncAssistantProject() {
   $('#assistant-messages').replaceChildren();
   addAssistantMessage(current ? `You're viewing ${current.name}. Ask me about this project's progress, open problems or final check.` : 'Create or select a project to ask about its work.', 'assistant');
 }
-function addAssistantMessage(content, sender, references = []) {
+function addAssistantMessage(content, sender, references = [], bullets = []) {
   const message = document.createElement('div');
   message.className = `assistant-message ${sender}`;
-  const body = document.createElement('p');
-  body.textContent = content;
-  message.append(body);
+  const paragraphs = sender === 'assistant' ? String(content ?? '').split(/\n[ \t]*\n/) : [content];
+  paragraphs.filter(Boolean).forEach((paragraph) => {
+    const body = document.createElement('p');
+    body.textContent = paragraph.trim();
+    message.append(body);
+  });
+  if (sender === 'assistant' && Array.isArray(bullets) && bullets.length) {
+    const list = document.createElement('ul');
+    list.className = 'assistant-answer-points';
+    bullets.forEach((point) => {
+      const item = document.createElement('li');
+      item.textContent = point;
+      list.append(item);
+    });
+    message.append(list);
+  }
   if (references.length) {
     const links = document.createElement('div');
     links.className = 'assistant-references';
@@ -400,7 +414,7 @@ async function askAssistant(question) {
     const result = await api(`/projects/${projectId}/assistant`, {method:'POST', body:json({question:question.trim()})});
     if (requestId !== assistantRequest || projectId !== currentId) return;
     pending.remove();
-    addAssistantMessage(result.answer, 'assistant', result.references || []);
+    addAssistantMessage(result.answer, 'assistant', result.references || [], result.bullets);
   } catch (error) {
     if (requestId !== assistantRequest || projectId !== currentId) return;
     pending.remove();
