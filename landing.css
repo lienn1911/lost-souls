@@ -4086,3 +4086,97 @@ html[data-theme] .app-shell.reference-layout #view-projects button.folder-first[
   #view-tasks .team-calendar-day{min-height:auto;border-inline-end:0;border-bottom:1px solid var(--separator)}
   #view-tasks .team-calendar-day:last-child{border-bottom:0}
 }
+
+/* Use the project column, not a second narrower canvas. */
+.app-shell.reference-layout #view-people{width:100%;max-width:none}
+.app-shell.reference-layout #view-people :is(.people-toolbar,.people-page-head,.people-teacher-info),
+html[data-theme] .app-shell.reference-layout #view-people .project-people-list{width:100%;max-width:none}
+@media(min-width:601px){
+  html[data-theme] .app-shell.reference-layout #view-people .project-people-list li{grid-template-columns:minmax(0,1fr) minmax(80px,max-content) minmax(0,max-content)}
+  #view-people .people-row-actions:empty{display:none}
+  #view-people .project-people-list li:has(.people-row-actions:empty) .project-person-role{grid-column:2/-1;justify-self:end}
+}
+.app-shell.reference-layout #view-activity .project-activity-list{width:100%;max-width:none}
+.app-shell.reference-layout #view-activity .timeline-day h3{padding:8px 12px;border-radius:6px;background:#f2eddf;color:#4b412d;font-size:13px;font-weight:700}
+#view-check .report-check-header{align-items:center;justify-content:space-between;margin:0;padding:0 0 14px;border-bottom:1px solid var(--separator)}
+#view-check .review-file{display:flex;align-items:center;min-width:0;gap:10px}
+#view-check .review-file>div{min-width:0;overflow-wrap:anywhere}
+#view-check .review-file-icon{display:grid;place-items:center;flex:0 0 36px;height:36px;background:#ebefea;border-radius:8px;color:#354b3c}
+#view-check .review-file-actions{display:flex;gap:8px;flex-wrap:wrap}
+#view-check #check-time{margin:3px 0 0}
+#view-check #report-check-hint:empty,#view-check #report-ai-status:empty{display:none}
+#view-check .review-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:9px}
+#view-check .review-counts>div{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;background:#eef1ed;color:#344b39;min-width:0}
+#view-check .review-counts .gap{background:#f6eee2;color:#68451f}
+#view-check .review-counts .uncertain{background:#edf0f3;color:#36495c}
+#view-check .review-counts strong{font-size:20px;font-variant-numeric:tabular-nums}
+#view-check .review-counts span{font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+#view-check .check-model,#view-check .review-coverage{margin:7px 0;font-size:13px}
+#view-check .review-coverage{padding:7px 10px;background:#f6eee2;color:#68451f;border-radius:6px}
+#view-check .review-group{margin-top:17px}
+#view-check .review-group>h3,#view-check .review-group>summary{font-size:15px;font-weight:700;margin:0;padding:7px 0;color:var(--ink,#243027)}
+#view-check .review-group>summary,#view-check .review-finding>summary,#view-check .submission-shell>summary{cursor:pointer}
+#view-check .review-group>h3 small,#view-check .review-group>summary small{margin-inline-start:5px;color:var(--muted,#556057)}
+#view-check .review-finding{border-top:1px solid var(--separator)}
+#view-check .review-finding>summary{padding:9px 0;line-height:1.45;font-size:13px;overflow-wrap:anywhere}
+#view-check .review-finding>summary strong{font-weight:600}
+#view-check .review-finding>summary small{margin-inline-start:8px;color:var(--muted,#556057)}
+#view-check .review-finding-body{padding:0 0 12px 14px;font-size:13px}
+#view-check .review-finding-body>p{margin:3px 0 7px}
+#view-check .review-sources{margin-top:13px}
+#view-check .submission-shell{margin-top:16px;border-top:1px solid var(--separator)}
+#view-check .submission-shell>summary{padding:12px 0;line-height:1.4}
+#view-check .submission-shell>summary span{font-size:12px;color:var(--muted,#556057);margin-inline-start:8px}
+#view-check .submission-shell .submission-panel{margin-top:0}
+@media(max-width:650px){
+  #view-check .report-check-header{flex-direction:column;align-items:stretch}
+  #view-check .review-file-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #view-check .review-file-actions #run-check{width:auto}
+  #view-check .review-counts{gap:5px}
+  #view-check .review-counts>div{display:grid;gap:1px;padding:7px}
+}
+
+.app-shell.reference-layout #main-content>.view>.page-head :is(h1,h2){
+  font-size:clamp(21px,2.1vw,26px)!important;line-height:1.22!important;letter-spacing:-.025em!important;
+}
+.app-shell.reference-layout #main-content>.view>.page-head{margin-bottom:16px}
+.app-shell.reference-layout .workspace-day-agenda .calendar-agenda-project::before{content:none}
+.app-shell.reference-layout .workspace-day-agenda .calendar-agenda-project{margin-top:9px;padding:5px 0 0}
+.app-shell.reference-layout .workspace-day-agenda .calendar-agenda-project h4{
+  display:grid;grid-template-columns:8px minmax(0,1fr);align-items:center;gap:8px;min-height:36px
+}
+.app-shell.reference-layout .workspace-day-agenda .calendar-agenda-project h4::before{
+  width:7px;height:7px;margin:0;background:var(--project-soft-accent,#a18d58)
+}
+.app-shell.reference-layout .workspace-day-agenda .calendar-agenda-due{
+  display:flex;align-items:center;gap:8px;min-width:0;min-height:36px;padding:0
+}
+.app-shell.reference-layout .workspace-day-agenda .calendar-agenda-due small{margin:0}
+.app-shell.reference-layout .workspace-day-agenda .calendar-agenda-project ul{padding-inline-start:16px;margin-top:0}
+.app-shell.reference-layout .workspace-day-agenda .calendar-agenda-project .overview-calendar-event{padding:4px 0;min-height:36px}
+
+.app-shell.reference-layout #view-workspace-tasks .page-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#view-workspace-tasks .workspace-task-filter select{max-width:min(48vw,235px);min-height:38px;appearance:none;padding:6px 32px 6px 10px;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23444b48' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+ background-repeat:no-repeat;background-position:right 10px center;background-size:15px}
+#view-workspace-tasks .workspace-task-count:empty{display:none}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-list{gap:16px}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-group-list{border:0;border-radius:0;border-top:1px solid var(--separator);background:transparent}
+html[data-theme] .app-shell.reference-layout #view-workspace-tasks .workspace-task-row{
+ grid-template-columns:8px minmax(0,1fr) auto;gap:10px;min-height:53px;padding:8px 4px;
+ border-bottom:1px solid var(--separator)!important;background:transparent!important
+}
+html[data-theme] .app-shell.reference-layout #view-workspace-tasks .workspace-task-row:is(:hover,:focus-visible){background:#f0f2ed!important}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-row+.workspace-task-row{border-top:0!important}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-main strong{white-space:normal;overflow-wrap:anywhere}
+#view-workspace-tasks .workspace-task-dot{width:6px;height:6px;border-radius:50%;background:var(--project-dot,#677d6b)}
+#view-workspace-tasks .workspace-task-group.overdue h2{color:#8b493c}
+#view-workspace-tasks .workspace-task-completed>summary{cursor:pointer;font-size:14px;font-weight:650;padding:8px 0}
+.app-shell.reference-layout #view-workspace-tasks .workspace-task-empty{padding:14px 0;border:0;background:transparent}
+#view-workspace-tasks .workspace-task-status.working{background:#ebf1f6;color:#34506a}
+#view-workspace-tasks .workspace-task-status.blocked{background:#f8ece8;color:#744339}
+#view-workspace-tasks .workspace-task-status.submitted{background:#e9f0e5;color:#355333}
+@media(max-width:620px){
+ .app-shell.reference-layout #view-workspace-tasks .workspace-task-meta{grid-column:3;grid-row:1;justify-items:end;text-align:right}
+}
+@media(forced-colors:active){#view-workspace-tasks .workspace-task-filter select{appearance:auto;background-image:none;padding-inline-end:10px}}

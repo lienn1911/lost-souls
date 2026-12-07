@@ -17,7 +17,7 @@ function setStartupMessage(message, retry = false) {
   $('#startup-message').textContent = message || '';
   $('#startup-retry').hidden = !retry;
 }
-let workspaceTaskTab = 'today', selectedCalendarDate = '';
+let selectedCalendarDate = '';
 let calendarMonth = null;
 let taskWeekOffset = 0, taskWeekProject;
 let googleAvailable = false, microsoftAvailable = false, ilmuAvailable = false;
@@ -233,7 +233,7 @@ function syncNavigationContext() {
   if (!insideProject && $('#project-switcher-panel').matches(':popover-open')) $('#project-switcher-panel').hidePopover();
   $('#workspace-current').hidden = true;
 }
-function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view && (!el.dataset.taskNav || el.dataset.taskNav === workspaceTaskTab)); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'calendar') renderOverviewCalendar(); if (view === 'brief') renderBrief(); if (view === 'api-settings') { $('#api-settings-title').focus({preventScroll:true}); void loadIlmuSettings(); } for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
+function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'calendar') renderOverviewCalendar(); if (view === 'brief') renderBrief(); if (view === 'api-settings') { $('#api-settings-title').focus({preventScroll:true}); void loadIlmuSettings(); } for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
 function renderAll() { if (!$('#section-plan-disclosure')) { const details = document.createElement('details'); details.id = 'section-plan-disclosure'; details.innerHTML = '<summary id="section-plan-summary">Set up team sections</summary>'; $('#section-plan').before(details); details.append($('#section-plan')); $('#export-calendar').before($('#new-task-button')); } lastRenderedDay = localToday(); renderOverview(); renderWorkspaceTasks(); renderNotifications(); renderMessages(); renderGlobalSearch(); renderProjectOverview(); renderBrief(); renderTasks(); renderCheck(); renderTeacherView(); syncAssistantProject(); document.querySelectorAll('#new-task-button,#save-brief,#save-announcement,#save-report,#add-resource,#add-deliverable').forEach((el) => { el.disabled = !canEdit() || Array.from(savingSources).some((kind) => el.id === `save-${kind}`); }); for (const kind of draftKinds) { $(`#${kind}-input`).readOnly = !canEdit() || savingSources.has(kind); $(`#${kind}-file`).disabled = !canEdit() || savingSources.has(kind); } }
 function renderMessages() {
   const comments = current?.role === 'teacher' ? [] : (current?.comments || []);
@@ -728,14 +728,33 @@ function renderWorkspaceTasks() {
   const available = projects.filter((project) => !project.archived_at && project.role !== 'teacher');
   select.innerHTML = '<option value="">All projects</option>' + available.map((project) => `<option value="${project.id}">${escapeHtml(project.name)}</option>`).join('');
   select.value = available.some((project) => String(project.id) === selected) ? selected : '';
-  document.querySelectorAll('[data-workspace-task-tab]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.workspaceTaskTab === workspaceTaskTab)));
   const today = localToday();
-  const tasks = sortedWorkspaceTasks(available.filter((project) => !select.value || String(project.id) === select.value), workspaceTaskTab === 'today');
-  $('#workspace-task-count').textContent = `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} · ${select.value ? 'selected project' : 'all projects'}`;
-  const groups = workspaceTaskTab === 'today'
-    ? [['Overdue', tasks.filter((task) => task.due < today)], ['Due today', tasks.filter((task) => task.due === today)]]
-    : [['To do', tasks.filter((task) => task.status !== 'Submitted')], ['Submitted', tasks.filter((task) => task.status === 'Submitted')]];
-  $('#workspace-task-list').innerHTML = tasks.length ? groups.filter(([,items]) => items.length).map(([heading,items]) => `<section class="workspace-task-group"><h2>${heading}<span>${items.length}</span></h2><div class="workspace-task-group-list">${items.map((task) => `<button type="button" class="workspace-task-row" data-open-workspace-task="${task.id}" data-task-project="${task.project_id}"><span class="workspace-task-project-mark" data-project-colour="${task.project_color}" aria-hidden="true"><svg class="ui-icon"><use href="#icon-folder"/></svg></span><span class="workspace-task-main"><strong>${escapeHtml(task.title)}</strong><small>${escapeHtml(task.project_name)}</small></span><span class="workspace-task-meta"><span class="workspace-task-status">${escapeHtml(task.status)}</span><small>${task.due ? escapeHtml(formatDate(task.due)) : 'No due date'}</small></span><span class="workspace-task-arrow" aria-hidden="true">›</span></button>`).join('')}</div></section>`).join('') : `<div class="workspace-task-empty"><strong>${workspaceTaskTab === 'today' ? 'Nothing due today.' : 'No tasks found.'}</strong><p>${workspaceTaskTab === 'today' ? 'Overdue tasks also appear here. Switch to All to see every task.' : 'Choose another project or add tasks in a project.'}</p></div>`;
+  const tasks = sortedWorkspaceTasks(available.filter(project => !select.value || String(project.id) === select.value), false);
+  const active = tasks.filter(task => task.status !== 'Submitted');
+  const submitted = tasks.filter(task => task.status === 'Submitted');
+  $('#workspace-task-count').textContent = active.length ? active.length + (active.length === 1 ? ' open task' : ' open tasks') : '';
+  const groups = [
+    ['Overdue','overdue',active.filter(task => task.due && task.due < today)],
+    ['Due today','today',active.filter(task => task.due === today)],
+    ['Upcoming','upcoming',active.filter(task => task.due > today)],
+    ['No due date','undated',active.filter(task => !task.due)],
+  ];
+  const styles = {'Blocked':'blocked','In progress':'working','Submitted':'submitted'};
+  const renderRows = rows => '<div class="workspace-task-group-list">'+rows.map(task =>
+    '<button type="button" class="workspace-task-row" data-open-workspace-task="'+Number(task.id)+'" data-task-project="'+
+    Number(task.project_id)+'"><i class="workspace-task-dot" data-project-colour="'+escapeHtml(task.project_color)+'" aria-hidden="true"></i>'+
+    '<span class="workspace-task-main"><strong>'+escapeHtml(task.title)+'</strong><small>'+escapeHtml(task.project_name)+'</small></span>'+
+    '<span class="workspace-task-meta"><span class="workspace-task-status '+(styles[task.status] || 'todo')+'">'+escapeHtml(task.status)+'</span>'+
+    (task.due ? '<small>'+escapeHtml(formatDate(task.due))+'</small>' : '')+'</span></button>').join('')+'</div>';
+  const list = $('#workspace-task-list');
+  const showSubmitted = list.querySelector('.workspace-task-completed')?.open && list.dataset.project === select.value;
+  list.dataset.project = select.value;
+  list.innerHTML = (active.length ? groups.filter(group=>group[2].length).map(([heading,klass,rows]) =>
+    '<section class="workspace-task-group '+klass+'"><h2>'+heading+' <span>'+rows.length+'</span></h2>'+renderRows(rows)+'</section>').join('') :
+    '<div class="workspace-task-empty"><strong>No open tasks</strong><p>'+
+    (submitted.length ? 'See submitted work below.' : select.value ? 'Try another project.' : 'Tasks you add in a project will appear here.')+'</p></div>')+
+    (submitted.length ? '<details class="workspace-task-completed"'+(showSubmitted?' open':'')+'><summary>Submitted ('+
+      submitted.length+')</summary>'+renderRows(submitted)+'</details>' : '');
 }
 function extractionHint(source) {
   if (source?.extraction_status === 'unavailable') return 'Original saved. Text could not be read. Paste the text or upload a readable copy.';
@@ -746,9 +765,9 @@ function renderAIAction(kind, disabled) {
   const final = kind === 'final', button = $(final ? '#run-check' : '#extract-requirements');
   const status = $(final ? '#report-ai-status' : '#brief-ai-status'), state = aiStates.get(aiKey(kind));
   button.disabled = disabled || !!state?.busy;
-  button.textContent = state?.busy ? (final ? 'Checking…' : 'Extracting…') : (final ? 'Check saved version with ILMUcode' : 'Extract requirements');
+  button.textContent = state?.busy ? (final ? 'Checking…' : 'Extracting…') : (final ? 'Check report' : 'Extract requirements');
   status.textContent = state?.message || '';
-  if (!final) $('#brief-connect-ilmu').hidden = !state?.showKeySettings;
+  $(final ? '#final-connect-ilmu' : '#brief-connect-ilmu').hidden = !state?.showKeySettings;
   status.classList.toggle('is-error', !!state?.error);
 }
 async function runAIAction(kind, execute) {
@@ -1449,10 +1468,14 @@ function renderCheck() {
   const report = latestSource('report');
   renderDraftEditor('report', report);
   $('#report-history').innerHTML = (current?.sources || []).filter((source) => source.kind === 'report').map((source) => `<button type="button" class="history-row" data-open-source="${source.id}" data-source-kind="report">Version #${source.id} · ${escapeHtml(formatTimestamp(source.created_at))}${source.filename ? ` · ${escapeHtml(source.filename)}` : ''}</button>`).join('') || '<p class="field-help">No saved version yet.</p>';
-  $('#check-time').textContent = report ? `Latest saved report: version #${report.id} · ${formatTimestamp(report.created_at)}${report.filename ? ` · ${report.filename}` : ''}` : 'No report version saved yet.';
+  $('#check-report-name').textContent = report?.filename || 'Report';
+  $('#check-time').textContent = report ? 'Version #' + report.id + ' | Saved ' + formatTimestamp(report.created_at) : 'No saved version';
+  $('#final-upload-link').textContent = report ? 'Update report' : 'Add report';
   $('#report-extraction').textContent = extractionHint(report);
   renderAIAction('final', !canEdit() || pendingRequirementSaves.size > 0 || !current?.final_input_hash || !!readDraft('report') || !!$('#report-file').files.length);
-  $('#report-check-hint').textContent = pendingRequirementSaves.size ? 'Saving requirement choices…' : !report ? 'No saved report yet. Open Report draft to add one.' : readDraft('report') || $('#report-file').files.length ? 'Open Report draft and save your changes before checking.' : !current?.final_input_hash ? 'Confirm at least one report content requirement and save readable report text.' : 'The check will use the latest saved version.';
+  $('#report-check-hint').textContent = pendingRequirementSaves.size ? 'Saving requirement choices.' :
+    !report || readDraft('report') || $('#report-file').files.length ? '' :
+    !current?.final_input_hash ? 'Confirm at least one report requirement and save readable report text.' : '';
   const check = current?.checks?.find((c) => c.kind === 'final');
   if (readDraft('report') || $('#report-file').files.length) {
     $('#check-results').className = 'empty-state';
@@ -1471,22 +1494,67 @@ function showCheck(items, check) {
     const savedReport = latestSource('report');
     container.className = 'empty-state';
     container.innerHTML = savedReport
-      ? '<strong>Version #' + savedReport.id + ' has not been checked</strong><p>Run the check to compare it with the confirmed requirements.</p>'
-      : '<strong>No report version saved</strong><p>Save a report version to start the check.</p>';
+      ? '<strong>Not checked yet</strong><p>Check this report against the confirmed requirements.</p>'
+      : '<strong>Start with a report</strong><p>Upload a file or paste your draft to run the check.</p>';
     return;
   }
-  container.className = '';
-  const snapshot = check?.requirements_snapshot ? JSON.parse(check.requirements_snapshot) : current.requirements;
+  const key = String(check?.id || '');
+  const opened = new Set(container.dataset.checkKey === key ?
+    [...container.querySelectorAll('details[open][data-review-key]')].map(el => el.dataset.reviewKey) : []);
+  container.dataset.checkKey = key;
+  container.className = 'preflight-review';
+  const snapshot = check?.requirements_snapshot ? JSON.parse(check.requirements_snapshot) : current?.requirements || [];
   const coverage = check?.coverage;
-  const reviewPriority = item => item.status === 'evidence_found' && !item.question ? 2 : item.status === 'unable_to_determine' ? 1 : 0;
-  items = [...items].sort((a, b) => reviewPriority(a) - reviewPriority(b));
- const visual = coverage?.visual_review;
- const visualCount = visual?.pages.filter(page => page.status === 'reviewed').length || 0;
- const visualNotes = visual ? `<details class="check-materials" open><summary>Visual review: ${visualCount}/${visual.total_pages} pages checked</summary><p>${visualCount ? 'AI observations about images, charts and layout. Confirm them against the original.' : 'Unable to check images and layout. Review the original manually.'}</p><ul>${visual.pages.map(p => `<li><strong>Page ${Number(p.page)}</strong><span>${escapeHtml(p.note || 'Not checked')}</span></li>`).join('')}</ul></details>` : '';
-  const coverageText = coverage?.status === 'partial' ? 'Some material was missing or only partly readable. Review the listed materials before relying on the check.' : coverage?.status === 'unreadable' ? 'No readable material was verified.' : 'AI cannot confirm visual details, submission or grades.';
-  const materialStatus = {full:'Read',partial:'Partly read',unreadable:'Could not read',external:'External link, not read',missing:'Missing file'};
-  const materials = (coverage?.materials || []).map((m) => `<li><strong>${escapeHtml(m.title)}</strong><span>${escapeHtml(materialStatus[m.status] || 'Not checked')}${m.reason ? ` · ${escapeHtml(m.reason)}` : ''}</span></li>`).join('');
-  container.innerHTML = `<p class="check-model">Checked report version #${check?.source_id || 'unknown'} against requirements version ${escapeHtml((check?.requirements_hash || 'unknown').slice(0,8))} · ${check?.created_at ? formatTimestamp(check.created_at) : 'just now'}. ${escapeHtml(coverageText)}</p>${materials ? `<details class="check-materials" ${coverage.status === 'full' ? '' : 'open'}><summary>Materials checked (${coverage.materials.length})</summary><ul>${materials}</ul></details>` : ''}${visualNotes}` + items.map((item) => { const r = snapshot.find((x) => x.id === item.requirement_id); const found = item.status === 'evidence_found' && !item.question; const status = item.status === 'evidence_found' && item.question ? 'needs review' : item.status.replaceAll('_',' '); const review = current?.check_reviews?.find((entry) => entry.check_id === check?.id && entry.requirement_id === item.requirement_id); return `<div class="result-item"><strong>${escapeHtml(r?.text || 'Requirement')}</strong><span class="result-pill ${found ? 'found' : ''}">${escapeHtml(status)}</span>${renderEvidenceCitation(item)}${item.evidence_parts?.length ? `<ol class="evidence-parts">${item.evidence_parts.map((part) => `<li><strong>${escapeHtml(part.text)}</strong>${renderEvidenceCitation(part) || '<p>No verified quote for this part.</p>'}</li>`).join('')}</ol>` : ''}<p>${escapeHtml(item.reason)}</p>${item.question ? `<p><b>Question:</b> ${escapeHtml(item.question)}</p>` : ''}${review ? `<p>Human review: ${escapeHtml(review.decision)} by ${escapeHtml(review.reviewer)}${review.created_at ? ` · ${escapeHtml(formatTimestamp(review.created_at))}` : ''}${review.note ? ` · ${escapeHtml(review.note)}` : ''}</p>` : ''}${canEdit() && check?.id ? `<button type="button" class="secondary-button" data-review-item="${item.requirement_id}" data-check-id="${check.id}">Record human review</button>` : ''}</div>`; }).join('');
+  const categories = [
+    {key:'possible_gap', label:'Possible gaps', className:'gap'},
+    {key:'unable_to_determine', label:'Cannot verify', className:'uncertain'},
+    {key:'evidence_found', label:'Evidence found', className:'verified'},
+  ];
+  const grouped = categories.map(category => ({...category, rows:items.filter(item =>
+    (item.status === 'evidence_found' && item.question ? 'possible_gap' : item.status) === category.key)}));
+  const statusNames = {full:'Read',partial:'Partly read',unreadable:'Could not read',external:'External link, not read',missing:'Missing file'};
+  const materials = (coverage?.materials || []).map(m => '<li><strong>'+escapeHtml(m.title)+'</strong><span>'+
+    escapeHtml(statusNames[m.status] || 'Not checked')+(m.reason ? ' | '+escapeHtml(m.reason) : '')+'</span></li>').join('');
+  const visual = coverage?.visual_review;
+  const visualCount = visual?.pages.filter(page => page.status === 'reviewed').length || 0;
+  const coverageNote = coverage?.status === 'partial' ? 'Some material could not be fully read.' :
+    coverage?.status === 'unreadable' ? 'No readable material was verified.' : '';
+  const summaries = grouped.map(group => '<div class="'+group.className+'"><strong>'+group.rows.length+
+    '</strong><span>'+group.label+'</span></div>').join('');
+  function finding(item) {
+    const rank = Number(item.requirement_id);
+    const requirement = snapshot.find(r => r.id === item.requirement_id);
+    const review = current?.check_reviews?.find(r => r.check_id === check?.id && r.requirement_id === item.requirement_id);
+    const parts = (item.evidence_parts || []).map(part => '<li><strong>'+escapeHtml(part.text)+'</strong>'+
+      (renderEvidenceCitation(part) || '<p>No verified quote for this part.</p>')+'</li>').join('');
+    return '<details class="review-finding" data-review-key="'+rank+'"'+(opened.has(String(rank))?' open':'')+
+      '><summary><strong>'+escapeHtml(requirement?.text || 'Requirement')+'</strong>'+
+      (review ? '<small>'+escapeHtml(review.decision)+'</small>' : '')+'</summary><div class="review-finding-body">'+
+      (item.reason ? '<p>'+escapeHtml(item.reason)+'</p>' : '')+
+      (item.question ? '<p><strong>Check:</strong> '+escapeHtml(item.question)+'</p>' : '')+
+      renderEvidenceCitation(item)+(parts ? '<ol class="evidence-parts">'+parts+'</ol>' : '')+
+      (review ? '<p>Reviewed by '+escapeHtml(review.reviewer)+(review.note ? ': '+escapeHtml(review.note) : '')+'</p>' : '')+
+      (canEdit() && check?.id ? '<button type="button" class="secondary-button" data-review-item="'+rank+
+        '" data-check-id="'+Number(check.id)+'">Record human review</button>' : '')+'</div></details>';
+  }
+  const list = grouped.filter(group => group.rows.length).map(group => {
+    const rows = group.rows.map(finding).join('');
+    const heading = group.label+' <small>'+group.rows.length+'</small>';
+    return group.key === 'evidence_found' ? '<details class="review-group verified" data-review-key="evidence"'+
+      (opened.has('evidence')?' open':'')+'><summary>'+heading+'</summary>'+rows+'</details>' :
+      '<section class="review-group '+group.className+'"><h3>'+heading+'</h3>'+rows+'</section>';
+  }).join('');
+  const sources = materials || visual ? '<details class="check-materials review-sources" data-review-key="sources"'+
+    (opened.has('sources')?' open':'')+'><summary>Materials checked</summary>'+
+    (materials ? '<ul>'+materials+'</ul>' : '')+
+    (visual ? '<p>Visual review: '+visualCount+'/'+Number(visual.total_pages)+' pages checked.</p><ul>'+
+      visual.pages.map(p=>'<li><strong>Page '+Number(p.page)+'</strong><span>'+escapeHtml(p.note || 'Not checked')+'</span></li>').join('')+'</ul>' : '')+
+    '</details>' : '';
+  container.innerHTML = '<div class="review-counts" aria-label="AI check summary">'+summaries+'</div>'+
+    '<p class="check-model">Checked version #'+Number(check?.source_id || 0)+
+    (check?.created_at ? ' | '+escapeHtml(formatTimestamp(check.created_at)) : '')+'.</p>'+
+    (coverageNote ? '<p class="review-coverage">'+escapeHtml(coverageNote)+'</p>' : '')+
+    (list || '<p class="field-help">No findings were returned for this check.</p>')+sources;
 }
 function renderEvidenceCitation(item) {
   if (!item.evidence_quote) return '';
@@ -1518,6 +1586,7 @@ function renderSubmission(check, report) {
   $('#lock-edition').disabled = !canEdit() || !report || !!readDraft('report') || !!$('#report-file').files.length;
   const history = current?.hand_ins || [];
   $('#submission-status').textContent = history.length ? 'Recorded hand-ins are kept when the report changes.' : 'No external hand-in recorded yet.';
+  $('#submission-summary-status').textContent = history.length ? 'Hand-in recorded' : blockers.length ? 'Not marked ready' : 'Ready to review';
   $('#submission-history').innerHTML = history.map((item) => `<div class="resource-item"><span>${escapeHtml(item.submitted_by)} · ${escapeHtml(item.submitted_where)}${item.report_id ? ` · Report #${item.report_id}` : ''}${item.receipt_ref ? ` · Receipt: ${escapeHtml(item.receipt_ref)}` : ''}</span><small>${escapeHtml(new Date(item.submitted_at || item.recorded_at * 1000).toLocaleString('en-MY'))}</small></div>`).join('');
   $('#mark-ready').disabled = !canEdit() || current?.role !== 'owner' || blockers.length > 0;
   $('#mark-submitted').disabled = !canEdit() || !['owner','member'].includes(current?.role) || !$('#submission-by').value.trim() || !$('#submission-where').value.trim();
@@ -1787,7 +1856,7 @@ $('#register-tab').addEventListener('click', () => { setAuthMode('register'); $(
 $('#auth-password-toggle').addEventListener('click', () => setAuthPasswordVisibility($('#auth-password').type === 'password'));
 $('#auth-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const data = new FormData(event.currentTarget); $('#auth-error').textContent = ''; try { await api(`/auth/${authMode}`,{method:'POST',body:json({name:data.get('name') || '',email:data.get('email'),password:data.get('password')})}); await enterWorkspace(true); } catch (error) { $('#auth-error').textContent = error.message; } }); });
 $('#google-login').addEventListener('click', (event) => { if (!googleAvailable) { event.preventDefault(); $('#auth-error').textContent = 'Google login is not configured yet. Use your email and password for now.'; } });
-const signOut = () => handle(async () => { await api('/auth/logout',{method:'POST'}); ++ilmuSettingsRequest; $('#ilmu-key').value = ''; showIlmuConnection(false); ++workspaceRequest; ++detailRequest; ++switchRequest; pendingSwitch = 0; projectReads.clear(); $('#project-opening-status').hidden = true; user = null; projects = []; current = null; currentId = null; workspaceTaskTab = 'today'; selectedCalendarDate = ''; calendarMonth = null; $('#workspace-task-project').value = ''; showAuth(); });
+const signOut = () => handle(async () => { await api('/auth/logout',{method:'POST'}); ++ilmuSettingsRequest; $('#ilmu-key').value = ''; showIlmuConnection(false); ++workspaceRequest; ++detailRequest; ++switchRequest; pendingSwitch = 0; projectReads.clear(); $('#project-opening-status').hidden = true; user = null; projects = []; current = null; currentId = null; selectedCalendarDate = ''; calendarMonth = null; $('#workspace-task-project').value = ''; showAuth(); });
 let ilmuSettingsRequest = 0;
 function showIlmuConnection(connected, workspaceKey = false) {
   $('#ilmu-key-disconnect').hidden = !connected;
@@ -2288,7 +2357,6 @@ $('#rotate-invite').addEventListener('click', () => handle(async () => { if (!co
 $('#transfer-owner-button').addEventListener('click', () => handle(async () => { const id = Number($('#transfer-owner').value); if (!id) return toast('Choose a team member first.'); const name = current.members.find((m) => m.id === id)?.name; if (!confirm(`Transfer project ownership to ${name}?`)) return; await api(`/projects/${currentId}/owner`,{method:'POST',body:json({user_id:id})}); $('#manage-dialog').close(); await loadCurrent(); toast(`Ownership transferred to ${name}.`); }));
 $('#leave-project').addEventListener('click', () => handle(async () => { if (!requireProject()) return; if (current.role === 'owner') return toast('Transfer ownership to a team member before leaving.'); if (!confirm(`Leave ${current.name}? Your assigned tasks will become unassigned.`)) return; await api(`/projects/${currentId}/leave`,{method:'POST'}); await loadProjects(); navigate('overview'); toast('You left the project.'); }));
 $('#task-search').addEventListener('input', renderTasks);
-document.querySelectorAll('[data-workspace-task-tab]').forEach((button) => button.addEventListener('click', () => { workspaceTaskTab = button.dataset.workspaceTaskTab; renderWorkspaceTasks(); }));
 $('#workspace-task-project').addEventListener('change', renderWorkspaceTasks);
 $('#export-calendar').addEventListener('click', () => { if (!requireProject()) return; const esc = (s) => String(s || '').replaceAll('\\','\\\\').replaceAll('\n','\\n').replaceAll(',','\\,').replaceAll(';','\\;'); const events = current.tasks.filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.due)).map((t) => { const start = t.due.replaceAll('-',''); const end = new Date(`${t.due}T12:00:00`); end.setDate(end.getDate()+1); const finish = `${end.getFullYear()}${String(end.getMonth()+1).padStart(2,'0')}${String(end.getDate()).padStart(2,'0')}`; return `BEGIN:VEVENT\r\nUID:threadline-task-${t.id}@local\r\nDTSTART;VALUE=DATE:${start}\r\nDTEND;VALUE=DATE:${finish}\r\nSUMMARY:${esc(t.title)}\r\nEND:VEVENT`; }).join('\r\n'); const content = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Threadline//Group Project//EN\r\n${events}\r\nEND:VCALENDAR\r\n`; const url = URL.createObjectURL(new Blob([content],{type:'text/calendar'})); const a = document.createElement('a'); a.href = url; a.download = `threadline-${currentId}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(url),1000); });
 async function start() {
