@@ -4793,3 +4793,29 @@ html[data-theme] .app-shell.reference-layout #view-tasks .task-week{border:0!imp
 
 #view-tasks .team-month-legend{display:none}
 @media(max-width:680px){#view-tasks .task-week:has(.task-month-day.has-project-deadline) .team-month-legend{display:flex;align-items:center;gap:5px;font-size:11px;margin:7px 0;color:#514135}#view-tasks .team-month-legend .project-deadline-mark{padding:0 4px}}
+
+/* Strong connect action; quiet AI and calendar navigation. */
+#view-tasks .team-doc-strip:not([hidden]){padding-block:6px}
+#view-tasks #team-ai-connect{gap:6px;border:1px solid transparent;border-radius:8px;font-weight:700;min-height:40px;padding:6px 11px}
+#view-tasks #team-ai-connect .ui-icon{width:17px;height:17px;flex:none}
+#view-tasks #team-ai-connect[data-connect-primary="true"]{background:#f3e2ad;border-color:#ccb476;color:#342710}
+#view-tasks #team-ai-connect[data-connect-primary="true"]:hover{background:#eed79a;border-color:#a98640}
+#view-tasks :is(#team-ai-connect,.task-week-controls button):focus-visible{outline:2px solid #77581e;outline-offset:2px}
+#view-tasks .team-ai-line:not([hidden]){position:relative;padding:5px 9px 5px 10px}
+#view-tasks #team-ai-gap{width:40px;min-height:40px;padding:0;border:0;justify-content:center;align-self:center;background:transparent;color:#775b29;cursor:pointer}
+#view-tasks #team-ai-gap::before{content:"";position:absolute;inset:0;border-radius:0 6px 6px 0}
+#view-tasks .team-ai-line:has(#team-ai-gap:not([hidden])):hover{background:#f3e7c9}
+#view-tasks #team-ai-gap:hover{background:transparent}
+#view-tasks #team-ai-gap:focus-visible{outline:none}
+#view-tasks #team-ai-gap:focus-visible::before{outline:2px solid #77581e;outline-offset:2px}
+#view-tasks :is(#team-ai-gap,.task-week-controls) .ui-icon{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#view-tasks .task-week-actions{align-items:center;gap:9px}
+#view-tasks .task-week-controls{align-items:center;gap:0;padding:2px;border:1px solid #ded8ca;border-radius:8px;background:#f7f4ec}
+#view-tasks .task-week-actions .task-week-controls button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;min-width:36px;padding:0 8px;border:0;border-radius:5px;background:transparent;color:#3f3627;font-size:12px;font-weight:650;box-shadow:none}
+#view-tasks .task-week-actions .task-week-controls button:hover{background:#eee6d3}
+#view-tasks .task-week-controls [data-task-week="0"]{min-width:48px}
+@media(max-width:560px){
+ #view-tasks #team-ai-connect{padding-inline:8px;min-height:44px}
+ #view-tasks #team-ai-gap{width:34px;min-height:44px}
+ #view-tasks .task-week-actions .task-week-controls button{min-height:40px;min-width:40px}
+}

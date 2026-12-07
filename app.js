@@ -1323,7 +1323,7 @@ function renderTaskWeek(tasks) {
   $('.task-week-controls').hidden = teamView === 'list';
   $('[data-task-week="-1"]').setAttribute('aria-label',teamView === 'timeline' ? 'Previous week' : 'Previous month');
   $('[data-task-week="1"]').setAttribute('aria-label',teamView === 'timeline' ? 'Next week' : 'Next month');
-  $('[data-task-week="0"]').textContent = teamView === 'timeline' ? 'This week' : 'This month';
+  $('[data-task-week="0"]').setAttribute('aria-label',teamView === 'timeline' ? 'Return to this week' : 'Return to this month');
   const submitted = tasks.filter(t => t.status === 'Submitted').length;
   $('#team-progress-caption').textContent = tasks.length ? `${submitted} of ${tasks.length} tasks submitted` : teamMember ? 'No tasks for this teammate' : 'No tasks yet';
   const undated = tasks.filter(task => !task.due).length;
@@ -1805,7 +1805,8 @@ function renderGoogleReportImport() {
   $('.team-report-connection').hidden = !available;
   const reportAction = $('#team-ai-connect');
   reportAction.hidden = !available;
-  reportAction.textContent = teamReportPanelOpen ? 'Close report settings' : linkedReport ? 'Manage connection' : 'Connect Google Docs';
+  reportAction.dataset.connectPrimary = String(!linkedReport && !teamReportPanelOpen);
+  $('#team-ai-connect-label').textContent = teamReportPanelOpen ? 'Close settings' : linkedReport ? 'Manage connection' : 'Connect Google Docs';
   reportAction.setAttribute('aria-expanded',String(teamReportPanelOpen && !reportAction.hidden));
   $('#team-report-settings').hidden = !teamReportPanelOpen || reportAction.hidden;
   toggle.hidden = !available || !linkedReport;

@@ -11,8 +11,8 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css?v=4" />
     <link rel="stylesheet" href="dashboard.css?v=28" />
-    <link rel="stylesheet" href="landing.css?v=278" />
-    <script src="app.js?v=148" defer></script>
+    <link rel="stylesheet" href="landing.css?v=279" />
+    <script src="app.js?v=149" defer></script>
   </head>
   <body>
     <svg class="icon-sprite" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -212,7 +212,7 @@
           <section class="view" id="view-tasks" aria-label="Team progress"><div class="page-head compact team-progress-head"><h2>Team progress</h2></div><div id="team-doc-strip" class="team-doc-strip" hidden>
   <svg class="ui-icon" aria-hidden="true"><use href="#icon-file"></use></svg>
   <div><strong id="team-doc-title">Google Docs</strong><p id="team-doc-status"></p></div>
-  <div class="team-doc-actions"><a id="team-doc-original" class="subtle-button" target="_blank" rel="noopener noreferrer" hidden>Open Doc ↗︎</a><button id="team-doc-copy" class="subtle-button" type="button" hidden>Saved copy</button><button type="button" id="team-ai-connect" class="subtle-button" aria-expanded="false" aria-controls="team-report-settings" hidden>Connect Google Docs</button></div>
+  <div class="team-doc-actions"><a id="team-doc-original" class="subtle-button" target="_blank" rel="noopener noreferrer" hidden>Open Doc ↗︎</a><button id="team-doc-copy" class="subtle-button" type="button" hidden>Saved copy</button><button type="button" id="team-ai-connect" class="subtle-button" aria-expanded="false" aria-controls="team-report-settings" hidden><svg class="ui-icon" aria-hidden="true"><use href="#icon-link"></use></svg><span id="team-ai-connect-label">Connect Google Docs</span></button></div>
 </div>
 <div id="team-report-settings" hidden><section class="team-report-connection" aria-labelledby="team-report-title" hidden>
   <div class="team-report-heading"><div><h2 id="team-report-title">Report tracking</h2><p id="team-report-status" class="field-help" role="status"></p></div><button class="secondary-button" type="button" id="toggle-google-report" aria-expanded="false" aria-controls="report-google-methods" hidden>Connect Google Docs</button></div>
@@ -226,10 +226,10 @@
     <button type="button" data-team-view="calendar" aria-pressed="true"><svg class="ui-icon" aria-hidden="true"><use href="#icon-calendar"></use></svg> Calendar View</button>
     <button type="button" data-team-view="list" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#icon-list"></use></svg> List View</button>
   </div><div class="team-member-filter" id="team-member-filter" role="group" aria-label="Filter by teammate" hidden></div></div>
-  <div class="team-ai-line" id="team-ai-line" hidden><svg viewBox="0 0 24 24" class="ui-icon" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2Z"/></svg><div><strong id="team-ai-title">AI review</strong><p id="team-ai-summary"></p></div><button type="button" id="team-ai-gap" class="subtle-button" hidden>View task →</button></div>
+  <div class="team-ai-line" id="team-ai-line" hidden><svg viewBox="0 0 24 24" class="ui-icon" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2Z"/></svg><div><strong id="team-ai-title">AI review</strong><p id="team-ai-summary"></p></div><button type="button" id="team-ai-gap" aria-label="Open task with AI suggestion" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
   <div class="team-progress-layout">
     <section class="task-week" aria-labelledby="task-week-heading">
-      <div class="task-week-head"><div><h2 id="task-week-heading" tabindex="-1">Team calendar</h2><p id="task-week-range" aria-live="polite"></p><p id="team-progress-caption"></p></div><div class="task-week-actions"><div class="team-calendar-mode" role="group" aria-label="Calendar scale"><button type="button" data-team-scale="month" aria-pressed="true">Month</button><button type="button" data-team-scale="timeline" aria-pressed="false">Week</button></div><div class="task-week-controls" role="group" aria-label="Choose month"><button type="button" data-task-week="-1" aria-label="Previous month">&lsaquo;</button><button type="button" data-task-week="0">This month</button><button type="button" data-task-week="1" aria-label="Next month">&rsaquo;</button></div></div></div>
+      <div class="task-week-head"><div><h2 id="task-week-heading" tabindex="-1">Team calendar</h2><p id="task-week-range" aria-live="polite"></p><p id="team-progress-caption"></p></div><div class="task-week-actions"><div class="team-calendar-mode" role="group" aria-label="Calendar scale"><button type="button" data-team-scale="month" aria-pressed="true">Month</button><button type="button" data-team-scale="timeline" aria-pressed="false">Week</button></div><div class="task-week-controls" role="group" aria-label="Navigate calendar"><button type="button" data-task-week="-1" aria-label="Previous month"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button type="button" data-task-week="0" aria-label="Return to this month">Today</button><button type="button" data-task-week="1" aria-label="Next month"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></div></div>
       <div id="task-week-grid"></div><p class="team-month-legend"><span class="project-deadline-mark" aria-hidden="true">&#9873;</span> Project due</p><button id="task-unscheduled" type="button" class="subtle-button" hidden></button>
     </section>
 </div></div><section id="team-task-screen" aria-labelledby="team-task-heading" hidden>
