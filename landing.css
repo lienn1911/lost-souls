@@ -487,15 +487,15 @@
 /* Compact shared controls and independent review views. */
 .theme-toggle[hidden],.main-nav .nav-item[hidden]{display:none!important}
 .app-shell .sidebar .sidebar-assistant[hidden]{display:none!important}
-.app-shell.is-new-workspace:not([hidden]){display:block!important;min-height:100dvh;background:#101010!important}
+.app-shell.is-new-workspace:not([hidden]){display:block!important;min-height:100dvh;background:#f7f6f2!important}
 .app-shell.is-new-workspace .sidebar,.app-shell.is-new-workspace .main-wrap{display:none!important}
 .app-shell .welcome-screen[hidden]{display:none!important}
-.app-shell .welcome-screen{--welcome-content-width:1540px;--welcome-gutter:96px;min-height:100dvh;background:#101010;color:#fff;padding:0 0 56px}
-.app-shell .welcome-header{width:min(calc(100% - var(--welcome-gutter)),var(--welcome-content-width));margin:auto;min-height:72px;border-bottom:1px solid #414141;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.app-shell .welcome-screen{--welcome-content-width:1540px;--welcome-gutter:96px;min-height:100dvh;background:#f7f6f2;color:#252c29;padding:0 0 56px}
+.app-shell .welcome-header{width:min(calc(100% - var(--welcome-gutter)),var(--welcome-content-width));margin:auto;min-height:72px;border-bottom:1px solid #deded8;display:flex;align-items:center;justify-content:space-between;gap:24px}
 .app-shell .welcome-header strong{font-size:21px;letter-spacing:-.03em}
-.app-shell .welcome-header>div{display:flex;align-items:center;gap:8px;color:#bcbcbc;font-size:13px}
+.app-shell .welcome-header>div{display:flex;align-items:center;gap:8px;color:#5f635d;font-size:13px}
 .app-shell .welcome-header #welcome-name{margin-right:8px}
-.app-shell .welcome-header button{width:40px;height:40px;min-height:40px;border:1px solid #4b4b4b;border-radius:8px;background:#242424;color:#fff;display:grid;place-items:center;cursor:pointer}
+.app-shell .welcome-header button{width:40px;height:40px;min-height:40px;border:1px solid #d7d7cd;border-radius:8px;background:#fff;color:#252c29;display:grid;place-items:center;cursor:pointer}
 .app-shell .welcome-header button:hover{border-color:var(--tl-gold);color:var(--tl-gold)}
 .app-shell .welcome-header button .ui-icon{width:19px;height:19px}
 .app-shell .topbar .workspace-name:has(#project-switcher:not([hidden])){position:relative;width:min(280px,45vw);max-width:280px;min-width:0;flex:0 1 280px;padding:0}
@@ -505,24 +505,24 @@
 @media(max-width:560px){.app-shell .topbar .workspace-name:has(#project-switcher:not([hidden])){width:min(200px,48vw);flex:1 1 auto}}
 #project-dialog .required-mark{color:currentColor;font-weight:700}
 [data-theme="dark"] #project-dialog .required-mark{color:#fff!important}
-.app-shell .welcome-content{width:min(calc(100% - var(--welcome-gutter)),var(--welcome-content-width));margin:clamp(64px,10vh,112px) auto 0}
-.app-shell .welcome-content h1{color:#fff;font-size:clamp(38px,5vw,64px);line-height:1.06;letter-spacing:-.055em;margin:0 0 16px}
-.app-shell .welcome-intro{color:#c8c8c8;font-size:17px;line-height:1.5;margin:0}
+.app-shell .welcome-content{width:min(calc(100% - var(--welcome-gutter)),var(--welcome-content-width));margin:clamp(44px,7vh,84px) auto 0}
+.app-shell .welcome-content h1{color:#252c29;font-size:clamp(38px,5vw,64px);line-height:1.06;letter-spacing:-.055em;margin:0 0 16px}
+.app-shell .welcome-intro{color:#535950;font-size:17px;line-height:1.5;margin:0}
 .app-shell .welcome-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:40px}
-.app-shell .welcome-card{border:1px solid #4b4b4b;border-radius:14px;background:#242424;min-height:288px;padding:28px;display:flex;flex-direction:column;align-items:flex-start}
-.app-shell .welcome-create{border-color:#777}
-.app-shell .welcome-card-icon{width:38px;height:38px;border-radius:9px;background:#383838;color:var(--tl-gold);display:grid;place-items:center;margin-bottom:24px}
+.app-shell .welcome-card{border:1px solid #deded8;border-radius:14px;background:#fff;min-height:244px;padding:24px;display:flex;flex-direction:column;align-items:flex-start}
+.app-shell .welcome-create{border-color:#cab889}
+.app-shell .welcome-card-icon{width:38px;height:38px;border-radius:9px;background:#f6eed9;color:#755716;display:grid;place-items:center;margin-bottom:16px}
 .app-shell .welcome-card-icon .ui-icon{width:20px;height:20px}
-.app-shell .welcome-card h2{color:#fff;font-size:24px;letter-spacing:-.035em;margin:0 0 8px}
-.app-shell .welcome-card p{color:#c3c3c3;margin:0 0 28px;font-size:14px}
+.app-shell .welcome-card h2{color:#252c29;font-size:24px;letter-spacing:-.035em;margin:0 0 8px}
+.app-shell .welcome-card p{color:#535950;margin:0 0 28px;font-size:14px}
 .app-shell .welcome-card .primary-button{margin-top:auto;background:var(--tl-gold);color:#111;border-radius:8px;min-height:44px}
 .app-shell .welcome-card .primary-button:hover{background:#c7e500;color:#111}
 .app-shell .welcome-card form{width:100%;margin-top:auto;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:end}
-.app-shell .welcome-card label{grid-column:1/-1;font-size:12px;color:#ddd}
-.app-shell .welcome-card input{min-width:0;min-height:44px;width:100%;border:1px solid #737373;border-radius:8px;background:#171717;color:#fff;padding:0 12px;font:inherit}
-.app-shell .welcome-card input::placeholder{color:#aaa}
+.app-shell .welcome-card label{grid-column:1/-1;font-size:12px;color:#535950}
+.app-shell .welcome-card input{min-width:0;min-height:44px;width:100%;border:1px solid #cbcdc6;border-radius:8px;background:#fff;color:#252c29;padding:0 12px;font:inherit}
+.app-shell .welcome-card input::placeholder{color:#646860}
 .app-shell .welcome-card .secondary-button{min-height:44px;background:#fff;color:#111;border-radius:8px;width:max-content;margin:0}
-@media(max-width:700px){.app-shell .welcome-screen{--welcome-gutter:0px;padding:0 20px 44px}.app-shell .welcome-header{min-height:64px}.app-shell .welcome-content{margin-top:52px}.app-shell .welcome-actions{grid-template-columns:1fr;margin-top:28px}.app-shell .welcome-card{min-height:240px;padding:24px}.app-shell .welcome-intro{font-size:15px}}
+@media(max-width:700px){.app-shell .welcome-screen{--welcome-gutter:0px;padding:0 20px 44px}.app-shell .welcome-header{min-height:64px}.app-shell .welcome-content{margin-top:36px}.app-shell .welcome-actions{grid-template-columns:1fr;margin-top:28px}.app-shell .welcome-card{min-height:206px;padding:20px}.app-shell .welcome-intro{font-size:15px}}
 @media(max-width:360px){.app-shell .welcome-card form{grid-template-columns:1fr}.app-shell .welcome-card label{grid-column:1}}
 .project-search-trigger{width:36px;height:36px;flex-basis:36px}
 .workflow-dialog{width:min(560px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto}

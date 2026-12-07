@@ -2360,24 +2360,25 @@ $('#sidebar-collapse').addEventListener('click', () => setSidebarCollapsed(!$('#
 $('#welcome-signout').addEventListener('click', signOut);
 const tourByRole = {
   owner:[
-    {view:'project', target:'#project-next-action, .project-next-step', title:'Start with a project', copy:'Keep the assignment, teammates and deadline together.'},
-    {view:'brief', target:'#brief-input, #extract-requirements, #brief-edit-label', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.'},
-    {view:'brief', target:'[data-requirement-task], #suggest-sections, #open-requirement-row', title:'Give each task an owner', copy:'Assign confirmed requirements here. The team follows the assigned work in Team progress.'},
-    {view:'tasks', target:'#task-week-heading, #team-task-back', title:'Share a task update', copy:'Open a task from the calendar or list, then select Add update. Paste a link, upload a file, or write a note. Saving starts the AI review automatically.'},
-    {view:'check', target:'#run-check', title:'Check before submitting', copy:'Save the report you plan to submit, then check it for gaps. Submit in your course portal.'},
+    {view:'project', target:'#project-next-action, .project-next-step h2', title:'Start with a project', copy:'Keep the assignment, teammates and deadline together.'},
+    {view:'brief', pane:'original', target:'#brief-dropzone button, #brief-input-mode, #brief-edit-label, #brief-page-title', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.'},
+    {view:'brief', pane:'requirements', target:'[data-requirement-task]:not([disabled]), #suggest-sections:not([disabled]), #extract-requirements:not([disabled]), #brief-page-title', title:'Give each task an owner', copy:'Confirm the requirements, then give each task an owner and due date.'},
+    {view:'tasks', target:'#team-task-back, #task-week-heading', title:'Share a task update', copy:'Open a task from the calendar or list, then select Add update. Saving starts the AI review automatically.'},
+    {view:'check', target:'#run-check:not([disabled]), #final-upload-link, #final-check-title', title:'Check before submitting', copy:'Save your report, then check for gaps against the confirmed requirements.'},
   ],
   member:[
-    {view:'people',target:'.people-page-head',title:'Meet your team',copy:'See who is in the project and message a teammate.'},
-    {view:'tasks',target:'#task-week-heading, #team-task-back',title:'Find and update your tasks',copy:'Open your task from the calendar or list, then select Add update. Saving starts the AI review automatically. Set the status to Submitted when your part is ready.'},
-    {view:'brief',target:'#brief-page-title',title:'Check the assignment requirements',copy:'Open the original instructions when you need more context.'},
+    {view:'people',target:'.people-page-head h1, .people-page-head h2',title:'Meet your team',copy:'See who is in the project and message a teammate.'},
+    {view:'tasks',target:'#team-task-back, #task-week-heading',title:'Find and update your tasks',copy:'Open your task from the calendar or list, then select Add update. Saving starts the AI review automatically.'},
+    {view:'brief',pane:'requirements',target:'#brief-page-title',title:'Check the assignment requirements',copy:'Open the original instructions when you need more context.'},
   ],
   teacher:[
     {view:'teacher',target:'#teacher-project-title',title:'Open the shared project',copy:'This read-only view shows what the team chooses to share.'},
-    {view:'teacher',target:'#teacher-tasks',title:'Review shared progress',copy:'See the published task updates, without opening private team discussions.'},
-    {view:'teacher',target:'#teacher-links',title:'Open shared materials',copy:'Use the published links to inspect the work the team has made available.'},
+    {view:'teacher',target:'.teacher-section:has(#teacher-tasks) h2',title:'Review shared progress',copy:'See the published task updates, without opening private team discussions.'},
+    {view:'teacher',target:'.teacher-section:has(#teacher-links) h2',title:'Open shared materials',copy:'Use the published links to inspect the work the team has made available.'},
   ],
 };
 const tourDialog = $('#threadline-tour');
+const tourSpot = tourDialog.querySelector('.tour-spotlight');
 let tourRole = 'owner', tourStep = 0, tourAfterCreate = false, tourPaused = null;
 const tourSeenKey = role => 'threadline-tour-v2-' + user?.id + '-' + role;
 const tourSteps = () => tourByRole[tourRole] || tourByRole.owner;
@@ -2386,59 +2387,79 @@ function clearTourPause() {
   tourPaused = null;
   $('#tour-resume').hidden = true;
 }
-function placeTourSpotlight(scroll = false, alignment = 'center') {
+function visibleTourTarget() {
+  const selectors = !projects.length && tourStep === 0 ? '#welcome-create' : tourSteps()[tourStep].target;
+  for (const selector of selectors.split(',')) {
+    for (const el of document.querySelectorAll(selector.trim())) {
+      if (el.getClientRects().length && getComputedStyle(el).visibility === 'visible') return el;
+    }
+  }
+  return null;
+}
+function tourPanelPosition(rect, width, height, vw, vh) {
+  const pad = 12, gap = 12;
+  const clamp = (start, extent, screen) => Math.max(pad, Math.min(start, screen - extent - pad));
+  const x = clamp(rect.left, width, vw), y = clamp(rect.top, height, vh);
+  if (rect.bottom + gap + height <= vh - pad) return [x, rect.bottom + gap];
+  if (rect.top - gap - height >= pad) return [x, rect.top - gap - height];
+  if (rect.right + gap + width <= vw - pad) return [rect.right + gap, y];
+  if (rect.left - gap - width >= pad) return [rect.left - gap - width, y];
+  return null;
+}
+function placeTourSpotlight(scroll = false) {
   if (!tourDialog.open) return;
-  const target = !projects.length && tourStep === 0 ? $('#welcome-create') :
-    tourSteps()[tourStep].target.split(',').flatMap(selector => [...document.querySelectorAll(selector.trim())])
-      .find(el => el.checkVisibility ? el.checkVisibility({visibilityProperty:true}) : el.getClientRects().length);
-  const spot = $('.tour-spotlight');
-  spot.hidden = true;
-  tourDialog.classList.remove('has-spotlight');
-  if (!target?.getClientRects().length) return;
-  if (scroll) target.scrollIntoView({block:alignment,behavior:'instant'});
-  const box = target.getBoundingClientRect();
+  const target = visibleTourTarget();
   const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-  const width = Math.min(365, vw - 24), gap = 14;
-  const height = tourDialog.getBoundingClientRect().height;
-  if (box.bottom < 18 || box.top >= vh-18 || !height || width < 240) return;
-  const x = Math.max(6, box.left - 7), y = Math.max(6, box.top - 7);
-  const right = Math.min(vw - 6, box.right + 7), bottom = Math.min(vh - 6, box.bottom + 7);
-  if (right <= x || bottom <= y) return;
-  const clamp = (value, max) => Math.max(12, Math.min(value, max - 12));
-  let panelX = clamp(x, vw - width), panelY;
-  if (bottom + gap + height <= vh - 12) panelY = bottom + gap;
-  else if (y - gap - height >= 12) panelY = y - gap - height;
-  else if (right + gap + width <= vw - 12) {
-    panelX = right + gap;
-    panelY = clamp(y, vh - height);
-  } else if (x - gap - width >= 12) {
-    panelX = x - gap - width;
-    panelY = clamp(y, vh - height);
-  } else {
-    if (scroll && alignment === 'center') placeTourSpotlight(true,'start');
-    else if (scroll && alignment === 'start') placeTourSpotlight(true,'end');
+  // The docked and anchored cards share a width so text never reflows mid-placement.
+  const {width, height} = tourDialog.getBoundingClientRect();
+  let spotBox, panel;
+  if (target && width && height) {
+    for (const alignment of scroll ? ['center','start','end'] : [null]) {
+      if (alignment) target.scrollIntoView({block:alignment,inline:'nearest',behavior:'instant'});
+      const box = target.getBoundingClientRect();
+      if (box.bottom <= 12 || box.top >= vh-12 || box.right <= 12 || box.left >= vw-12) continue;
+      const left = Math.max(6,box.left - 6), top = Math.max(6,box.top - 6);
+      const right = Math.min(vw-6,box.right + 6), bottom = Math.min(vh-6,box.bottom + 6);
+      if (right <= left || bottom <= top) continue;
+      const candidate = {left,top,right,bottom};
+      panel = tourPanelPosition(candidate,width,height,vw,vh);
+      if (panel) { spotBox = candidate; break; }
+    }
+  }
+  if (!panel || !spotBox) {
+    tourDialog.classList.remove('has-spotlight');
+    tourSpot.hidden = true;
     return;
   }
-  Object.assign(spot.style, {left:x+'px',top:y+'px',width:(right-x)+'px',height:(bottom-y)+'px'});
-  tourDialog.style.setProperty('--tour-x',panelX+'px');
-  tourDialog.style.setProperty('--tour-y',panelY+'px');
+  const {left,top,right,bottom} = spotBox;
+  Object.assign(tourSpot.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px'});
+  tourDialog.style.setProperty('--tour-x',panel[0]+'px');
+  tourDialog.style.setProperty('--tour-y',panel[1]+'px');
   tourDialog.classList.add('has-spotlight');
-  spot.hidden = false;
+  tourSpot.hidden = false;
 }
-let tourLayoutFrame = 0;
+let tourLayoutFrame = 0, tourScrollRequested = false;
 function queueTourLayout(scroll = false) {
   if (!tourDialog.open) return;
-  if (tourLayoutFrame) cancelAnimationFrame(tourLayoutFrame);
+  tourScrollRequested ||= scroll;
+  if (tourLayoutFrame) return;
   tourLayoutFrame = requestAnimationFrame(() => {
     tourLayoutFrame = 0;
-    placeTourSpotlight(scroll);
+    const shouldScroll = tourScrollRequested;
+    tourScrollRequested = false;
+    placeTourSpotlight(shouldScroll);
   });
 }
-window.addEventListener('resize', () => queueTourLayout());
-window.addEventListener('scroll', () => queueTourLayout(), {capture:true, passive:true});
+window.addEventListener('resize', () => queueTourLayout(true));
+window.addEventListener('scroll', () => queueTourLayout(), {capture:true,passive:true});
+document.addEventListener('animationend', event => {
+  if (event.target.matches?.('.view.active')) queueTourLayout();
+});
+new ResizeObserver(() => queueTourLayout()).observe(tourDialog);
 tourDialog.addEventListener('close', () => {
   if (tourLayoutFrame) cancelAnimationFrame(tourLayoutFrame);
   tourLayoutFrame = 0;
+  tourScrollRequested = false;
 });
 function renderTour() {
   const steps = tourSteps(), step = steps[tourStep];
@@ -2449,19 +2470,26 @@ function renderTour() {
   const canCreate = !projects.length && tourStep === 0;
   const open = $('#tour-open');
   open.hidden = !canCreate && !tourCanNavigate();
-  open.textContent = canCreate ? 'Create a project now' : 'Pause to try';
+  open.textContent = canCreate ? 'Create a project now' : 'Try this step';
   $('#tour-back').hidden = tourStep === 0;
   $('#tour-next').hidden = canCreate;
   $('#tour-next').textContent = tourStep === steps.length - 1 ? 'Done' : 'Next';
+}
+function navigateTourStep() {
+  const step = tourSteps()[tourStep];
+  if (tourCanNavigate()) {
+    navigate(step.view);
+    if (step.pane) setBriefPane(step.pane);
+  } else if (!projects.length) navigate('overview');
+  // Override navigate()'s smooth scroll while the guide is positioning its target.
+  window.scrollTo({top:0,behavior:'instant'});
 }
 function openTour(step = 0) {
   if (!user || tourDialog.open || $('#app-shell').hidden) return;
   clearTourPause();
   tourRole = current?.role || 'owner';
-  const steps = tourSteps();
-  tourStep = Math.min(step, steps.length - 1);
-  if (current) navigate(steps[tourStep].view);
-  else if (!projects.length) navigate('overview');
+  tourStep = Math.min(step, tourSteps().length - 1);
+  navigateTourStep();
   renderTour();
   tourDialog.showModal();
   queueTourLayout(true);
@@ -2481,7 +2509,7 @@ function maybeOpenTour(joined = false) {
 }
 function moveTour(step) {
   tourStep = step;
-  if (tourCanNavigate()) navigate(tourSteps()[step].view);
+  navigateTourStep();
   renderTour();
   queueTourLayout(true);
   $('#tour-title').focus({preventScroll:true});
