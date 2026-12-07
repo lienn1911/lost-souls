@@ -382,6 +382,36 @@ class ApiFlow(unittest.TestCase):
         self.assertEqual(self.client.get(path + f"/sources/{source_id}/file").content, b"synthetic-file")
         self.assertEqual(self.client.post(path + f"/requirements/suggest?source_id={source_id}").status_code, 409)
 
+    def test_linked_report_progress_uses_verified_quotes_without_updating_task_status(self):
+        from google_docs_source import GoogleDocSnapshot
+        project = self.client.post("/api/projects", json={"name": "Linked report"}).json()["id"]
+        path = f"/api/projects/{project}"
+        created = self.client.post(path + "/tasks", json={"title": "Explain how survey data was gathered."})
+        created.raise_for_status()
+        task = created.json()["id"]
+        url = path + "/google-docs/progress"
+        phrase = "We surveyed thirty students using a structured questionnaire."
+        fixture = GoogleDocSnapshot(phrase, "partial", "Shared report")
+        link = "https://docs.google.com/document/d/AAAAAAAAAAAAAAAAAAAA/edit"
+        with patch.object(server, "fetch_shared_google_doc", return_value=fixture):
+            imported = self.client.post(path + "/google-docs/import-link", json={"url": link,
+                                        "expected_source_id": 0, "consent": True, "track_progress": True})
+            imported.raise_for_status()
+            self.assertEqual(self.other.post(url).status_code, 403)
+            with patch.object(server, "ilmu", return_value={"items": [{"task_id": task, "quote": "This text is not in the report."},
+                             {"task_id": task, "quote": phrase}, {"task_id": 999999, "quote": phrase}]}) as model:
+                self.client.post(url).raise_for_status()
+                self.assertEqual(self.client.post(url).json()["status"], "recent")
+                model.assert_awaited_once()
+            current = self.client.get(path).json()
+            self.assertEqual(current["report_tracking"]["items"], [{"task_id": task, "quote": phrase}])
+            self.assertNotIn("doc_id", current["report_tracking"])
+            self.assertEqual(current["tasks"][0]["status"], "Not started")
+            self.assertEqual(len(current["sources"]), 1)
+            self.client.delete(url).raise_for_status()
+            self.assertNotIn("report_tracking", self.client.get(path).json())
+            self.assertEqual(self.client.post(url).status_code, 404)
+
     def test_bulk_requirement_confirmation_leaves_text_and_rejects_invalid_batch(self):
         project_id = self.client.post("/api/projects", json={"name": "Checklist review"}).json()["id"]
         path = f"/api/projects/{project_id}"
