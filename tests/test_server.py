@@ -471,7 +471,7 @@ class ApiFlow(unittest.TestCase):
         url = path + "/google-docs/progress"
         phrase = "We surveyed thirty students using a structured questionnaire."
         fixture = GoogleDocSnapshot(phrase, "partial", "Shared report")
-        link = "https://docs.google.com/document/d/AAAAAAAAAAAAAAAAAAAA/edit"
+        link = "https://docs.google.com/document/d/AAAAAAAAAAAAAAAAAAAA/edit?resourcekey=0-test-sharing"
         with patch.object(server, "fetch_shared_google_doc", return_value=fixture):
             imported = self.client.post(path + "/google-docs/import-link", json={"url": link,
                                         "expected_source_id": 0, "consent": True, "track_progress": True})
@@ -494,6 +494,17 @@ class ApiFlow(unittest.TestCase):
             self.assertEqual(current["report_tracking"]["items"], [{"task_id": task, "percent": 60,
                 "quote": phrase, "next_step": "Add the response rate."}])
             self.assertNotIn("doc_id", current["report_tracking"])
+            self.assertEqual(current["report_tracking"]["title"], "Shared report")
+            self.assertEqual(current["report_tracking"]["source_id"], imported.json()["id"])
+            self.assertEqual(current["report_tracking"]["original_url"], link)
+            compact = self.client.get(path, params={"compact": "true"}).json()
+            self.assertEqual(compact["report_tracking"], current["report_tracking"])
+            self.member.post("/api/join/" + current["invite_code"]).raise_for_status()
+            teammate_tracking = self.member.get(path).json()["report_tracking"]
+            self.assertEqual(teammate_tracking["source_id"], imported.json()["id"])
+            self.assertNotIn("original_url", teammate_tracking)
+            self.assertNotIn("resource_key", teammate_tracking)
+
             self.assertEqual(current["tasks"][0]["status"], "Not started")
             self.assertEqual(len(current["sources"]), 1)
             self.client.delete(url).raise_for_status()

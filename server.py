@@ -1291,10 +1291,20 @@ def get_project(project_id: int, threadline_session: str | None = Cookie(None), 
             p["google_docs_picker"] = google_picker_settings()
         shared = db.execute("SELECT shared_at FROM teacher_shares WHERE project_id=?", (project_id,)).fetchone()
         p["teacher_shared_at"] = shared["shared_at"] if shared else None
-        tracking = db.execute("SELECT requested_at,checked_at,result_json,status FROM report_tracking WHERE project_id=?", (project_id,)).fetchone()
+        tracking = db.execute("SELECT doc_id,resource_key,requested_at,checked_at,result_json,status FROM report_tracking WHERE project_id=?", (project_id,)).fetchone()
         if tracking:
+            linked_source = db.execute(
+                "SELECT id,filename FROM sources WHERE project_id=? AND kind='report' AND picker_doc_id=? ORDER BY id DESC LIMIT 1",
+                (project_id, tracking["doc_id"])).fetchone()
             p["report_tracking"] = {"requested_at": tracking["requested_at"], "checked_at": tracking["checked_at"],
-                                    "status": tracking["status"], "items": json.loads(tracking["result_json"])}
+                                    "status": tracking["status"], "items": json.loads(tracking["result_json"]),
+                                    "source_id": linked_source["id"] if linked_source else None,
+                                    "title": linked_source["filename"] if linked_source else ""}
+            # Existing project membership does not by itself grant the original Google share URL.
+            if role == "owner" and re.fullmatch(r"[A-Za-z0-9_-]{15,160}", tracking["doc_id"]):
+                p["report_tracking"]["original_url"] = (
+                    f"https://docs.google.com/document/d/{tracking['doc_id']}/edit"
+                    + ("?" + urlencode({"resourcekey": tracking["resource_key"]}) if tracking["resource_key"] else ""))
 
         p["hand_ins"] = [row_dict(r) for r in db.execute("SELECT id,report_id,edition_id,submitted_by,submitted_where,submitted_at,receipt_ref,recorded_at FROM hand_ins WHERE project_id=? ORDER BY id DESC", (project_id,))]
         p["editions"] = [{"id": r["id"], "report_id": r["report_id"], "created_at": r["created_at"], "manifest": json.loads(r["manifest_json"])} for r in db.execute("SELECT id,report_id,created_at,manifest_json FROM editions WHERE project_id=? ORDER BY id DESC", (project_id,))]

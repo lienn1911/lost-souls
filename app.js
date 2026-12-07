@@ -312,6 +312,9 @@ async function renderDirectInbox() {
     panel.textContent = 'Private messages could not load. Reopen Messages to retry.';
   }
 }
+function initialsOf(name) {
+  return (name || '?').trim().split(/\s+/).filter(Boolean).slice(0,2).map(part => [...part][0]).join('').toUpperCase() || '?';
+}
 function paintDirectMessages(thread, earlier = false) {
   const history = $('#direct-history'), log = $('#direct-log');
   const pastHeight = history.scrollHeight;
@@ -319,7 +322,7 @@ function paintDirectMessages(thread, earlier = false) {
   const earlierButton = $('#direct-older');
   earlierButton.hidden = !thread.hasOlder;
   if (!thread.rows.length) {
-    log.innerHTML = '<li class="direct-empty">No messages yet.</li>';
+    log.innerHTML = '<li class="direct-empty">No messages yet. Start the conversation below.</li>';
     return;
   }
   log.innerHTML = thread.rows.map(message => {
@@ -365,10 +368,11 @@ function openDirectMessages(peerId) {
   directThread = {name:peer.name,path:`/projects/${currentId}/direct-messages/${peerId}`,rows:[],hasOlder:false};
   const thread = directThread;
   $('#direct-title').textContent = peer.name;
+  $('#direct-avatar').textContent = initialsOf(peer.name);
   $('#direct-status').textContent = 'Loading messages...';
   $('#direct-content').value = '';
   $('#direct-content').disabled = !!current.archived_at;
-  $('#direct-send').disabled = !!current.archived_at;
+  $('#direct-send').disabled = true;
   $('#direct-older').hidden = true;
   $('#direct-log').replaceChildren();
   dialog.showModal();
@@ -382,6 +386,11 @@ $('#direct-dialog').addEventListener('close', () => {
   $('#direct-content').value = '';
 });
 $('#direct-older').addEventListener('click', () => { if (directThread?.rows.length) void refreshDirectMessages(directThread,true); });
+function updateDirectComposer() {
+  const input = $('#direct-content');
+  $('#direct-send').disabled = !directThread || input.disabled || input.readOnly || !input.value.trim();
+}
+$('#direct-content').addEventListener('input', updateDirectComposer);
 $('#direct-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const thread = directThread, input = $('#direct-content'), send = $('#direct-send');
@@ -397,13 +406,13 @@ $('#direct-form').addEventListener('submit', async (event) => {
     thread.rows.sort((a,b) => a.id-b.id);
     paintDirectMessages(thread);
     $('#direct-history').scrollTop = $('#direct-history').scrollHeight;
-    $('#direct-status').textContent = 'Sent';
+    $('#direct-status').textContent = '';
   } catch (error) {
     if (thread === directThread) $('#direct-status').textContent = error.message;
   } finally {
     if (thread === directThread) {
-      send.disabled = input.disabled;
       input.readOnly = false;
+      updateDirectComposer();
     }
   }
 });
@@ -656,12 +665,12 @@ function renderProjectPeople() {
   $('#project-people-list').innerHTML = list.map((m) => {
     const id = Number(m.id), self = id === Number(user?.id);
     const name = escapeHtml(m.name || 'Unnamed member');
-    const initial = escapeHtml((m.name || '?').trim().slice(0,1).toUpperCase());
+    const initial = escapeHtml(initialsOf(m.name));
     const message = canEdit() && !self && m.role !== 'teacher'
       ? '<button type="button" class="secondary-button project-person-message" data-direct-peer="' + id + '" aria-label="Message ' + name + '" title="Message ' + name + '"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"/><path d="M8 9.5h8m-8 3h5"/></svg></button>' : '';
     const actions = canManage && !self && m.role !== 'owner'
       ? '<details class="people-row-menu"><summary aria-label="Manage ' + name + '">⋯</summary><button type="button" data-remove-member="' + id + '">Remove access</button></details>' : '';
-    return '<li><div class="people-row-person"><span class="project-person-avatar" aria-hidden="true">' + initial + '</span><div class="project-person-identity"><strong>' + name + '</strong>' +
+    return '<li><div class="people-row-person"><span class="project-person-avatar" data-avatar-tone="' + (id % 4) + '" aria-hidden="true">' + initial + '</span><div class="project-person-identity"><strong>' + name + '</strong>' +
       (self ? '<span class="project-person-self">You</span>' : '') +
       '<span class="project-person-role' + (m.role === 'member' ? ' sr-only' : '') + '">' + labels[m.role] + '</span></div></div><div class="people-row-actions">' + message + actions + '</div></li>';
   }).join('');
@@ -1283,16 +1292,7 @@ function renderTaskWeek(tasks) {
   if (taskWeekProject !== currentId) { taskWeekProject = currentId; taskWeekOffset = 0; taskTimelineOffset = 0; teamView = 'month'; teamCalendarScale = 'month'; }
   const reference = new Date(today + 'T12:00:00');
   const reviews = recentTaskReviews();
-  const possibleGap = tasks.find(task => reviews.get(task.id)?.label === 'AI: possible gap');
-  const gap = $('#team-ai-gap');
-  gap.hidden = !possibleGap;
-  if (possibleGap) {
-    gap.dataset.teamWorkTask = String(possibleGap.id);
-    gap.textContent = 'Possible gap found by AI · ' + possibleGap.title;
-  } else {
-    delete gap.dataset.teamWorkTask;
-    gap.textContent = '';
-  }
+  renderTeamAiLine(tasks,reviews);
 
   for (const button of document.querySelectorAll('[data-team-view]')) button.setAttribute('aria-pressed',String((teamView === 'list' ? 'list' : 'calendar') === button.dataset.teamView));
   for (const button of document.querySelectorAll('[data-team-scale]')) button.setAttribute('aria-pressed', String(teamCalendarScale === button.dataset.teamScale));
@@ -1378,8 +1378,9 @@ function openTeamTask(id) {
   showTeamTaskScreen(teamView !== 'month' ? `.team-work-row[data-team-work-task="${task.id}"]` : task.due ? `[data-task-calendar-date="${task.due}"]` : '#task-unscheduled');
   const card = document.getElementById(`task-${id}`);
   if (!card) return;
-  card.tabIndex = -1;
-  card.focus({preventScroll:true});
+  const heading = card.querySelector("h3");
+  heading.tabIndex = -1;
+  heading.focus({preventScroll:true});
   card.scrollIntoView({block:'center',behavior:'smooth'});
 }
 const taskUpdateDrafts = new Map();
@@ -1509,6 +1510,7 @@ function renderTasks() {
     const lastUpdate = workText.split(/\n\n/).pop() || '';
     const hasWork = Boolean(workText || t.attachments?.length);
     const checkLabels = {evidence_found:'Evidence found',possible_gap:'Possible gap',unable_to_determine:'Could not verify'};
+    const reviewSummary = renderTaskAi(t,taskCheck,taskItems,hasWork);
     const checkRows = items => items.map(item => `<p><b>${escapeHtml(checkLabels[item.status] || 'Needs review')}</b> · ${escapeHtml(item.question || item.reason || '')}</p>`).join('');
     const canSubmit = t.owner_id === user?.id && hasWork;
     const options = ['Not started','In progress','Blocked',...(t.status === 'Submitted' || canSubmit ? ['Submitted'] : [])];
@@ -1516,13 +1518,12 @@ function renderTasks() {
       <div class="task-card-top"><div><h3>${escapeHtml(t.title)}</h3>${linked.some(requirement => requirement.text !== t.title) ? `<small>${escapeHtml(linked[0].text.slice(0,130))}${linked[0].text.length > 130 ? '…' : ''}</small>` : ''}</div></div>
       <div class="task-card-body"><span class="due-pill">${escapeHtml(taskCalendarDate && !selectedTeamTaskId ? t.owner_name || 'Unassigned' : t.due ? formatDate(t.due) : 'No due date')}</span>${dueLabel ? `<span class="status-pill ${dueLabel === 'Overdue' ? 'blocked' : 'unowned'}">${dueLabel}</span>` : ''}${canEdit() ? `<select data-status="${t.id}" aria-label="Task status">${options.map(status => `<option ${status === t.status ? 'selected' : ''}>${status}</option>`).join('')}</select>` : `<span class="status-pill">${escapeHtml(t.status)}</span>`}</div>
       ${current?.role !== 'teacher' ? `<div class="task-work">
-        <div class="task-visible-progress">${taskProgress(t,true)}</div>
+        ${reviewSummary}
         ${lastUpdate ? `<p class="task-last-update">${escapeHtml(lastUpdate.slice(0,160))}${lastUpdate.length > 160 ? '…' : ''}</p>` : ''}
         ${t.attachments?.length ? `<div class="task-work-files">${(t.attachments || []).map((attachment) => `<div class="resource-item"><a href="/api/projects/${currentId}/tasks/${t.id}/attachments/${attachment.id}/file" download>${escapeHtml(attachment.filename)}</a><small>${attachment.extraction_status === 'unavailable' ? 'Text unavailable' : attachment.extraction_status === 'partial' ? 'Text partly readable' : 'Original file'} · #${attachment.id}</small></div>`).join('')}</div>` : ''}
-        ${taskCheck?.stale ? '<p class="field-help">Work changed since the last AI review.</p>' : taskItems.length ? `<div class="task-review"><strong>AI review</strong>${checkRows(taskItems.slice(0,2))}</div>` : ''}
         <p class="field-help task-save-feedback" role="status" data-task-update-status></p><button class="subtle-button" type="button" data-task-key-settings data-go="api-settings" hidden>API key settings</button>
       </div>
-      ${canEdit() ? `<details class="task-edit-disclosure" data-task-extra="update"><summary>Add update</summary><div class="task-update"><textarea data-evidence-input="${t.id}" aria-label="Task update" placeholder="Paste a document link or write an update…">${escapeHtml(updateDraft.text || '')}</textarea><div class="task-update-actions"><input id="task-upload-${t.id}" type="file" data-evidence-file="${t.id}" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp" hidden/><button type="button" class="subtle-button task-attach-button" data-task-attach data-pick-file="task-upload-${t.id}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-file"></use></svg>Attach file</button><span data-task-file-name></span><button type="button" class="subtle-button" data-remove-task-file="${t.id}" title="Remove selected file" aria-label="Remove selected file" hidden>×</button><button type="button" class="primary-button" data-save-evidence="${t.id}" disabled>Save update</button></div></div></details>` : ''}
+      <div class="task-actions-line">${canEdit() ? `<details class="task-edit-disclosure" data-task-extra="update"><summary>Add update</summary><div class="task-update"><textarea data-evidence-input="${t.id}" aria-label="Task update" placeholder="Paste a document link or write an update…">${escapeHtml(updateDraft.text || '')}</textarea><div class="task-update-actions"><input id="task-upload-${t.id}" type="file" data-evidence-file="${t.id}" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp" hidden/><button type="button" class="subtle-button task-attach-button" data-task-attach data-pick-file="task-upload-${t.id}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-file"></use></svg>Attach file</button><span data-task-file-name></span><button type="button" class="subtle-button" data-remove-task-file="${t.id}" title="Remove selected file" aria-label="Remove selected file" hidden>×</button><button type="button" class="primary-button" data-save-evidence="${t.id}" disabled>Save update</button></div></div></details>` : ''}
       ${canEdit() ? `<details class="task-more" data-task-extra="edit"><summary>Edit task</summary>
         <div class="task-more-settings"><label>Owner <select data-task-owner="${t.id}" aria-label="Task owner"><option value="">Unassigned</option>${(current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}" ${m.id === t.owner_id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select></label><label class="task-date-edit">Due date <input type="date" required data-task-due="${t.id}" value="${escapeHtml(t.due || '')}"></label></div>
         ${t.status === 'Submitted' ? `<label class="check-label"><input type="checkbox" data-merged="${t.id}" ${t.merged_to_report ? 'checked' : ''}/> Merged into the current main report</label>` : ''}
@@ -1532,12 +1533,12 @@ function renderTasks() {
       </details>` : ''}
       ${hasWork || taskItems.length > 2 || taskEstimate(t) !== null ? `<details class="task-more" data-task-extra="evidence"><summary>Work and AI evidence</summary>
         ${workText ? `<p class="evidence-text">${linkifyText(workText)}</p>` : ''}
-        ${!taskCheck?.stale ? checkRows(taskItems.slice(2)) + taskItems.map(renderEvidenceCitation).join('') : ''}
-        ${renderTeamTaskEvidence(t.id)}
+        ${!taskCheck?.stale ? checkRows(taskItems) + taskItems.map(renderEvidenceCitation).join('') : ''}
+        ${taskEstimate(t) !== null && reportEstimateItem(t.id)?.quote ? '<blockquote class="evidence-quote">' + escapeHtml(reportEstimateItem(t.id).quote) + '</blockquote>' : ''}
       </details>` : ''}
       ${canEdit() || comments.length || issues.length ? `<details class="task-more task-discussion" data-task-extra="discussion"><summary>Discussion${comments.length + issues.length ? ` (${comments.length + issues.length})` : ''}</summary>
         <div class="comment-list">${comments.map((c) => `<p><strong>${escapeHtml(c.author)}</strong>${c.attachment_id ? ` <small>${escapeHtml(c.attachment_name)} · #${c.attachment_id}</small>` : ''} ${escapeHtml(c.content)}</p>`).join('')}</div>${canEdit() ? `${attachmentOptions ? `<label class="field-label">Discussion relates to<select data-discussion-attachment="${t.id}"><option value="">Whole task</option>${attachmentOptions}</select></label>` : ''}<div class="add-line"><input data-comment-input="${t.id}" placeholder="Add a comment"/><button data-add-comment="${t.id}" aria-label="Add comment">Post</button></div>` : ''}<div class="comment-list">${issues.map((i) => `<p><strong>${escapeHtml(i.author)} · ${i.resolved ? 'Resolved' : 'Open issue'}</strong>${i.attachment_id ? ` <small>${escapeHtml(i.attachment_name)} · #${i.attachment_id}</small>` : ''} ${escapeHtml(i.content)} ${canEdit() ? `<button class="subtle-button" data-resolve-issue="${i.id}" data-resolved="${i.resolved ? 0 : 1}">${i.resolved ? 'Reopen' : 'Resolve'}</button>` : ''}</p>`).join('')}</div>
-      </details>` : ''}` : ''}
+      </details>` : ''}</div>` : ''}
     </article>`;
   }).join('') : detailOpen && !projectDeadline ? `<div class="empty-state"><p>${query ? 'No tasks match your search.' : 'No tasks to show.'}</p></div>` : '');
   for (const [id,key] of openExtras) {
@@ -1595,17 +1596,67 @@ function setReportImportStage(projectId, percent, label) {
   else if (reportImportStage?.projectId === projectId) reportImportStage = null;
   renderTeamReportProgress();
 }
-function renderTeamTaskEvidence(taskId) {
+function reportEstimateItem(taskId) {
   const tracking = current?.report_tracking;
-  if (!['checked','partial'].includes(tracking?.status)) return '';
+  if (!['checked','partial'].includes(tracking?.status)) return null;
   const item = tracking.items?.find(match => match.task_id === taskId);
-  if (!Number.isInteger(item?.percent)) return '';
-  const nextStep = item.next_step ? '<p><strong>Next:</strong> ' + escapeHtml(item.next_step) + '</p>' : '';
-  const quote = item.quote ? '<blockquote class="evidence-quote">' + escapeHtml(item.quote) + '</blockquote>' : '';
-  return nextStep || quote ? '<div class="team-task-estimate">' + nextStep + quote + '</div>' : '';
+  return Number.isInteger(item?.percent) && item.percent >= 0 && item.percent <= 100 ? item : null;
+}
+function renderTeamAiLine(tasks, reviews = recentTaskReviews()) {
+  const tracking = current?.report_tracking;
+  const gap = $('#team-ai-gap'), line = $('#team-ai-line');
+  line.hidden = !current || current.role === 'teacher';
+  const openTasks = tasks.filter(task => task.status !== 'Submitted');
+  const needsReview = openTasks.find(task => reviews.get(task.id)?.label === 'AI: possible gap');
+  const suggested = needsReview || openTasks.find(task => reportEstimateItem(task.id)?.next_step);
+  const estimates = openTasks.filter(task => taskEstimate(task) !== null).length;
+  const state = trackingBusy ? 'Checking the linked Doc…' :
+    ['unavailable','unreadable'].includes(tracking?.status) ? 'Could not read the linked Doc.' :
+    tracking?.status === 'partial' ? `Linked Doc only partly readable · ${estimates} task estimates` :
+    tracking?.checked_at ? `Linked Doc checked · ${estimates} task estimates` :
+    tracking ? 'Linked Doc connected. Waiting for the first check.' :
+    'Saved task updates are checked automatically.';
+  gap.hidden = !suggested;
+  if (suggested) gap.dataset.teamWorkTask = String(suggested.id);
+  else delete gap.dataset.teamWorkTask;
+  $('#team-ai-summary').textContent = suggested ? state + ' · ' + (needsReview ? 'Possible gap: ' : 'Suggested next step: ') + suggested.title : state;
+}
+function renderTaskAi(task, check, findings, hasWork) {
+  const estimate = taskEstimate(task);
+  const item = estimate !== null ? reportEstimateItem(task.id) : null;
+  const issue = findings.find(entry => entry.status === 'possible_gap');
+  const unknown = findings.find(entry => entry.status === 'unable_to_determine');
+  const found = findings.find(entry => entry.status === 'evidence_found');
+  const explanation = issue?.question || issue?.reason || unknown?.reason || unknown?.question || item?.next_step || found?.reason;
+  const headline = issue ? 'Possible gap' : unknown ? 'Could not verify this update' : item ? `Estimated ${estimate}% complete` :
+    found ? 'Evidence found' : check?.stale ? 'Review is out of date' : hasWork ? 'No AI review yet' : 'Waiting for an update';
+  const detail = explanation || (check?.stale ? 'The work changed after the last check.' : hasWork ? '' : 'AI checks your next saved update for gaps.');
+  return `<div class="task-review task-ai-inline"><span class="task-ai-wordmark"><span aria-hidden="true">✦</span> AI review</span><div><strong>${escapeHtml(headline)}</strong>${detail ? `<p>${escapeHtml(detail)}</p>` : ''}${item ? `<progress value="${estimate}" max="100" aria-label="AI estimated completion"></progress>${issue || unknown ? `<small>Report estimate: ${estimate}%</small>` : ''}` : ''}</div></div>`;
+}
+function renderTeamDocument() {
+  const tracking = current?.report_tracking;
+  const googleCopies = current?.sources?.filter(source => source.kind === 'report' && source.connected_google_doc) || [];
+  const copy = tracking ? googleCopies.find(source => source.id === tracking.source_id) : googleCopies[0];
+  const avail = canImportGoogleReport();
+  $('#team-doc-strip').hidden = !current || current.role === 'teacher' || !(tracking || copy || avail);
+  $('#team-doc-title').textContent = tracking?.title || copy?.filename || 'Google Docs';
+  $('#team-doc-status').textContent = trackingBusy ? 'Checking progress…' :
+    ['unavailable','unreadable'].includes(tracking?.status) ? 'Connected · AI could not read this Doc' :
+    tracking && !avail && current?.submission_status === 'Submitted' ? 'Tracking paused · Project submitted' :
+    tracking ? 'Connected · Auto-tracking on' : copy ? 'Saved copy · Not tracking changes' : 'Not connected';
+  const original = $('#team-doc-original');
+  const url = tracking?.original_url;
+  if (url) original.href = url;
+  else original.removeAttribute('href');
+  original.hidden = !url;
+  const savedCopy = $('#team-doc-copy');
+  savedCopy.hidden = !copy || Boolean(url);
+  if (copy) savedCopy.dataset.openSource = String(copy.id);
+  else delete savedCopy.dataset.openSource;
 }
 function renderTeamReportProgress() {
   const tracking = current?.report_tracking;
+  renderTeamAiLine(current?.tasks || []);
   const working = tracking?.items || [];
   const tasks = current?.tasks || [];
   const relevant = working.filter(item => Number.isInteger(item.percent) && tasks.some(task => task.id === item.task_id));
@@ -1616,6 +1667,7 @@ function renderTeamReportProgress() {
     $('#team-report-import-percent').textContent = stage.percent + '%';
     $('#team-report-import-meter').value = stage.percent;
   }
+  renderTeamDocument();
   const status = $('#team-report-status');
   status.textContent = trackingBusy ? 'Checking the linked document…' :
     tracking?.status === 'unavailable' || tracking?.status === 'unreadable' ? 'Could not check the linked document. Check sharing or try again.' :
@@ -1723,11 +1775,11 @@ function renderGoogleReportImport() {
   toggle.setAttribute('aria-expanded', String(expanded));
   toggle.textContent = expanded ? 'Close connection options' : current?.report_tracking ? 'Connection options' : 'Connect Google Docs';
   $('#report-google-methods').hidden = !expanded;
-  $('.team-report-connection').hidden = !(available || current?.report_tracking || latestSource('report')?.connected_google_doc);
-  const linkedReport = Boolean(current?.report_tracking || latestSource('report')?.connected_google_doc);
+  const linkedReport = Boolean(current?.report_tracking || current?.sources?.some(source => source.kind === 'report' && source.connected_google_doc));
+  $('.team-report-connection').hidden = !available;
   const reportAction = $('#team-ai-connect');
-  reportAction.hidden = !available && !linkedReport;
-  reportAction.textContent = teamReportPanelOpen ? 'Close report settings' : linkedReport ? 'Report settings' : 'Connect Google Docs for AI progress';
+  reportAction.hidden = !available;
+  reportAction.textContent = teamReportPanelOpen ? 'Close report settings' : linkedReport ? 'Manage connection' : 'Connect Google Docs';
   reportAction.setAttribute('aria-expanded',String(teamReportPanelOpen && !reportAction.hidden));
   $('#team-report-settings').hidden = !teamReportPanelOpen || reportAction.hidden;
   toggle.hidden = !available || !linkedReport;
