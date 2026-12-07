@@ -2478,14 +2478,6 @@ html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidde
 html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:is(:hover,[aria-expanded="true"]) {
   background:#dbeeff!important;
 }
-.app-shell.reference-layout #assistant-toggle .assistant-avatar {
-  position:relative; display:block; width:100%; height:100%; border-radius:inherit; overflow:hidden;
-  pointer-events:none;
-}
-.app-shell.reference-layout #assistant-toggle img {
-  position:absolute; inset-block-start:-14%; inset-inline-start:50%;
-  width:146%; max-width:none; height:auto; transform:translateX(-50%);
-}
 @media (max-width:780px) {
   html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidden]) {
     width:52px; height:52px;
@@ -2516,7 +2508,16 @@ html[data-theme="dark"] .app-shell.reference-layout .workspace-task-tabs button[
 html[data-theme="dark"] .app-shell.reference-layout .project-detail-nav button[aria-current="page"]{background:var(--tl-gold-tint)!important;color:#242424!important}
 html[data-theme="dark"] .app-shell.reference-layout #view-overview .calendar-days span.has-due{background:var(--tl-gold-tint)!important;color:#242424!important}
 html[data-theme="dark"] .app-shell.reference-layout #view-overview .calendar-days span.today{background:#242424!important;color:#fff!important}
-html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidden]){background:var(--tl-gold-tint)!important;border-color:#deded8!important}
+html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidden]){
+  background:#303b34!important;color:#fff!important;border-color:#303b34;
+  box-shadow:0 5px 14px rgb(36 43 38 / 19%);
+}
+html[data-theme="dark"] .app-shell.reference-layout #assistant-toggle:not([hidden]):is(:hover,[aria-expanded="true"]){
+  background:#1f2822!important;border-color:#1f2822;
+}
+.app-shell.reference-layout #assistant-toggle .assistant-launch-icon{display:block;width:30px;height:30px;pointer-events:none}
+.app-shell.reference-layout #assistant-toggle .assistant-launch-accent{color:var(--tl-gold)}
+
 [data-project-colour="blue"]{--project-bg:#83e9d6;--project-fg:#242424;--project-dot:#236b63}
 [data-project-colour="sage"]{--project-bg:#b2ef86;--project-fg:#242424;--project-dot:#4c702d}
 [data-project-colour="lavender"]{--project-bg:#d4b5ff;--project-fg:#242424;--project-dot:#694695}
@@ -3543,3 +3544,25 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode #view-project .
 .app-shell.reference-layout.project-mode #view-project .share-strip summary:hover{background:transparent;color:#252d29;text-decoration:underline;text-underline-offset:3px}
 .app-shell.reference-layout.project-mode #view-project .share-strip[open]{width:100%}
 .app-shell.reference-layout.project-mode #view-project .share-strip .share-actions{padding:8px 0 0}
+
+/* Add a requirement in place rather than opening a second section. */
+.app-shell #view-brief .requirement-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:none}
+.app-shell #view-brief #open-requirement-row[hidden],.app-shell #view-brief .requirement-add-row[hidden],.app-shell #view-brief #requirement-replaces-wrap[hidden]{display:none!important}
+.app-shell #view-brief #open-requirement-row{min-height:40px;padding:6px 13px}
+.app-shell #view-brief .requirement-add-row{padding:12px 0;border-block:1px solid var(--separator);margin:0 0 4px}
+.app-shell #view-brief .requirement-add-fields{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px}
+.app-shell #view-brief #new-requirement{width:100%;min-width:0;min-height:42px}
+.app-shell #view-brief .requirement-add-fields button{min-height:40px;white-space:nowrap}
+.app-shell #view-brief .requirement-row-options{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px}
+.app-shell #view-brief .requirement-row-options label{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;font-size:12px}
+.app-shell #view-brief .requirement-row-options select{min-width:0;max-width:min(240px,60vw);min-height:34px}
+.app-shell #view-brief #requirement-add-error:not(:empty){margin:8px 0 0;color:#912c25!important}
+.app-shell #view-brief #requirement-add-error:empty{display:none}
+@media(max-width:560px){
+ .app-shell #view-brief .requirements-panel .panel-heading:has(.requirement-heading-actions){flex-direction:row;align-items:flex-start;column-gap:8px}
+ .app-shell #view-brief .requirement-heading-actions{flex-wrap:wrap;max-width:48%}
+ .app-shell #view-brief .requirement-heading-actions .count-pill{order:1}
+ .app-shell #view-brief .requirement-add-fields{grid-template-columns:1fr auto auto}
+ .app-shell #view-brief #new-requirement{grid-column:1/-1}
+ .app-shell #view-brief #cancel-requirement-row{grid-column:2}
+}

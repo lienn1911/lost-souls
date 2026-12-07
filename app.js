@@ -131,7 +131,7 @@ function syncNavigationContext() {
   $('#workspace-current').hidden = true;
 }
 function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view && (!el.dataset.taskNav || el.dataset.taskNav === workspaceTaskTab)); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'brief') renderBrief(); for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
-function renderAll() { if (!$('#section-plan-disclosure')) { const details = document.createElement('details'); details.id = 'section-plan-disclosure'; details.innerHTML = '<summary id="section-plan-summary">Set up team sections</summary>'; $('#section-plan').before(details); details.append($('#section-plan')); $('#export-calendar').before($('#new-task-button')); } lastRenderedDay = localToday(); renderOverview(); renderWorkspaceTasks(); renderNotifications(); renderMessages(); renderGlobalSearch(); renderProjectOverview(); renderBrief(); renderTasks(); renderCheck(); renderTeacherView(); syncAssistantProject(); document.querySelectorAll('#new-task-button,#save-brief,#save-announcement,#add-requirement,#save-report,#add-resource,#add-deliverable').forEach((el) => { el.disabled = !canEdit() || Array.from(savingSources).some((kind) => el.id === `save-${kind}`); }); for (const kind of draftKinds) { $(`#${kind}-input`).readOnly = !canEdit() || savingSources.has(kind); $(`#${kind}-file`).disabled = !canEdit() || savingSources.has(kind); } }
+function renderAll() { if (!$('#section-plan-disclosure')) { const details = document.createElement('details'); details.id = 'section-plan-disclosure'; details.innerHTML = '<summary id="section-plan-summary">Set up team sections</summary>'; $('#section-plan').before(details); details.append($('#section-plan')); $('#export-calendar').before($('#new-task-button')); } lastRenderedDay = localToday(); renderOverview(); renderWorkspaceTasks(); renderNotifications(); renderMessages(); renderGlobalSearch(); renderProjectOverview(); renderBrief(); renderTasks(); renderCheck(); renderTeacherView(); syncAssistantProject(); document.querySelectorAll('#new-task-button,#save-brief,#save-announcement,#save-report,#add-resource,#add-deliverable').forEach((el) => { el.disabled = !canEdit() || Array.from(savingSources).some((kind) => el.id === `save-${kind}`); }); for (const kind of draftKinds) { $(`#${kind}-input`).readOnly = !canEdit() || savingSources.has(kind); $(`#${kind}-file`).disabled = !canEdit() || savingSources.has(kind); } }
 function renderMessages() {
   const comments = current?.role === 'teacher' ? [] : (current?.comments || []);
   const recent = [...comments].slice(-8).reverse();
@@ -694,7 +694,13 @@ function renderBrief() {
   $('#requirement-source').innerHTML = '<option value="">Manual clarification</option>' + (current?.sources || []).filter((source) => ['brief','announcement'].includes(source.kind)).map((source) => `<option value="${source.id}">${escapeHtml(sourceLabel(source))}</option>`).join('');
   sourceSelect.value = sameProject && sourceSelect.dataset.touched === 'true' && [...sourceSelect.options].some((option) => option.value === previousSource) ? previousSource : String(brief?.id || '');
   sourceSelect.dataset.project = String(currentId);
-  $('#requirement-supersedes').innerHTML = '<option value="">Does not replace another requirement</option>' + requirements.filter((r) => r.active).map((r) => `<option value="${r.id}">#${r.id} ${escapeHtml(r.text.slice(0,65))}</option>`).join('');
+  $('#open-requirement-row').hidden = !canEdit();
+  const requirementRow = $('#requirement-add-row');
+  if (!canEdit() || (!sameProject && !requirementRow.hidden)) closeRequirementRow();
+  const priorReplacement = sameProject ? $('#requirement-supersedes').value : '';
+  $('#requirement-replaces-wrap').hidden = !requirements.some((r) => r.active);
+  $('#requirement-supersedes').innerHTML = '<option value="">None</option>' + requirements.filter((r) => r.active).map((r) => `<option value="${r.id}">#${r.id} ${escapeHtml(r.text.slice(0,65))}</option>`).join('');
+  $('#requirement-supersedes').value = requirements.some((r) => r.active && String(r.id) === priorReplacement) ? priorReplacement : '';
   $('#task-owner').innerHTML = '<option value="">Unassigned</option>' + (current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
   if ((current?.members || []).filter((m) => m.role !== 'teacher').length === 1) $('#task-owner').value = String(user?.id || '');
   $('#task-participants').innerHTML = (current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
@@ -1121,7 +1127,7 @@ document.addEventListener('click', (event) => {
   if (!event.target.closest('#notification-panel')) closeNotifications();
   if (!event.target.closest('#message-panel')) closeMessages();
   if (event.target.closest('[data-set-project-deadline]')) { $('#manage-project').click(); return; }
-  if (event.target.closest('[data-open-requirement]')) { const details = $('.requirement-add'); details.open = true; $('#new-requirement').focus(); return; }
+  if (event.target.closest('[data-open-requirement]')) { $('#open-requirement-row').click(); return; }
   const draftAction = event.target.closest('[data-draft-action]');
   if (draftAction && canEdit()) { const {draftAction:action,draftKind:kind} = draftAction.dataset; const source = latestSource(kind); if (!source) return; if (action === 'compare') { document.querySelector(`[data-open-source="${source.id}"]`)?.click(); return; } const draft = readDraft(kind); if (draft) writeDraft(kind,draft.value,source.id); const file = $(`#${kind}-file`); if (file.files.length) file.dataset.baseId = String(source.id); draftStatus(kind,source); toast('Draft kept. Save to create a new version; the previous team version remains in history.'); return; }
   const filePicker = event.target.closest('[data-pick-file]'); if (filePicker && canEdit()) { document.getElementById(filePicker.dataset.pickFile)?.click(); return; }
@@ -1523,9 +1529,50 @@ document.addEventListener('submit', (event) => {
   const button = form.querySelector('[type="submit"]'); button.disabled = true;
   handle(async () => { try { await api(`/projects/${currentId}/requirements/${id}`,{method:'PATCH',body:json({text,confirmed:!!requirement.confirmed})}); await loadCurrent(); } finally { button.disabled = false; } });
 });
-async function addRequirementFromInput() { if (!requireProject()) return; const input = $('#new-requirement'); if (!input.value.trim()) return; await api(`/projects/${currentId}/requirements`,{method:'POST',body:json({text:input.value.trim(),source_id:$('#requirement-source').value ? Number($('#requirement-source').value) : null,supersedes_id:$('#requirement-supersedes').value ? Number($('#requirement-supersedes').value) : null})}); input.value = ''; await loadCurrent(); }
-$('#add-requirement').addEventListener('click', () => handle(addRequirementFromInput));
-$('#new-requirement').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); handle(addRequirementFromInput); } });
+function closeRequirementRow(restoreFocus = false) {
+  const row = $('#requirement-add-row');
+  row.hidden = true;
+  row.reset();
+  $('#requirement-add-error').textContent = '';
+  $('#open-requirement-row').setAttribute('aria-expanded','false');
+  if (restoreFocus) $('#open-requirement-row').focus();
+}
+$('#open-requirement-row').addEventListener('click', () => {
+  if (!canEdit()) return;
+  const row = $('#requirement-add-row');
+  if (row.hidden) {
+    delete $('#requirement-source').dataset.touched;
+    renderBrief();
+    row.hidden = false;
+    $('#open-requirement-row').setAttribute('aria-expanded','true');
+  }
+  $('#new-requirement').focus();
+});
+$('#cancel-requirement-row').addEventListener('click', () => closeRequirementRow(true));
+$('#requirement-add-row').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('#add-requirement').disabled) { event.stopPropagation(); closeRequirementRow(true); }
+});
+$('#requirement-add-row').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const input = $('#new-requirement'), save = $('#add-requirement'), cancel = $('#cancel-requirement-row'), error = $('#requirement-add-error');
+  if (!canEdit() || save.disabled) return;
+  const value = input.value.trim();
+  if (!value) { error.textContent = 'Enter a requirement first.'; input.focus(); return; }
+  const projectId = currentId;
+  save.disabled = cancel.disabled = true;
+  error.textContent = '';
+  try {
+    await api(`/projects/${projectId}/requirements`,{method:'POST',body:json({text:value,source_id:Number($('#requirement-source').value) || null,supersedes_id:Number($('#requirement-supersedes').value) || null})});
+    if (projectId !== currentId) return;
+    closeRequirementRow(activeView === 'brief');
+    await loadCurrent();
+  } catch (failure) {
+    if (projectId === currentId) {
+      if ($('#requirement-add-row').hidden) toast(failure.message);
+      else error.textContent = failure.message;
+    }
+  } finally { save.disabled = cancel.disabled = false; }
+});
 $('#add-deliverable').addEventListener('click', () => handle(async () => { if (!requireProject()) return; const title = $('#deliverable-title').value.trim(); if (!title) return toast('Name the deliverable first.'); await api(`/projects/${currentId}/deliverables`,{method:'POST',body:json({title,owner_id:$('#deliverable-owner').value ? Number($('#deliverable-owner').value) : null,due:$('#deliverable-due').value})}); $('#deliverable-title').value = ''; $('#deliverable-due').value = ''; await loadCurrent(); toast('Deliverable added.'); }));
 $('#add-resource').addEventListener('click', () => handle(async () => { if (!requireProject()) return; const name = $('#resource-name').value.trim(), url = $('#resource-url').value.trim(); if (!name || !/^https?:\/\//i.test(url)) return toast('Enter a name and an http(s) link.'); await api(`/projects/${currentId}/resources`,{method:'POST',body:json({name,url,teacher_visible:$('#resource-teacher-visible').checked})}); $('#resource-name').value = ''; $('#resource-url').value = ''; $('#resource-teacher-visible').checked = false; await loadCurrent(); toast('Document link shared with your team.'); }));
 $('#run-check').addEventListener('click', () => {
