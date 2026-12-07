@@ -46,6 +46,40 @@ class ApiFlow(unittest.TestCase):
         self.member.post("/api/auth/register", json={"name": "Daniel", "email": f"d{suffix}@example.com", "password": "long-password-2"}).raise_for_status()
         self.other.post("/api/auth/register", json={"name": "Outsider", "email": f"o{suffix}@example.com", "password": "long-password-3"}).raise_for_status()
 
+    def test_section_plan_requires_human_confirmation_and_evening_review_is_read_only(self):
+        project_id = self.client.post("/api/projects", json={"name": "Section plan", "timezone": "Asia/Kuala_Lumpur"}).json()["id"]
+        path = f"/api/projects/{project_id}"
+        requirement_id = self.client.post(path + "/requirements", json={"text": "Explain the research method.", "confirmed": True}).json()["id"]
+        member_id = self.client.get(path).json()["members"][0]["id"]
+        async def suggest(messages, model=server.TEXT_MODEL, json_mode=True):
+            return {"items": [{"requirement_id": requirement_id, "title": "Draft method", "owner_id": member_id}]}
+        with patch.object(server, "ilmu", side_effect=suggest):
+            proposed = self.client.post(path + "/sections/suggest")
+        proposed.raise_for_status()
+        self.assertEqual(self.client.get(path).json()["tasks"], [])
+        plan = {"items": proposed.json()["items"]}
+        self.assertEqual(self.other.post(path + "/sections/confirm", json=plan).status_code, 403)
+        confirmed = self.client.post(path + "/sections/confirm", json=plan)
+        confirmed.raise_for_status()
+        self.assertEqual(self.client.post(path + "/sections/confirm", json=plan).status_code, 409)
+        task_id = confirmed.json()["task_ids"][0]
+        self.client.patch(path + f"/tasks/{task_id}", json={"evidence": "I drafted the sampling method."}).raise_for_status()
+        async def nightly(messages, model=server.TEXT_MODEL, json_mode=True):
+            return {"sections": [{"task_id": task_id, "stage": "working", "note": "Draft update saved; method still needs review."}]}
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        before = datetime(2026, 12, 5, 19, 59, tzinfo=ZoneInfo("Asia/Kuala_Lumpur"))
+        after = datetime(2026, 12, 5, 20, 0, tzinfo=ZoneInfo("Asia/Kuala_Lumpur"))
+        with patch.object(server, "ilmu", side_effect=nightly) as ai:
+            asyncio.run(server.run_due_daily_progress(before, project_id))
+            self.assertEqual(ai.call_count, 0)
+            asyncio.run(server.run_due_daily_progress(after, project_id))
+            asyncio.run(server.run_due_daily_progress(after, project_id))
+            self.assertEqual(ai.call_count, 1)
+        state = self.client.get(path).json()
+        self.assertEqual(state["tasks"][0]["status"], "Not started")
+        self.assertEqual(state["daily_progress"]["sections"][0]["stage"], "working")
+
     def test_captioned_task_links_are_unreadable_without_verified_text(self):
         project_id = self.client.post("/api/projects", json={"name": "Task link review"}).json()["id"]
         path = f"/api/projects/{project_id}"

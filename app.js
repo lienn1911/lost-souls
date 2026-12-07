@@ -132,7 +132,7 @@ function syncNavigationContext() {
   $('#workspace-current').hidden = true;
 }
 function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view && (!el.dataset.taskNav || el.dataset.taskNav === workspaceTaskTab)); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'brief') renderBrief(); for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
-function renderAll() { lastRenderedDay = localToday(); renderOverview(); renderWorkspaceTasks(); renderNotifications(); renderMessages(); renderGlobalSearch(); renderProjectOverview(); renderBrief(); renderTasks(); renderCheck(); renderTeacherView(); syncAssistantProject(); document.querySelectorAll('#new-task-button,#save-brief,#save-announcement,#add-requirement,#save-report,#add-resource,#add-deliverable').forEach((el) => { el.disabled = !canEdit() || Array.from(savingSources).some((kind) => el.id === `save-${kind}`); }); for (const kind of draftKinds) { $(`#${kind}-input`).readOnly = !canEdit() || savingSources.has(kind); $(`#${kind}-file`).disabled = !canEdit() || savingSources.has(kind); } }
+function renderAll() { if (!$('#section-plan-disclosure')) { const details = document.createElement('details'); details.id = 'section-plan-disclosure'; details.innerHTML = '<summary id="section-plan-summary">Set up team sections</summary>'; $('#section-plan').before(details); details.append($('#section-plan')); $('#export-calendar').before($('#new-task-button')); } lastRenderedDay = localToday(); renderOverview(); renderWorkspaceTasks(); renderNotifications(); renderMessages(); renderGlobalSearch(); renderProjectOverview(); renderBrief(); renderTasks(); renderCheck(); renderTeacherView(); syncAssistantProject(); document.querySelectorAll('#new-task-button,#save-brief,#save-announcement,#add-requirement,#save-report,#add-resource,#add-deliverable').forEach((el) => { el.disabled = !canEdit() || Array.from(savingSources).some((kind) => el.id === `save-${kind}`); }); for (const kind of draftKinds) { $(`#${kind}-input`).readOnly = !canEdit() || savingSources.has(kind); $(`#${kind}-file`).disabled = !canEdit() || savingSources.has(kind); } }
 function renderMessages() {
   const comments = current?.role === 'teacher' ? [] : (current?.comments || []);
   const recent = [...comments].slice(-8).reverse();
@@ -678,6 +678,7 @@ function renderBrief() {
   $('#jump-to-brief-preview').hidden = !brief;
   const activeRequirements = requirements.filter((r) => r.active && !r.submission_logistics);
   const submissionTiming = requirements.filter((r) => r.active && r.submission_logistics);
+  $('#requirements-count').hidden = !activeRequirements.length && !pendingRequirementSaves.size;
   $('#requirements-count').textContent = pendingRequirementSaves.size ? 'Saving requirement choices…' : `${activeRequirements.filter((r) => r.confirmed).length} confirmed · ${activeRequirements.filter((r) => !r.confirmed).length} to review`;
   let timingNote = $('#submission-timing-note');
   if (!timingNote) { timingNote = document.createElement('div'); timingNote.id = 'submission-timing-note'; timingNote.className = 'submission-timing-note'; $('#requirements-list').after(timingNote); }
@@ -742,6 +743,30 @@ function renderTaskWeek(tasks) {
   $('#team-progress-caption').textContent = tasks.length ? `${submitted} of ${tasks.length} contributions submitted` : 'No tasks yet';
 }
 let selectedTaskOwner = 'all', selectedTaskProject = null;
+let sectionPlanDraft = new Map(), sectionPlanProject = null, sectionPlanBusy = false;
+function renderSectionPlan(tasks) {
+  const panel = $('#section-plan');
+  const projectChanged = sectionPlanProject !== currentId;
+  if (projectChanged) { sectionPlanProject = currentId; sectionPlanDraft = new Map(); $('#section-plan-status').textContent = ''; }
+  const covered = new Set(tasks.flatMap((task) => task.requirement_ids?.length ? task.requirement_ids : task.requirement_id ? [task.requirement_id] : []));
+  const pending = (current?.requirements || []).filter((item) => item.active && item.confirmed && !item.submission_logistics && !covered.has(item.id)).slice(0,30);
+  const planDisclosure = $('#section-plan-disclosure');
+  planDisclosure.hidden = !pending.length && !!tasks.length;
+  if (projectChanged) planDisclosure.open = !tasks.length;
+  $('#section-plan-summary').textContent = tasks.length ? `Assign ${pending.length} remaining ${pending.length === 1 ? 'section' : 'sections'}` : 'Set up team sections';
+  const members = (current?.members || []).filter((member) => member.role !== 'teacher');
+  $('#suggest-sections').disabled = !canEdit() || sectionPlanBusy || !pending.length;
+  $('#confirm-sections').disabled = !canEdit() || sectionPlanBusy || !pending.length || !members.length;
+  if (!pending.length) {
+    $('#section-plan-list').innerHTML = `<div class="section-plan-empty"><strong>No sections to assign yet.</strong><p>${tasks.length ? 'Your team has assigned the confirmed requirements.' : 'Add and confirm requirements from the assignment brief first.'}</p>${!tasks.length ? '<button type="button" class="subtle-button" data-go="brief">Open assignment brief</button>' : ''}</div>`;
+    return;
+  }
+  $('#section-plan-list').innerHTML = pending.map((item, index) => {
+    const draft = sectionPlanDraft.get(item.id) || {title:item.text.slice(0,200),owner_id:members.length === 1 ? members[0].id : ''};
+    sectionPlanDraft.set(item.id,draft);
+    return `<div class="section-plan-row" data-plan-row="${item.id}"><span class="section-plan-number">${String(index+1).padStart(2,'0')}</span><div class="section-plan-source"><strong>${escapeHtml(item.text)}</strong>${item.source_quote ? `<small>From the brief: “${escapeHtml(item.source_quote.slice(0,180))}”</small>` : ''}</div><label>Section task<input data-plan-title="${item.id}" maxlength="200" value="${escapeHtml(draft.title)}" /></label><label>Owner<select data-plan-owner="${item.id}"><option value="">Choose a member</option>${members.map((member) => `<option value="${member.id}" ${String(draft.owner_id) === String(member.id) ? 'selected' : ''}>${escapeHtml(member.name)}</option>`).join('')}</select></label></div>`;
+  }).join('');
+}
 function openTeamTask(id) {
   selectedTaskOwner = 'all';
   $('#task-search').value = '';
@@ -757,6 +782,12 @@ function openTeamTask(id) {
 function renderTasks() {
   const openTaskIds = new Set([...document.querySelectorAll('#task-list .task-card:has(details[open])')].map((card) => card.id));
   const tasks = current?.tasks || [];
+  $('#view-tasks').classList.toggle('is-planning', !tasks.length);
+  renderSectionPlan(tasks);
+  let dailyNote = $('#daily-progress-note');
+  if (!dailyNote) { dailyNote = document.createElement('details'); dailyNote.id = 'daily-progress-note'; dailyNote.className = 'daily-progress-note'; $('.team-workbench').after(dailyNote); }
+  const daily = current?.daily_progress;
+  dailyNote.innerHTML = daily ? `<summary>Evening review · ${escapeHtml(daily.local_date)}</summary><p>ILMUcode reviewed ${Number(daily.reviewed_task_count)} saved sections. The estimate uses 0% for no update, 35% for working, 70% for evidence shared, and 100% only after submission. Check the original work before relying on it.</p>` : '<summary>Evening review</summary><p>After 8 p.m. in the project time zone, ILMUcode will summarize saved section updates while the server is running.</p>';
   if (selectedTaskProject !== currentId) { selectedTaskProject = currentId; selectedTaskOwner = 'all'; }
   const today = localToday();
   const openIssues = new Set((current?.issues || []).filter((issue) => !issue.resolved).map((issue) => issue.task_id));
@@ -769,16 +800,23 @@ function renderTasks() {
     else if (task.due) { const days = Math.round((new Date(`${task.due}T12:00:00`) - new Date(`${today}T12:00:00`)) / 86400000); if (days <= 3) reasons.push('Due soon'); }
     return {...task, reasons};
   }).filter((task) => task.reasons.length).sort((a,b) => Number(b.reasons.includes('Blocked')) - Number(a.reasons.includes('Blocked')) || (a.due || '9999').localeCompare(b.due || '9999'));
-  $('#task-attention').innerHTML = attention.length ? attention.map((task) => `<button type="button" class="task-attention-row" data-attention-task="${Number(task.id)}"><span><strong>${escapeHtml(task.title)}</strong><small>${escapeHtml(task.owner_name || 'No owner')} · ${escapeHtml(task.due ? formatDate(task.due) : 'No due date')}</small></span><span class="task-attention-reasons">${task.reasons.map((reason) => `<em>${escapeHtml(reason)}</em>`).join('')}</span><span aria-hidden="true">→</span></button>`).join('') : `<p class="task-attention-empty">${tasks.length ? 'No blocked, unassigned, or soon due work. Review the task list below.' : 'No tasks yet. Add the first task, choose an owner, and connect it to a requirement.'}</p>`;
+  $('.team-workbench').hidden = !attention.length;
+  $('#task-attention').innerHTML = attention.map((task) => `<button type="button" class="task-attention-row" data-attention-task="${Number(task.id)}"><span><strong>${escapeHtml(task.title)}</strong><small>${escapeHtml(task.owner_name || 'No owner')} · ${escapeHtml(task.due ? formatDate(task.due) : 'No due date')}</small></span><span class="task-attention-reasons">${task.reasons.map((reason) => `<em>${escapeHtml(reason)}</em>`).join('')}</span><span aria-hidden="true">→</span></button>`).join('');
+  $('.task-list-heading h2').textContent = 'Team sections';
+  $('.task-list-heading p').textContent = 'Each member updates their own work here.';
   const members = (current?.members || []).filter((member) => member.role !== 'teacher');
   const ownerChoices = [{id:'all',name:'Everyone',count:tasks.length},...members.map((member) => ({id:String(member.id),name:member.name,count:tasks.filter((task) => task.owner_id === member.id).length})),{id:'unassigned',name:'Unassigned',count:tasks.filter((task) => !task.owner_id).length}];
-  $('#task-owner-filters').innerHTML = ownerChoices.map((owner) => `<button type="button" data-filter-owner="${escapeHtml(owner.id)}" aria-pressed="${selectedTaskOwner === owner.id}">${escapeHtml(owner.name)} <span>${owner.count}</span></button>`).join('');
+  $('#task-owner-filters').innerHTML = `<label for="task-owner-select">Show</label><select id="task-owner-select" aria-label="Show sections for teammate">${ownerChoices.map((owner) => `<option value="${escapeHtml(owner.id)}" ${selectedTaskOwner === owner.id ? 'selected' : ''}>${escapeHtml(owner.name)} (${owner.count})</option>`).join('')}</select>`;
   $('#task-count-all').textContent = tasks.length; $('#task-count-working').textContent = tasks.filter((t) => t.status === 'In progress').length; $('#task-count-blocked').textContent = tasks.filter((t) => t.status === 'Blocked' || !t.owner_name || current?.issues?.some((issue) => issue.task_id === t.id && !issue.resolved)).length;
   renderTaskCharts(tasks);
   renderTaskWeek(tasks);
   const query = $('#task-search').value.trim().toLowerCase();
-  const visible = tasks.filter((task) => (selectedTaskOwner === 'all' || (selectedTaskOwner === 'unassigned' ? !task.owner_id : String(task.owner_id) === selectedTaskOwner)) && (!query || `${task.title} ${task.evidence || ''} ${task.owner_name || ''}`.toLowerCase().includes(query)));
+  const visible = tasks.filter((task) => (selectedTaskOwner === 'all' || (selectedTaskOwner === 'unassigned' ? !task.owner_id : String(task.owner_id) === selectedTaskOwner)) && (!query || `${task.title} ${task.evidence || ''} ${task.owner_name || ''}`.toLowerCase().includes(query))).sort((a,b) => (a.owner_name || 'zzzz').localeCompare(b.owner_name || 'zzzz') || (a.due || '9999').localeCompare(b.due || '9999'));
+  let previousOwner = null;
   $('#task-list').innerHTML = visible.length ? visible.map((t) => {
+    const ownerProgress = daily?.owners?.[String(t.owner_id || 0)];
+    const ownerHeading = (t.owner_name || 'Unassigned') !== previousOwner ? `<h3 class="teammate-section-heading">${escapeHtml(t.owner_name || 'Unassigned')}${ownerProgress ? `<span>${Number(ownerProgress.percent)}% at last evening review</span>` : ''}</h3>` : '';
+    previousOwner = t.owner_name || 'Unassigned';
     const attachmentOptions = (t.attachments || []).map((file) => `<option value="${file.id}">${escapeHtml(file.filename)} · #${file.id}</option>`).join('');
     const linkedIds = t.requirement_ids?.length ? t.requirement_ids : t.requirement_id ? [t.requirement_id] : []; const linked = current?.requirements?.filter((r) => linkedIds.includes(r.id)) || []; const comments = (current?.comments || []).filter((c) => c.task_id === t.id); const issues = (current?.issues || []).filter((i) => i.task_id === t.id);
     const taskCheck = current?.checks?.find((c) => c.kind === 'task' && c.task_id === t.id);
@@ -786,9 +824,11 @@ function renderTasks() {
     const dueDay = t.due ? new Date(`${t.due}T12:00:00`) : null;
     const daysLeft = dueDay ? Math.round((dueDay - new Date(`${localToday()}T12:00:00`)) / 86400000) : null;
     const dueLabel = t.status !== 'Submitted' && daysLeft !== null && daysLeft < 0 ? 'Overdue' : t.status !== 'Submitted' && daysLeft !== null && daysLeft <= 2 ? 'Due soon' : '';
-    return `<article class="task-card" id="task-${t.id}">
+    const evening = daily?.sections?.find((section) => section.task_id === t.id);
+    const eveningNote = evening && t.updated_at <= daily.created_at ? `<p class="task-evening-note"><strong>Evening review · ${escapeHtml(evening.stage.replaceAll('_',' '))}</strong> ${escapeHtml(evening.note)}</p>` : '';
+    return `${ownerHeading}<article class="task-card" id="task-${t.id}">
       <div class="task-card-top"><div><h3>${escapeHtml(t.title)}</h3><small>${linked.length ? `${linked.map((r) => escapeHtml(r.text)).join(' · ')}` : 'No linked requirements'}</small></div></div>
-      <div class="task-card-body">${canEdit() ? `<select data-status="${t.id}" aria-label="Task status">${(t.status === 'Submitted' ? ['Submitted','Not started','In progress','Blocked'] : ['Not started','In progress','Blocked']).map((s) => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select><select data-task-owner="${t.id}" aria-label="Task owner"><option value="">Unassigned</option>${(current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}" ${m.id === t.owner_id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select>` : `<span class="status-pill">${escapeHtml(t.status)}</span><span class="owner-pill">${escapeHtml(t.owner_name || 'Unassigned')}</span>`}${t.participants?.length ? `<span class="owner-pill">With ${escapeHtml(t.participants.map((p) => p.name).join(', '))}</span>` : ''}<span class="due-pill">◷ ${formatDate(t.due)}</span>${dueLabel ? `<span class="status-pill ${dueLabel === 'Overdue' ? 'blocked' : 'unowned'}">${dueLabel}</span>` : ''}</div>
+      <div class="task-card-body">${canEdit() ? `<select data-status="${t.id}" aria-label="Task status">${(t.status === 'Submitted' ? ['Submitted','Not started','In progress','Blocked'] : ['Not started','In progress','Blocked']).map((s) => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select><select data-task-owner="${t.id}" aria-label="Task owner"><option value="">Unassigned</option>${(current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}" ${m.id === t.owner_id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select>` : `<span class="status-pill">${escapeHtml(t.status)}</span><span class="owner-pill">${escapeHtml(t.owner_name || 'Unassigned')}</span>`}${t.participants?.length ? `<span class="owner-pill">With ${escapeHtml(t.participants.map((p) => p.name).join(', '))}</span>` : ''}<span class="due-pill">◷ ${formatDate(t.due)}</span>${dueLabel ? `<span class="status-pill ${dueLabel === 'Overdue' ? 'blocked' : 'unowned'}">${dueLabel}</span>` : ''}</div>${eveningNote}
       ${current?.role !== 'teacher' ? `<details><summary>Task details &amp; evidence</summary>${canEdit() && t.owner_id === user?.id && t.status !== 'Submitted' ? `<div class="task-contribution-action"><button type="button" class="secondary-button" data-submit-task="${t.id}" ${!(t.evidence?.trim() || t.attachments?.length) ? 'disabled' : ''}>Submit contribution</button>${!(t.evidence?.trim() || t.attachments?.length) ? '<small>Save evidence first.</small>' : ''}</div>` : ''}${t.status === 'Submitted' ? `<p class="field-help">Contribution submitted · ${t.merged_to_report ? 'Merged into main report' : 'Not yet merged into main report'}</p>` : ''}${canEdit() && t.status === 'Submitted' ? `<label class="check-label"><input type="checkbox" data-merged="${t.id}" ${t.merged_to_report ? 'checked' : ''}/> Merged into the current main report</label>` : ''}${t.blocker_note ? `<p class="evidence-text">Blocker: ${escapeHtml(t.blocker_note)}</p>` : ''}<p class="evidence-text">${linkifyText(t.evidence || 'No evidence added yet.')}</p>${(t.attachments || []).map((attachment) => `<div class="resource-item"><a href="/api/projects/${currentId}/tasks/${t.id}/attachments/${attachment.id}/file" download>${escapeHtml(attachment.filename)}</a><small>${attachment.extraction_status === 'unavailable' ? 'Text unavailable' : attachment.extraction_status === 'partial' ? 'Text partly readable' : 'Original file'} · #${attachment.id}</small></div>`).join('')}${taskCheck?.stale ? '<p class="field-help">Evidence changed since the last AI check. Run it again.</p>' : taskItems.map((i) => `<div class="task-ai-result"><b>ILMUcode: ${escapeHtml(i.status.replaceAll('_',' '))}</b>${renderEvidenceCitation(i)}<p>${escapeHtml(i.reason)}</p>${i.question ? `<p>Question: ${escapeHtml(i.question)}</p>` : ''}</div>`).join('')}${canEdit() ? `<textarea data-evidence-input="${t.id}" aria-label="Task evidence" placeholder="Paste your update or a Google Docs link…"></textarea><div class="button-row"><button class="secondary-button" data-save-evidence="${t.id}">Save evidence</button><button class="secondary-button" data-ai-task="${t.id}">Ask ILMUcode to review</button></div><div class="evidence-upload"><input type="file" data-evidence-file="${t.id}" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp" aria-label="Evidence file"/><button class="secondary-button" data-upload-evidence="${t.id}">Upload evidence</button></div><div class="add-line"><input data-blocker-input="${t.id}" value="${escapeHtml(t.blocker_note || '')}" placeholder="Blocker note (optional)"/><button data-save-blocker="${t.id}" aria-label="Save blocker note">✓</button></div><label class="check-label"><input type="checkbox" data-teacher-visible="${t.id}" ${t.teacher_visible ? 'checked' : ''}/>Include progress in the next teacher snapshot</label>` : ''}<div class="comment-list">${comments.map((c) => `<p><strong>${escapeHtml(c.author)}</strong>${c.attachment_id ? ` <small>${escapeHtml(c.attachment_name)} · #${c.attachment_id}</small>` : ''} ${escapeHtml(c.content)}</p>`).join('')}</div>${canEdit() ? `${attachmentOptions ? `<label class="field-label">Discussion relates to<select data-discussion-attachment="${t.id}"><option value="">Whole task</option>${attachmentOptions}</select></label>` : ''}<div class="add-line"><input data-comment-input="${t.id}" placeholder="Add a comment"/><button data-add-comment="${t.id}" aria-label="Add comment">＋</button></div>` : ''}<div class="comment-list">${issues.map((i) => `<p><strong>${escapeHtml(i.author)} · ${i.resolved ? 'Resolved' : 'Open issue'}</strong>${i.attachment_id ? ` <small>${escapeHtml(i.attachment_name)} · #${i.attachment_id}</small>` : ''} ${escapeHtml(i.content)} ${canEdit() ? `<button class="subtle-button" data-resolve-issue="${i.id}" data-resolved="${i.resolved ? 0 : 1}">${i.resolved ? 'Reopen' : 'Resolve'}</button>` : ''}</p>`).join('')}</div>${canEdit() ? `<div class="add-line"><input data-issue-input="${t.id}" placeholder="Raise a specific issue"/><button data-add-issue="${t.id}" aria-label="Raise issue">＋</button></div>` : ''}</details>` : ''}
     </article>`;
   }).join('') : `<div class="empty-state"><strong>${tasks.length ? 'No matching tasks.' : 'No tasks yet.'}</strong><p>${tasks.length ? 'Choose another teammate or clear the search.' : 'Add a task and connect it to the original brief.'}</p></div>`;
@@ -1045,8 +1085,29 @@ document.addEventListener('click', (event) => {
   }
   const attentionTask = event.target.closest('[data-attention-task]');
   if (attentionTask) { openTeamTask(attentionTask.dataset.attentionTask); return; }
-  const ownerFilter = event.target.closest('[data-filter-owner]');
-  if (ownerFilter) { selectedTaskOwner = ownerFilter.dataset.filterOwner; renderTasks(); return; }
+  if (event.target.closest('#suggest-sections')) { handle(async () => {
+    if (sectionPlanBusy || !canEdit()) return;
+    sectionPlanBusy = true; $('#section-plan-status').textContent = 'ILMUcode is suggesting a division. Review every owner before confirming.'; renderSectionPlan(current?.tasks || []);
+    try {
+      const projectId = currentId;
+      const result = await api(`/projects/${projectId}/sections/suggest`,{method:'POST'});
+      if (projectId !== currentId) return;
+      sectionPlanDraft = new Map(result.items.map((item) => [item.requirement_id,item]));
+      $('#section-plan-status').textContent = 'Suggestion ready. Edit any section or owner, then confirm the plan.';
+    } catch (error) { $('#section-plan-status').textContent = error.message; }
+    finally { sectionPlanBusy = false; renderSectionPlan(current?.tasks || []); }
+  }); return; }
+  if (event.target.closest('#confirm-sections')) { handle(async () => {
+    if (sectionPlanBusy || !canEdit()) return;
+    const projectId = currentId;
+    const rows = [...document.querySelectorAll('[data-plan-row]')];
+    const items = rows.map((row) => ({requirement_id:Number(row.dataset.planRow),title:row.querySelector('[data-plan-title]').value.trim(),owner_id:Number(row.querySelector('[data-plan-owner]').value)}));
+    if (items.some((item) => item.title.length < 2 || !item.owner_id)) { $('#section-plan-status').textContent = 'Give every section a task name and owner.'; return; }
+    sectionPlanBusy = true; $('#section-plan-status').textContent = 'Saving the confirmed plan…'; renderSectionPlan(current?.tasks || []);
+    try { await api(`/projects/${projectId}/sections/confirm`,{method:'POST',body:json({items})}); if (projectId !== currentId) return; sectionPlanDraft = new Map(); await loadCurrent(); toast('Assignments confirmed. Each member can now update their section.'); }
+    catch (error) { $('#section-plan-status').textContent = error.message; }
+    finally { sectionPlanBusy = false; renderSectionPlan(current?.tasks || []); }
+  }); return; }
   const message = event.target.closest('[data-message-task]');
   if (message) { closeMessages(); navigate('tasks'); setTimeout(() => document.getElementById(`task-${message.dataset.messageTask}`)?.scrollIntoView({block:'center'}), 120); return; }
   const searchTask = event.target.closest('[data-search-global-task]');
@@ -1118,6 +1179,15 @@ document.addEventListener('click', (event) => {
   const blocker = event.target.closest('[data-save-blocker]'); if (blocker) handle(async () => { const id = Number(blocker.dataset.saveBlocker); const value = document.querySelector(`[data-blocker-input="${id}"]`).value.trim(); const task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({blocker_note:value,expected_updated_at:task.updated_at})}); await loadCurrent(); toast('Blocker note saved.'); });
   const aiTask = event.target.closest('[data-ai-task]'); if (aiTask) handle(async () => { aiTask.disabled = true; try { const form = new FormData(); form.append('kind','task'); form.append('task_id',aiTask.dataset.aiTask); const result = await api(`/projects/${currentId}/checks`,{method:'POST',body:form}); const lines = result.items.map((i) => `${i.status.replaceAll('_',' ')}: ${i.reason}${i.question ? ` Question: ${i.question}` : ''}`).join('\n\n'); alert(lines || 'No results returned.'); await loadCurrent(); } finally { aiTask.disabled = false; } });
   const removeMember = event.target.closest('[data-remove-member]'); if (removeMember) handle(async () => { const id = Number(removeMember.dataset.removeMember); const member = current.members.find((m) => m.id === id); if (!member || !confirm(`Remove ${member.name} from this project? Their assigned tasks will become unassigned.`)) return; await api(`/projects/${currentId}/members/${id}`,{method:'DELETE'}); await loadCurrent(); renderManageMembers(); toast('Member removed.'); });
+});
+document.addEventListener('input', (event) => {
+  const title = event.target.closest('[data-plan-title]');
+  if (title) { const id = Number(title.dataset.planTitle); sectionPlanDraft.set(id,{...(sectionPlanDraft.get(id) || {}),title:title.value}); }
+});
+document.addEventListener('change', (event) => {
+  if (event.target.id === 'task-owner-select') { selectedTaskOwner = event.target.value; renderTasks(); return; }
+  const owner = event.target.closest('[data-plan-owner]');
+  if (owner) { const id = Number(owner.dataset.planOwner); sectionPlanDraft.set(id,{...(sectionPlanDraft.get(id) || {}),owner_id:Number(owner.value)}); }
 });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !$('#notification-panel').hidden) { closeNotifications(); $('#notification-toggle').focus(); } });
 document.addEventListener('change', (event) => {
@@ -1432,6 +1502,7 @@ async function suggestBriefRequirements(projectId, sourceId) {
   return result.added ? `${result.added} suggestions${result.partial ? ' from the readable portion' : ''} are ready to review.${logistics}` : `No new supported suggestions. Review the checklist or add one manually.${logistics}`;
 }
 $('#jump-to-brief-preview').addEventListener('click', () => {
+  navigate('brief');
   const preview = $('#brief-preview');
   preview.focus({preventScroll:true});
   preview.scrollIntoView({block:'start',behavior:'smooth'});

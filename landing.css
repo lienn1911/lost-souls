@@ -2848,11 +2848,53 @@ html[data-theme="dark"] #view-activity .project-activity-list strong{color:#242a
 #view-activity .project-activity-list strong{display:block;font-size:15px;margin:0 0 2px}
 #view-tasks .task-visuals{grid-template-columns:minmax(0,1fr)}
 
-#view-tasks .team-workbench{border:1px solid #b9c3ba;border-radius:12px;background:#fff;padding:20px;margin-bottom:28px}
+#view-tasks .section-plan{border:1px solid #b9c3ba;background:#fff;border-radius:9px;padding:18px 20px;margin-bottom:24px}
+#view-tasks #requirements-disclosure .requirements-panel{padding:12px 0 0}
+#view-tasks #requirements-disclosure .panel-heading{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+#view-tasks #requirements-disclosure .panel-heading h2{font-size:15px!important;margin:0 0 3px;color:#243027!important}
+#view-tasks #requirements-disclosure .panel-heading p{font-size:12px;margin:0;color:#526055!important}
+#view-tasks #requirements-disclosure .brief-primary-action{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+#view-tasks #requirements-disclosure .requirement-add{margin-top:12px}
+#view-tasks #requirements-disclosure .empty-state{padding:12px 0;text-align:left}
+#view-tasks :is(#requirements-disclosure,#section-plan-disclosure){border:1px solid #c9d1c9;border-radius:7px;background:#fff;margin:0 0 10px;padding:0 15px}
+#view-tasks :is(#requirements-disclosure,#section-plan-disclosure)[hidden]{display:none}
+#view-tasks :is(#requirements-disclosure,#section-plan-disclosure)>summary{cursor:pointer;padding:12px 0;font-size:13px;font-weight:700;color:#334438}
+#view-tasks :is(#requirements-disclosure,#section-plan-disclosure)>summary:focus-visible{outline:2px solid #526358;outline-offset:2px}
+#view-tasks #requirements-disclosure-count{font-weight:500;color:#647167;margin-inline-start:5px}
+#view-tasks #section-plan-disclosure>.section-plan{border:0;border-top:1px solid #d8dfd8;border-radius:0;margin:0;padding:13px 0 16px}
+#view-tasks .section-plan[hidden]{display:none}
+#view-tasks .section-plan-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:13px}
+#view-tasks .section-plan-head h2{font-size:18px!important;letter-spacing:-.02em;color:#243027!important;margin:0 0 3px}
+#view-tasks .section-plan-head p{font-size:13px;color:#526055!important;margin:0}
+#view-tasks .section-step{font-size:11px!important;font-weight:700;color:#526c58!important;margin-bottom:4px!important}
+#view-tasks #section-plan-status{font-size:12px;color:#405647;margin:0 0 9px}
+#view-tasks #section-plan-status:empty{display:none}
+#view-tasks .section-plan-row{display:grid;grid-template-columns:27px minmax(160px,1.4fr) minmax(130px,1fr) minmax(130px,.8fr);align-items:center;gap:13px;padding:13px 0;border-top:1px solid #d8dfd8}
+#view-tasks .section-plan-number{font-size:12px;font-weight:700;color:#647569;font-variant-numeric:tabular-nums}
+#view-tasks .section-plan-source strong{display:block;font-size:13px;color:#263429!important;line-height:1.4}
+#view-tasks .section-plan-source small{display:block;font-size:11px;color:#647167!important;margin-top:3px;line-height:1.35}
+#view-tasks .section-plan-row label{display:grid;gap:4px;font-size:11px;font-weight:700;color:#526055}
+#view-tasks .section-plan-row :is(input,select){width:100%;min-width:0;min-height:38px;padding:7px 9px;border:1px solid #aeb9af;border-radius:5px;background:#fff;color:#243027;font:inherit;font-size:12px;font-weight:400}
+#view-tasks .section-plan-row :is(input,select):focus-visible{outline:2px solid #526358;outline-offset:1px}
+#view-tasks .section-plan-footer{display:flex;justify-content:flex-end;border-top:1px solid #d8dfd8;padding-top:13px}
+#view-tasks .section-plan-empty{padding:15px 0;font-size:13px}
+#view-tasks .section-plan-empty p{margin:4px 0;color:#526055}
+#view-tasks .teammate-section-heading{display:flex;justify-content:space-between;gap:8px;font-size:15px!important;color:#263429!important;margin:20px 0 9px;padding:0 0 6px;border-bottom:1px solid #b9c3ba}
+#view-tasks .teammate-section-heading span{font-size:11px;font-weight:500;color:#526055}
+#view-tasks .daily-progress-note{margin:0 0 16px;font-size:12px;color:#526055}
+#view-tasks .daily-progress-note summary{cursor:pointer;font-weight:600;color:#526055}
+#view-tasks .daily-progress-note p{margin:6px 0 0;max-width:70ch;line-height:1.45}
+#view-tasks .task-evening-note{margin:0 14px 9px;padding:8px 10px;border-inline-start:2px solid #8a9e8d;background:#f2f5f0;font-size:12px;color:#405044}
+#view-tasks .task-evening-note strong{color:#26392b}
+@media(max-width:850px){#view-tasks .section-plan-row{grid-template-columns:24px minmax(0,1fr) minmax(130px,.7fr)}#view-tasks .section-plan-source{grid-column:2 / -1}#view-tasks .section-plan-row label:first-of-type{grid-column:2}}
+@media(max-width:600px){#view-tasks>.requirements-panel,#view-tasks .section-plan{padding:14px}#view-tasks .section-plan-head{align-items:flex-start;flex-direction:column}#view-tasks .section-plan-row{grid-template-columns:20px minmax(0,1fr);gap:8px}#view-tasks .section-plan-source,#view-tasks .section-plan-row label:first-of-type{grid-column:2}#view-tasks .section-plan-row label:last-of-type{grid-column:2}}
+
+#view-tasks .team-workbench{border:1px solid #d5b9a8;border-radius:7px;background:#fff;padding:14px 16px;margin:14px 0 18px}
+#view-tasks .team-workbench[hidden]{display:none}
 #view-tasks .team-workbench-head{display:flex;justify-content:space-between;align-items:start;gap:16px;margin-bottom:14px}
-#view-tasks .team-workbench h2,#view-tasks .task-list-heading h2{font-size:21px!important;letter-spacing:-.03em;margin:0 0 3px;color:#222b25!important}
+#view-tasks .team-workbench h2,#view-tasks .task-list-heading h2{font-size:17px!important;letter-spacing:-.02em;margin:0 0 3px;color:#222b25!important}
 #view-tasks .team-workbench p,#view-tasks .task-list-heading p{font-size:13px;color:#4c5b51!important;margin:0}
-#view-tasks .task-attention{display:grid;gap:1px;background:#d8dfd8;border:1px solid #d8dfd8;border-radius:8px;overflow:hidden}
+#view-tasks .task-attention{display:grid;gap:1px;background:#e4e5df;border:1px solid #e4e5df;border-radius:5px;overflow:hidden}
 #view-tasks .task-attention-row{display:grid;grid-template-columns:minmax(0,1fr) auto 20px;align-items:center;gap:12px;width:100%;padding:12px 14px;background:#f8faf7;border:0;text-align:left;color:#233027;cursor:pointer;font:inherit}
 #view-tasks .task-attention-row:hover,#view-tasks .task-attention-row:focus-visible{background:#e9f0e8;outline:2px solid #526358;outline-offset:-2px}
 #view-tasks .task-attention-row strong,#view-tasks .task-attention-row small{display:block;overflow-wrap:anywhere}
@@ -2862,15 +2904,18 @@ html[data-theme="dark"] #view-activity .project-activity-list strong{color:#242a
 #view-tasks .task-attention-reasons em{font-style:normal;font-size:11px;font-weight:700;padding:4px 7px;border-radius:4px;background:#e7ece5;color:#334438}
 #view-tasks .task-attention-reasons em:first-child{background:#f1e5dc;color:#713f2e}
 #view-tasks .task-attention-empty{background:#f8faf7;padding:18px!important}
-#view-tasks .task-list-heading{border-top:0;padding-top:0;margin-bottom:12px}
-#view-tasks .task-owner-filters{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 13px}
-#view-tasks .task-owner-filters button{border:1px solid #aeb9af;border-radius:6px;background:#fff;color:#34443a;padding:7px 10px;min-height:38px;font:inherit;font-size:13px;cursor:pointer}
-#view-tasks .task-owner-filters button[aria-pressed="true"]{background:#354c3d;border-color:#354c3d;color:#fff}
-#view-tasks .task-owner-filters button span{margin-inline-start:5px;font-variant-numeric:tabular-nums;opacity:.8}
-#view-tasks .task-owner-filters button:focus-visible{outline:2px solid #526358;outline-offset:2px}
+#view-tasks .task-list-heading{border-top:0;padding-top:0;margin:24px 0 12px;justify-content:flex-start}
+#view-tasks .task-list-heading>div{margin-inline-end:auto}
+#view-tasks .task-list-heading #new-task-button{order:1}
+#view-tasks .task-list-heading #export-calendar{order:2}
+#view-tasks .task-owner-filters{display:flex;gap:8px;align-items:center;margin:0 0 13px;font-size:12px;color:#526055}
+#view-tasks .task-owner-filters select{min-height:36px;padding:5px 30px 5px 9px;border:1px solid #aeb9af;border-radius:5px;background:#fff;color:#263429;font:inherit}
+#view-tasks .task-owner-filters select:focus-visible{outline:2px solid #526358;outline-offset:2px}
 #view-tasks .task-planning-disclosure{border-top:1px solid #b9c3ba;margin-top:25px;padding-top:16px}
 #view-tasks .task-planning-disclosure>summary{cursor:pointer;font-weight:700;color:#27372b;padding:5px 0 14px}
 #view-tasks .task-planning-disclosure .team-progress-layout{margin-top:5px}
+#view-tasks.is-planning :is(.team-workbench,.daily-progress-note,.task-list-heading,.task-owner-filters,.task-search,.task-list,.task-planning-disclosure,.task-extras,.flow-next){display:none!important}
+
 @media(max-width:600px){#view-tasks .team-workbench{padding:14px}#view-tasks .team-workbench-head{align-items:stretch;flex-direction:column}#view-tasks .team-workbench-head button{align-self:flex-start}#view-tasks .task-attention-row{grid-template-columns:minmax(0,1fr) 16px}#view-tasks .task-attention-reasons{grid-column:1;grid-row:2;justify-content:flex-start}#view-tasks .task-attention-row>span:last-child{grid-column:2;grid-row:1 / span 2}#view-tasks .task-list-heading{align-items:flex-start;flex-direction:column}}
 
 /* Warm paper, with muted colour limited to the folder tabs and unread count. */
@@ -3182,3 +3227,62 @@ html[data-theme="dark"] .app-shell.reference-layout #view-overview .dashboard-ca
 .app-shell.reference-layout #view-brief #brief-edit > #brief-edit-label::before{content:none}
 .app-shell.reference-layout #view-brief #brief-edit > #brief-edit-label .ui-icon{width:18px;height:18px}
 .app-shell.reference-layout #view-brief #brief-history[hidden]{display:none!important}
+
+/* Unslop pass: an editable checklist beside a quiet reading pane. */
+.app-shell.reference-layout #view-brief.has-brief > :is(.page-head,.content-grid,.flow-next){
+  width:100%;max-width:1240px;margin-inline:auto!important;
+}
+.app-shell.reference-layout #view-brief.has-brief .form-panel{
+  grid-template-columns:minmax(0,1fr) minmax(320px,.94fr);
+  gap:0 clamp(28px,4vw,56px);padding-inline:0;
+}
+.app-shell.reference-layout #view-brief.has-brief .brief-source-column{
+  grid-column:2;grid-row:1 / span 4;position:sticky;top:16px;min-width:0;
+}
+.app-shell.reference-layout #view-brief.has-brief .source-preview{
+  position:static;margin:0;padding:20px;max-height:min(70vh,700px);
+  background:#f7f8f5;border-color:#dce1db;border-radius:10px;
+}
+.app-shell.reference-layout #view-brief.has-brief .brief-document-heading{
+  position:relative;align-items:flex-end;gap:8px 12px;padding-right:44px;flex-wrap:wrap;
+}
+.app-shell.reference-layout #view-brief.has-brief .brief-document-heading>div{flex:1 1 160px}
+.app-shell.reference-layout #view-brief.has-brief .brief-preview-label{
+  text-transform:none;letter-spacing:0;font-size:12px;font-weight:600;
+}
+.app-shell.reference-layout #view-brief.has-brief .brief-document-heading a{
+  text-underline-offset:3px;min-height:28px;display:inline-flex;align-items:center;
+}
+.app-shell.reference-layout #view-brief.has-brief .brief-readable-copy{
+  margin-top:16px;padding-top:16px;
+}
+.app-shell.reference-layout #view-brief.has-brief .brief-readable-copy pre{
+  max-height:none;overflow:visible;font-size:14px;line-height:1.6;
+}
+.app-shell.reference-layout #view-brief.has-brief #brief-edit{margin:0!important}
+.app-shell.reference-layout #view-brief.has-brief #brief-edit > #brief-edit-label{
+  position:absolute;inset-block-start:12px;inset-inline-end:12px;z-index:1;
+  border:1px solid transparent;background:transparent;
+}
+.app-shell.reference-layout #view-brief.has-brief #brief-edit[open] > .brief-editor{margin-top:16px}
+.app-shell.reference-layout #view-brief.has-brief .requirements-panel .empty-state{
+  padding:16px 0;color:var(--muted);
+}
+.app-shell.reference-layout #view-brief.has-brief .requirements-panel .empty-state p{max-width:44ch}
+.app-shell.reference-layout #view-brief .requirements-panel .count-pill[hidden]{display:none}
+.app-shell.reference-layout #view-brief.has-brief #extract-requirements{
+  border-color:#39463e;background:#39463e;color:#fff;
+}
+.app-shell.reference-layout #view-brief.has-brief #teacher-updates:not([hidden]){
+  grid-column:2;grid-row:5;
+}
+@media(max-width:980px){
+  .app-shell.reference-layout #view-brief.has-brief .brief-source-column{
+    order:2;position:relative;top:auto;width:100%;margin-top:20px;
+  }
+  .app-shell.reference-layout #view-brief.has-brief .source-preview{max-height:none;padding:16px}
+  .app-shell.reference-layout #view-brief.has-brief #teacher-updates:not([hidden]){order:3}
+}
+
+.app-shell.reference-layout #view-brief.has-brief .form-panel{display:block;max-width:920px}
+.app-shell.reference-layout #view-brief.has-brief .source-preview{position:static;max-height:none;width:100%;margin:0 0 18px}

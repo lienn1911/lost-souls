@@ -38,6 +38,8 @@ Sign in through your existing Threadline method, open **My profile**, then choos
 
 ## What works in this build
 
+Team progress now places confirmed assignment requirements beside a section planner. ILMUcode can suggest one owner and task per uncovered requirement; a team member edits and confirms the plan before tasks are created. When THREADLINE_DAILY_PROGRESS_ENABLED=1 is set, after 20:00 in the project's time zone the running server attempts an AI review of saved task updates and readable uploaded evidence, once per local day. The review records section stages and an estimated percentage per owner (0/35/70/100 for no update/working/evidence shared/submitted). It never changes task status or submits work. A private link without readable content does not count as evidence. This in-process scheduler requires an awake server; Render's sleeping free service cannot guarantee an 8 p.m. run, so a continuously running worker or external scheduled trigger is required before promising daily delivery.
+
 - Register, sign in with email/password or Google, create multiple projects, and invite teammates through a project link. Google sign-in requires the server credentials above.
 - Add a teacher to a single project. Preview and publish a read-only snapshot; changes only reach the teacher after a new publication. Revoke access from Teacher sharing.
 - Paste a brief or upload TXT, DOCX, PDF, PNG, JPG, or WEBP. Text PDFs and DOCX are parsed on the server; scanned pages and images use the configured ILMU vision model.

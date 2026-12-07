@@ -154,6 +154,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS editions(id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, report_id INTEGER NOT NULL REFERENCES sources(id), manifest_json TEXT NOT NULL, created_by INTEGER NOT NULL REFERENCES users(id), created_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS hand_ins(id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, report_id INTEGER REFERENCES sources(id), submitted_by TEXT NOT NULL, submitted_where TEXT NOT NULL, recorded_by INTEGER NOT NULL REFERENCES users(id), recorded_at INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS check_reviews(check_id INTEGER NOT NULL REFERENCES checks(id) ON DELETE CASCADE, requirement_id INTEGER NOT NULL REFERENCES requirements(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), decision TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, PRIMARY KEY(check_id,requirement_id));
+        CREATE TABLE IF NOT EXISTS daily_progress(project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, local_date TEXT NOT NULL, result_json TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(project_id,local_date));
         """)
         for table, column, definition in (
             ("tasks", "teacher_visible", "INTEGER NOT NULL DEFAULT 0"),
@@ -641,6 +642,16 @@ class TaskInput(BaseModel):
     participant_ids: list[int] = Field(default_factory=list, max_length=20)
 
 
+class SectionPlanItem(BaseModel):
+    requirement_id: int
+    title: str = Field(min_length=2, max_length=200)
+    owner_id: int
+
+
+class SectionPlan(BaseModel):
+    items: list[SectionPlanItem] = Field(min_length=1, max_length=30)
+
+
 class TaskPatch(BaseModel):
     status: str | None = None
     evidence: str | None = Field(default=None, max_length=50000)
@@ -1118,6 +1129,8 @@ def get_project(project_id: int, threadline_session: str | None = Cookie(None)):
         p["issues"] = [row_dict(r) for r in db.execute("SELECT i.id,i.task_id,i.content,i.resolved,i.created_at,i.resolved_at,i.attachment_id,a.filename attachment_name,u.name author FROM issues i LEFT JOIN task_attachments a ON a.id=i.attachment_id JOIN users u ON u.id=i.user_id JOIN tasks t ON t.id=i.task_id WHERE t.project_id=? ORDER BY i.id DESC", (project_id,))]
         p["activity"] = [row_dict(r) for r in db.execute("SELECT a.action,a.detail,a.created_at,u.name author FROM activity a JOIN users u ON u.id=a.user_id WHERE a.project_id=? ORDER BY a.id DESC LIMIT 30", (project_id,))]
         p["checks"] = [row_dict(r) for r in db.execute("SELECT id,kind,source_id,task_id,result_json,model,created_at,input_hash,requirements_hash,requirements_snapshot,coverage_json FROM checks WHERE project_id=? ORDER BY id DESC LIMIT 10", (project_id,))]
+        daily = db.execute("SELECT local_date,result_json,created_at FROM daily_progress WHERE project_id=? ORDER BY local_date DESC LIMIT 1", (project_id,)).fetchone()
+        p["daily_progress"] = {"local_date": daily["local_date"], "created_at": daily["created_at"], **json.loads(daily["result_json"])} if daily else None
         p["check_reviews"] = [row_dict(r) for r in db.execute("SELECT cr.check_id,cr.requirement_id,cr.decision,cr.note,cr.created_at,u.name reviewer FROM check_reviews cr JOIN users u ON u.id=cr.user_id JOIN checks c ON c.id=cr.check_id WHERE c.project_id=? ORDER BY cr.created_at DESC", (project_id,))]
         latest_report = next((s["id"] for s in p["sources"] if s["kind"] == "report"), None)
         report_content = next((s["content"] for s in p["sources"] if s["kind"] == "report"), "")
@@ -1750,6 +1763,68 @@ def delete_requirement(project_id: int, requirement_id: int, request: Request, t
     return {"ok": True}
 
 
+@app.post("/api/projects/{project_id}/sections/suggest")
+async def suggest_sections(project_id: int, request: Request, threadline_session: str | None = Cookie(None)):
+    same_origin(request)
+    user = auth(threadline_session)
+    with database() as db:
+        membership(db, project_id, user["id"], write=True)
+        members = [row_dict(row) for row in db.execute("SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.role!='teacher' ORDER BY u.name", (project_id,))]
+        requirements = [row_dict(row) for row in db.execute("SELECT id,text FROM requirements WHERE project_id=? AND active=1 AND confirmed=1 ORDER BY id", (project_id,))]
+        covered = {row["requirement_id"] for row in db.execute("SELECT tr.requirement_id FROM task_requirements tr JOIN tasks t ON t.id=tr.task_id WHERE t.project_id=?", (project_id,))}
+    pending = [item for item in requirements if item["id"] not in covered and not is_submission_logistics(item["text"])]
+    if not pending:
+        raise HTTPException(409, "No unassigned confirmed requirements remain")
+    if not members:
+        raise HTTPException(409, "Invite a team member before planning sections")
+    result = await ilmu([
+        {"role": "system", "content": "Suggest a fair division of assignment sections among the listed team members. Return JSON object with items array, each {requirement_id, title, owner_id}. Include every requirement exactly once. Use only the supplied member IDs and requirement IDs. Titles should be short student-facing task names. This is a proposal for human review, not a saved assignment. Do not invent skills, availability or preferences."},
+        {"role": "user", "content": json.dumps({"members": members, "requirements": pending[:30]}, ensure_ascii=False)},
+    ])
+    valid_members = {member["id"] for member in members}
+    valid_requirements = {item["id"] for item in pending[:30]}
+    suggestions = result.get("items") if isinstance(result, dict) else None
+    if not isinstance(suggestions, list):
+        raise HTTPException(502, "ILMUcode could not suggest a valid section plan")
+    proposed = {}
+    for item in suggestions:
+        if not isinstance(item, dict):
+            continue
+        rid, uid = item.get("requirement_id"), item.get("owner_id")
+        title = str(item.get("title", "")).strip()[:200]
+        if type(rid) is int and type(uid) is int and rid in valid_requirements and uid in valid_members and len(title) >= 2:
+            proposed[rid] = {"requirement_id": rid, "owner_id": uid, "title": title}
+    if set(proposed) != valid_requirements:
+        raise HTTPException(502, "ILMUcode missed a section. Try again or assign it manually")
+    return {"items": [proposed[item["id"]] for item in pending[:30]], "model": TEXT_MODEL}
+
+
+@app.post("/api/projects/{project_id}/sections/confirm")
+def confirm_sections(project_id: int, payload: SectionPlan, request: Request, threadline_session: str | None = Cookie(None)):
+    same_origin(request)
+    user = auth(threadline_session)
+    ids = [item.requirement_id for item in payload.items]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(400, "Each requirement can have only one section in this plan")
+    with database() as db:
+        membership(db, project_id, user["id"], write=True)
+        valid_members = {row["user_id"] for row in db.execute("SELECT user_id FROM members WHERE project_id=? AND role!='teacher'", (project_id,))}
+        valid_requirements = {row["id"] for row in db.execute("SELECT id,text FROM requirements WHERE project_id=? AND active=1 AND confirmed=1", (project_id,)) if not is_submission_logistics(row["text"])}
+        if any(item.owner_id not in valid_members or item.requirement_id not in valid_requirements for item in payload.items):
+            raise HTTPException(409, "A member or requirement changed. Review the plan again")
+        covered = {row["requirement_id"] for row in db.execute("SELECT tr.requirement_id FROM task_requirements tr JOIN tasks t ON t.id=tr.task_id WHERE t.project_id=?", (project_id,))}
+        if covered.intersection(ids):
+            raise HTTPException(409, "A section was already assigned. Refresh the plan")
+        created = []
+        for item in payload.items:
+            cur = db.execute("INSERT INTO tasks(project_id,requirement_id,title,owner_id,due,status,evidence,updated_at,blocker_note,teacher_visible) VALUES(?,?,?,?,?,'Not started','',?,'',0)", (project_id, item.requirement_id, item.title.strip(), item.owner_id, "", now()))
+            db.execute("INSERT INTO task_requirements(task_id,requirement_id) VALUES(?,?)", (cur.lastrowid, item.requirement_id))
+            created.append(cur.lastrowid)
+        invalidate_submission(db, project_id)
+        log_activity(db, project_id, user["id"], "sections_confirmed", f"{len(created)} assigned sections")
+    return {"task_ids": created}
+
+
 @app.post("/api/projects/{project_id}/tasks")
 def add_task(project_id: int, payload: TaskInput, request: Request, threadline_session: str | None = Cookie(None)):
     same_origin(request)
@@ -2241,6 +2316,95 @@ async def run_project_check(project_id, user, kind, task_id, expected_source_id,
         cur = db.execute("INSERT INTO checks(project_id,kind,source_id,task_id,result_json,model,created_by,created_at,input_hash,requirements_hash,requirements_snapshot,coverage_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (project_id, kind, source_id, task_id, json.dumps(items), TEXT_MODEL, user["id"], now(), input_hash, requirements_version(requirements), json.dumps(requirements, ensure_ascii=False), json.dumps(coverage)))
         log_activity(db, project_id, user["id"], "check_run", kind)
     return {"id": cur.lastrowid, "items": items, "model": TEXT_MODEL, "source_id": source_id, "requirements_hash": requirements_version(requirements), "requirements_snapshot": requirements, "coverage": coverage}
+
+
+async def run_due_daily_progress(reference: datetime | None = None, only_project_id: int | None = None):
+    """Save one evidence-based snapshot per local project day after 20:00."""
+    reference = reference or datetime.now(ZoneInfo("UTC"))
+    with database() as db:
+        project_query = "SELECT id,timezone FROM projects WHERE archived_at IS NULL AND submission_status!='Submitted'"
+        if only_project_id is not None:
+            project_query += " AND id=?"
+        projects = [row_dict(row) for row in db.execute(project_query, (only_project_id,) if only_project_id is not None else ())]
+    for project in projects:
+        try:
+            local = reference.astimezone(ZoneInfo(project["timezone"] or "UTC"))
+            if local.hour < 20:
+                continue
+            project_id, day = project["id"], local.date().isoformat()
+            with database() as db:
+                if db.execute("SELECT 1 FROM daily_progress WHERE project_id=? AND local_date=?", (project_id, day)).fetchone():
+                    continue
+                tasks = [row_dict(row) for row in db.execute("SELECT t.id,t.title,t.status,t.evidence,t.updated_at,t.owner_id,u.name owner_name FROM tasks t LEFT JOIN users u ON u.id=t.owner_id WHERE t.project_id=? ORDER BY t.id", (project_id,))]
+                if not tasks:
+                    continue
+                for task in tasks:
+                    task["attachments"] = [row["content"][:3000] for row in db.execute("SELECT content FROM task_attachments WHERE task_id=? AND extraction_status!='unavailable' ORDER BY id DESC LIMIT 2", (task["id"],)) if row["content"].strip()]
+                    task["evidence"] = task["evidence"][:5000]
+            payload = [{"id": task["id"], "title": task["title"], "owner": task["owner_name"], "status": task["status"], "update": task["evidence"], "readable_files": task["attachments"]} for task in tasks[:40]]
+            result = await ilmu([
+                {"role": "system", "content": "Review only the supplied task updates and readable file excerpts. Return JSON with sections array of {task_id, stage, note}. Stage must be one of no_update, working, evidence_shared, submitted. Keep notes under 200 characters, concrete and cautious. A link alone is not readable evidence. Do not claim to verify an external document, change task status, or approve submission. Include each task once."},
+                {"role": "user", "content": json.dumps({"tasks": payload}, ensure_ascii=False)},
+            ])
+            candidates = result.get("sections") if isinstance(result, dict) else None
+            if not isinstance(candidates, list):
+                continue
+            proposed = {}
+            allowed = {"no_update", "working", "evidence_shared", "submitted"}
+            task_ids = {task["id"] for task in tasks[:40]}
+            for item in candidates:
+                if not isinstance(item, dict) or type(item.get("task_id")) is not int or item["task_id"] not in task_ids or item.get("stage") not in allowed:
+                    continue
+                proposed[item["task_id"]] = {"task_id": item["task_id"], "stage": item["stage"], "note": str(item.get("note", ""))[:200]}
+            if set(proposed) != task_ids:
+                continue
+            for task in tasks[:40]:
+                if task["status"] == "Submitted":
+                    proposed[task["id"]]["stage"] = "submitted"
+                elif proposed[task["id"]]["stage"] == "submitted":
+                    proposed[task["id"]]["stage"] = "evidence_shared"
+            weights = {"no_update": 0, "working": 35, "evidence_shared": 70, "submitted": 100}
+            owners = {}
+            for task in tasks[:40]:
+                key = str(task["owner_id"] or 0)
+                owner = owners.setdefault(key, {"name": task["owner_name"] or "Unassigned", "task_ids": [], "percent": 0})
+                owner["task_ids"].append(task["id"])
+                owner["percent"] += weights[proposed[task["id"]]["stage"]]
+            for owner in owners.values():
+                owner["percent"] = round(owner["percent"] / len(owner["task_ids"]))
+            snapshot = {"sections": [proposed[task["id"]] for task in tasks[:40]], "owners": owners, "model": TEXT_MODEL, "reviewed_task_count": len(task_ids), "total_task_count": len(tasks)}
+            with database() as db:
+                db.execute("INSERT INTO daily_progress(project_id,local_date,result_json,created_at) VALUES(?,?,?,?) ON CONFLICT(project_id,local_date) DO NOTHING", (project_id, day, json.dumps(snapshot, ensure_ascii=False), now()))
+        except (HTTPException, ValueError, ZoneInfoNotFoundError):
+            # A failed model call remains eligible for the next worker pass.
+            continue
+
+
+async def daily_progress_worker():
+    while True:
+        try:
+            await run_due_daily_progress()
+        except Exception:
+            # Keep the worker alive; the next pass can retry a transient DB failure.
+            pass
+        await asyncio.sleep(60)
+
+
+@app.on_event("startup")
+async def start_daily_progress_worker():
+    if os.environ.get("THREADLINE_DAILY_PROGRESS_ENABLED") == "1":
+        app.state.daily_progress_task = asyncio.create_task(daily_progress_worker())
+
+
+@app.on_event("shutdown")
+async def stop_daily_progress_worker():
+    task = getattr(app.state, "daily_progress_task", None)
+    if task:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
 
 
 @app.get("/api/health")
