@@ -3727,7 +3727,7 @@ html[data-theme] .app-shell.reference-layout :is(#view-projects,#view-overview) 
 .app-shell.reference-layout .folder-first .project-folder-motion{
   position:relative;display:block;flex:0 0 auto;width:144px;height:126px;isolation:isolate;pointer-events:none;
   --glass:var(--folder-glass,#71849e);--glass-deep:var(--project-dot,#263953);
-  --flap-top:28px;--flap-angle:0deg;--paper-lift:0px;
+  --flap-top:28px;--flap-angle:0deg;--paper-lift:0px;--paper-visible:0;
   filter:drop-shadow(0 5px 5px #211d1b24);
 }
 .project-folder-back{
@@ -3737,7 +3737,7 @@ html[data-theme] .app-shell.reference-layout :is(#view-projects,#view-overview) 
 }
 .project-folder-sheet{
   position:absolute;left:calc(50% - 30px);bottom:14px;width:60px;height:48px;border:1px solid #fff;border-radius:6px;
-  background:#f8faf6;opacity:.78;mask-image:linear-gradient(#000 20%,#0009 44%,transparent 72%);
+  background:#f8faf6;opacity:var(--paper-visible);mask-image:linear-gradient(#000 20%,#0009 44%,transparent 72%);
   transform:translateY(var(--paper-lift)) rotate(-5deg);transform-origin:50% 90%;
   transition:transform 240ms cubic-bezier(.2,.8,.25,1);
 }
@@ -3750,9 +3750,9 @@ html[data-theme] .app-shell.reference-layout :is(#view-projects,#view-overview) 
   transition:transform 230ms ease-out,inset-block-start 230ms ease-out;
 }
 @media(hover:hover) and (pointer:fine){
-  .app-shell.reference-layout .folder-first:hover .project-folder-motion{--flap-top:61px;--flap-angle:-25deg;--paper-lift:-10px}
+  .app-shell.reference-layout .folder-first:hover .project-folder-motion{--flap-top:61px;--flap-angle:-25deg;--paper-lift:-10px;--paper-visible:.78}
 }
-.app-shell.reference-layout .folder-first:is(:focus-visible,:active) .project-folder-motion{--flap-top:61px;--flap-angle:-25deg;--paper-lift:-10px}
+.app-shell.reference-layout .folder-first:is(:focus-visible,:active) .project-folder-motion{--flap-top:61px;--flap-angle:-25deg;--paper-lift:-10px;--paper-visible:.78}
 @media(max-width:430px){.app-shell.reference-layout .folder-first .project-folder-motion{zoom:.86}}
 @media(prefers-reduced-motion:reduce){
   .app-shell.reference-layout .folder-first :is(.project-folder-sheet,.project-folder-flap){transition:none}
@@ -3900,8 +3900,9 @@ html[data-theme] .app-shell.reference-layout #view-projects button.folder-first[
 .app-shell.reference-layout #view-brief.has-brief .brief-document-heading{padding:0}
 .app-shell.reference-layout #view-brief.has-brief .brief-file-frame{height:clamp(280px,55vh,560px);background:white}
 .app-shell.reference-layout #view-brief.has-brief .brief-readable-copy pre{margin:0;max-height:320px;overflow:auto}
-#view-brief .brief-readable-copy:has(.brief-full-text[open])>pre{display:none}
-#view-brief .brief-readable-copy .brief-full-text[open]>pre{margin-top:8px}
+#view-brief .brief-readable-copy>pre[hidden]{display:none!important}
+#view-brief .brief-preview-actions{display:flex;margin-top:12px}
+#view-brief #brief-toggle-full{min-height:38px;padding:7px 14px}
 #view-brief :is(.brief-full-text,.brief-checklist-details)>summary{font-size:13px;color:var(--muted);cursor:pointer;min-height:32px;align-content:center}
 .app-shell.reference-layout #view-brief.has-brief .brief-reading-status:not([hidden]){display:block;margin:8px 0;color:var(--muted)}
 .app-shell.reference-layout #view-brief #brief-edit:not([hidden]){margin-top:8px!important}
@@ -3920,3 +3921,52 @@ html[data-theme] .app-shell.reference-layout #view-projects button.folder-first[
   .app-shell.reference-layout #view-brief.has-brief .brief-source-column{order:2}
   .app-shell.reference-layout #view-brief.has-brief #teacher-updates:not([hidden]){order:3}
 }
+
+.app-shell.reference-layout #view-brief.has-brief .brief-source-column{position:relative}
+.app-shell.reference-layout #view-brief.has-brief #brief-edit.has-original-brief > #brief-edit-label{
+  position:absolute;inset:10px 10px auto auto;display:inline-flex;width:44px;min-height:44px;padding:0;
+}
+.app-shell.reference-layout #view-brief.has-brief .brief-source-column:has(#brief-edit.has-original-brief:not([hidden])) .brief-document-heading{padding-inline-end:45px}
+.app-shell.reference-layout #view-brief.has-brief .brief-source-column:has(#brief-edit.has-original-brief[open]) .source-preview :is(.brief-readable-copy,.brief-file-frame,.brief-file-image){display:none!important}
+.app-shell.reference-layout #view-brief #brief-edit:not(.has-original-brief) > #brief-edit-label::after{content:'Add brief';margin-inline-start:6px}
+
+.app-shell.reference-layout #view-brief #brief-edit:not([open]) > .brief-editor{display:none!important}
+.app-shell.reference-layout #view-brief.has-brief #brief-edit .brief-dropzone{order:1;margin-top:0!important}
+.app-shell.reference-layout #view-brief.has-brief #brief-edit #brief-file-name{order:2}
+.app-shell.reference-layout #view-brief.has-brief #brief-edit .brief-paste-option{order:3;margin-top:12px}
+
+.app-shell.reference-layout #view-brief .requirements-panel .panel-heading:has(.requirement-heading-actions){
+  display:flex;align-items:flex-start;flex-direction:row;justify-content:space-between;gap:8px;margin-bottom:12px;
+}
+.app-shell.reference-layout #view-brief .requirement-heading-actions{
+  display:flex;flex-flow:row nowrap;align-items:center;gap:6px;max-width:none;
+}
+.app-shell.reference-layout #view-brief .requirement-heading-actions button{min-height:38px;margin:0;padding:6px 10px;font-size:12px;white-space:nowrap}
+.app-shell.reference-layout #view-brief #requirements-count{display:inline-flex;margin-top:4px;white-space:normal;padding:2px 0;background:transparent;line-height:1.35}
+.app-shell.reference-layout #view-brief #requirements-count[hidden]{display:none}
+.app-shell.reference-layout #view-brief .brief-primary-action:not(:has(> :not([hidden]))){display:none}
+@media(min-width:961px){
+ .app-shell.reference-layout #view-brief .brief-primary-action:has(#extract-source-wrap[hidden]){display:none}
+}
+
+#view-brief .brief-requirement-icons{display:flex;gap:5px;align-items:center;margin-top:4px}
+#view-brief .brief-requirement-icon{
+  display:inline-grid;place-items:center;width:42px;min-height:42px;padding:0;border:1px solid transparent;
+  border-radius:7px;background:transparent;color:#47554e;cursor:pointer;
+}
+#view-brief .brief-requirement-icon .ui-icon{width:17px;height:17px}
+#view-brief .brief-requirement-icon:is(:hover,:focus-visible){background:#e9ede7;border-color:#c4cec5}
+#view-brief .brief-requirement-icon[data-remove-item],#view-brief .brief-requirement-icon[data-remove-requirement]{color:#963f37}
+#requirement-source-dialog{width:min(560px,calc(100vw - 28px));max-height:85vh}
+#requirement-source-dialog .requirement-source-content{padding:22px}
+#requirement-source-dialog form{position:static;padding:0}
+#requirement-source-dialog h2{margin:0 40px 5px 0}
+#requirement-source-name{color:#555e56;margin-bottom:12px;overflow-wrap:anywhere}
+#requirement-source-context{margin:0 0 12px;padding:12px;border-inline-start:2px solid #d9c899;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+#requirement-source-context mark{background:#f4e5a9;color:#272522}
+#requirement-source-download:not([hidden]){display:inline-flex;text-decoration:none}
+
+#view-brief #brief-selection-bar:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--separator)}
+#view-brief #brief-selection-bar label{display:flex;align-items:center;gap:9px;font-size:13px;min-height:34px;font-weight:650;cursor:pointer}
+#view-brief #brief-select-all{width:16px;height:16px;margin:0;accent-color:#39463e}
+#view-brief #brief-selection-status{font-size:12px;color:var(--muted)}

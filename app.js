@@ -28,7 +28,8 @@ let directThread = null, directPoll = null;
 const draftKinds = ['brief', 'announcement', 'report'];
 const savingSources = new Set();
 let briefPreviewPending = false, briefPreviewRequest = 0;
-const pendingRequirementSaves = new Set();
+const pendingRequirementSaves = new Map();
+const requirementSaveQueues = new Map();
 const aiStates = new Map();
 const aiKey = (kind, id = currentId) => `${id}:${kind}`;
 const fileHint = 'PDF, Word (.docx), image or text · up to 10 MB';
@@ -784,6 +785,87 @@ function queueBriefRequirements(projectId, source) {
     else sessionStorage.removeItem(key);
   });
 }
+function editableBriefItems() {
+  return (current?.requirements || []).filter(r => r.active && !r.submission_logistics);
+}
+function effectiveRequirementState(r) {
+  return pendingRequirementSaves.get(r.id) ?? Boolean(r.confirmed);
+}
+function syncBriefSelection() {
+  const items = editableBriefItems(), count = items.filter(effectiveRequirementState).length;
+  const bar = $('#brief-selection-bar'), all = $('#brief-select-all'), badge = $('#requirements-count');
+  bar.hidden = !canEdit() || !items.length;
+  all.checked = items.length > 0 && count === items.length;
+  all.indeterminate = count > 0 && count < items.length;
+  all.setAttribute('aria-label', 'Select all ' + items.length + ' requirements');
+  badge.hidden = !items.length;
+  badge.textContent = count + ' confirmed · ' + (items.length - count) + ' to review';
+  $('#brief-selection-status').textContent = items.some(r => pendingRequirementSaves.has(r.id)) ? 'Saving…' : '';
+  for (const checkbox of $('#requirements-list').querySelectorAll('[data-confirm]')) {
+    const choice = pendingRequirementSaves.get(Number(checkbox.dataset.confirm));
+    if (choice !== undefined) checkbox.checked = choice;
+  }
+}
+function queueRequirementChoices(items, checked) {
+  if (!canEdit() || !items.length) return;
+  const id = currentId;
+  let queue = requirementSaveQueues.get(id);
+  if (!queue) {
+    queue = {items:new Map(), running:false, timer:null, user};
+    requirementSaveQueues.set(id,queue);
+  }
+  for (const item of items) {
+    if (effectiveRequirementState(item) === checked) continue;
+    pendingRequirementSaves.set(item.id,checked);
+    queue.items.set(item.id,checked);
+  }
+  syncBriefSelection();
+  if (queue.items.size && !queue.running) {
+    clearTimeout(queue.timer);
+    queue.timer = setTimeout(() => flushRequirementChoices(id,queue),100);
+  }
+}
+async function flushRequirementChoices(id, queue) {
+  if (queue.running) return;
+  queue.running = true;
+  let changed = false;
+  try {
+    while (queue.items.size) {
+      const batch = new Map([...queue.items].slice(0,500));
+      for (const key of batch.keys()) queue.items.delete(key);
+      try {
+        if (queue.user !== user) throw new Error('Sign in again before confirming requirements.');
+        await api('/projects/' + id + '/requirements/confirm',{method:'POST',body:json({choices:Object.fromEntries(batch)})});
+        changed = true;
+        if (currentId === id && queue.user === user) {
+          for (const r of current?.requirements || []) {
+            if (batch.has(r.id)) r.confirmed = batch.get(r.id);
+          }
+          if (current) current.final_input_hash = null;
+        }
+      } catch (error) {
+        if (currentId === id && queue.user === user) toast('Could not save choices. ' + error.message);
+      } finally {
+        for (const key of batch.keys()) if (!queue.items.has(key)) pendingRequirementSaves.delete(key);
+        if (currentId === id && queue.user === user) syncBriefSelection();
+      }
+    }
+    if (changed && currentId === id && queue.user === user) await loadCurrent(false).catch(() => {});
+  } finally {
+    queue.running = false;
+    if (queue.items.size) void flushRequirementChoices(id,queue);
+    else {
+      requirementSaveQueues.delete(id);
+      if (currentId === id && queue.user === user) {
+        const focused = document.activeElement?.closest('#requirements-list [data-confirm]');
+        const focusedId = focused?.dataset.confirm;
+        renderAll();
+        if (focusedId) $('#requirements-list [data-confirm="' + focusedId + '"]')?.focus({preventScroll:true});
+      }
+    }
+  }
+}
+$('#brief-select-all').addEventListener('change',event => queueRequirementChoices(editableBriefItems(),event.target.checked));
 const briefPageSize = 6;
 function updateBriefList() {
   const button = $('#more-brief-requirements');
@@ -804,6 +886,50 @@ $('#more-brief-requirements').addEventListener('click', (event) => {
   button.setAttribute('aria-expanded', String(expand));
   updateBriefList();
   if (expand) $('#requirements-list .requirement-item:nth-child(7) summary')?.focus();
+});
+$('#brief-preview').addEventListener('click', (event) => {
+  const button = event.target.closest('#brief-toggle-full');
+  if (!button) return;
+  const open = button.getAttribute('aria-expanded') !== 'true';
+  button.setAttribute('aria-expanded', String(open));
+  $('#brief-short-text').hidden = open;
+  $('#brief-full-text').hidden = !open;
+  button.textContent = open ? 'Show less' : 'Show full brief';
+});
+const requirementIcons = {
+  source: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h7"/>',
+  edit: '<path d="m15 5 4 4M4 20l4-1L20 7l-4-4L4 15z"/>',
+  remove: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>'
+};
+function requirementIcon(type, attribute, label, id) {
+  return '<button type="button" class="brief-requirement-icon" ' + attribute + '="' + id + '" aria-label="' + label + '" title="' + label + '"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + requirementIcons[type] + '</svg></button>';
+}
+function requirementSourceMatch(r) {
+  const source = current?.sources?.find(item => item.id === r?.source_id);
+  const quote = r?.source_quote?.trim();
+  if (!source || !quote) return null;
+  const content = source.content || '';
+  const offset = content.indexOf(quote);
+  return offset < 0 ? null : {source, quote, content, offset};
+}
+$('#requirements-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-brief-source]');
+  if (!button) return;
+  const match = requirementSourceMatch(current?.requirements?.find(r => r.id === Number(button.dataset.briefSource)));
+  if (!match) return;
+  const {source,quote,content,offset} = match;
+  const start = Math.max(0, offset - 140), end = offset + quote.length;
+  const contextEnd = Math.min(content.length, end + 140);
+  const mark = document.createElement('mark');
+  mark.textContent = quote;
+  $('#requirement-source-name').textContent = (source.filename || 'Pasted instructions') + (source.has_original ? ' · Saved text' : '');
+  $('#requirement-source-context').replaceChildren((start ? '…' : '') + content.slice(start,offset), mark,
+    content.slice(end, contextEnd) + (contextEnd < content.length ? '…' : ''));
+  const download = $('#requirement-source-download');
+  download.hidden = !source.has_original;
+  if (source.has_original) download.href = '/api/projects/' + currentId + '/sources/' + source.id + '/file';
+  else download.removeAttribute('href');
+  $('#requirement-source-dialog').showModal();
 });
 function renderBrief() {
   const brief = current?.sources?.find((s) => s.kind === 'brief');
@@ -830,8 +956,8 @@ function renderBrief() {
     const pasted = brief.content || '';
     const short = pasted.split(/\r?\n/).slice(0, 8).join('\n').slice(0, 520).trimEnd();
     const long = short.length < pasted.trimEnd().length;
-    const copy = plain ? '<div class="brief-readable-copy"><pre>' + escapeHtml(short || 'No text saved.') + '</pre>' +
-      (long ? '<details class="brief-full-text"><summary>Show full brief</summary><pre>' + escapeHtml(pasted) + '</pre></details>' : '') + '</div>' : '';
+    const copy = plain ? '<div class="brief-readable-copy"><pre id="brief-short-text">' + escapeHtml(short || 'No text saved.') + '</pre>' +
+      (long ? '<pre id="brief-full-text" tabindex="0" aria-label="Full assignment brief" hidden>' + escapeHtml(pasted) + '</pre><div class="brief-preview-actions"><button type="button" class="secondary-button" id="brief-toggle-full" aria-controls="brief-full-text" aria-expanded="false">Show full brief</button></div>' : '') + '</div>' : '';
     preview.innerHTML = '<div class="brief-document-heading"><div><span class="brief-preview-label">Original brief</span><strong>' + escapeHtml(brief.filename || 'Pasted instructions') + '</strong></div>' +
       (file ? '<a class="subtle-button" href="' + fileUrl + '" download>Download original</a>' : '') +
       '</div>' + (file ? original : '') + copy;
@@ -841,11 +967,15 @@ function renderBrief() {
   reading.hidden = !warning;
   reading.textContent = warning;
   const editor = $('#brief-edit');
-  if (editor.dataset.project !== String(currentId)) {
-    editor.dataset.project = String(currentId);
-    editor.open = !brief || !!readDraft('brief');
+  const editorKey = String(currentId) + ':' + (brief?.id || '');
+  if (editor.dataset.sourceKey !== editorKey) {
+    editor.dataset.sourceKey = editorKey;
+    editor.open = !brief || !!readDraft('brief') || $('#brief-file').files.length > 0;
   }
-  $('#brief-edit-label').textContent = brief ? 'Replace brief' : 'Add brief';
+  const briefEditLabel = $('#brief-edit-label');
+  briefEditLabel.setAttribute('aria-label', brief ? 'Edit original brief' : 'Add brief');
+  briefEditLabel.title = brief ? 'Edit original brief' : 'Add brief';
+  editor.classList.toggle('has-original-brief', !!brief);
   editor.hidden = !canEdit();
   setBriefInputMode($('#brief-file').files.length ? 'file' : readDraft('brief') ? 'text' : $('#brief-input-mode').dataset.mode || 'file');
   renderDraftEditor('announcement', latestSource('announcement'));
@@ -867,8 +997,6 @@ function renderBrief() {
   $('#jump-to-brief-preview').hidden = !brief;
   const activeRequirements = requirements.filter((r) => r.active && !r.submission_logistics);
   const submissionTiming = requirements.filter((r) => r.active && r.submission_logistics);
-  $('#requirements-count').hidden = !activeRequirements.length && !pendingRequirementSaves.size;
-  $('#requirements-count').textContent = pendingRequirementSaves.size ? 'Saving requirement choices…' : `${activeRequirements.filter((r) => r.confirmed).length} confirmed · ${activeRequirements.filter((r) => !r.confirmed).length} to review`;
   let timingNote = $('#submission-timing-note');
   if (!timingNote) { timingNote = document.createElement('div'); timingNote.id = 'submission-timing-note'; timingNote.className = 'submission-timing-note'; $('#requirements-list').after(timingNote); }
   timingNote.hidden = !submissionTiming.length;
@@ -883,17 +1011,21 @@ function renderBrief() {
   list.innerHTML = ordered.length ? ordered.map((r) => {
     const id = 'requirement-' + r.id;
     const labels = r.active ? (r.supersedes_id ? 'Replaces #' + r.supersedes_id : '') : 'Superseded';
-    const actions = canEdit() && r.active ? '<button type="button" class="subtle-button" data-edit-requirement="' + r.id + '">Correct checklist item</button><button type="button" class="subtle-button" data-remove-requirement="' + r.id + '">Remove item</button>' : '';
-    const source = r.source_quote ? '<small>Source: '+ escapeHtml(r.source_quote) + '</small>' : !r.source_id ? '<small>Added manually</small>' : '';
+    const actions = canEdit() && r.active
+      ? requirementIcon('edit','data-edit-requirement','Correct checklist item',r.id) + requirementIcon('remove','data-remove-requirement','Remove item',r.id)
+      : '';
+    const match = requirementSourceMatch(r);
+    const source = r.source_quote ? '<small>' + (match ? 'Source: ' : 'Saved quote (not located): ') + escapeHtml(r.source_quote) + '</small>' : !r.source_id ? '<small>Added manually</small>' : '';
+    const sourceAction = match ? requirementIcon('source','data-brief-source','View source passage',r.id) : '';
     return '<div class="requirement-item' + (r.active ? '' : ' superseded') + '" id="' + id + '">' +
-      (r.submission_logistics ? '<span class="submission-tag">Timing</span>' : '<input type="checkbox" data-confirm="' + r.id + '" ' + (r.confirmed ? 'checked ' : '') + (!canEdit() || !r.active ? 'disabled ' : '') + 'aria-labelledby="' + id + '-text"/>') +
+      (r.submission_logistics ? '<span class="submission-tag">Timing</span>' : '<input type="checkbox" data-confirm="' + r.id + '" ' + (effectiveRequirementState(r) ? 'checked ' : '') + (!canEdit() || !r.active ? 'disabled ' : '') + 'aria-labelledby="' + id + '-text"/>') +
       '<div class="brief-checklist-body"><strong id="' + id + '-text">' + escapeHtml(r.text) + '</strong><details class="brief-checklist-details"' + (openDetails.has(id) ? ' open' : '') + '><summary>Details</summary>' +
       (labels ? '<small>' + labels + '</small>' : '') + source +
-      (r.source_id ? '<button type="button" class="subtle-button" data-open-source="' + r.source_id + '">View source</button>' : '') +
       (canEdit() && r.active && r.confirmed && !r.submission_logistics && !taskUsed.has(r.id) ? '<button type="button" class="secondary-button requirement-create-task" data-requirement-task="' + r.id + '">Create task</button>' : '') +
-      actions + '</details></div></div>';
+      (sourceAction || actions ? '<div class="brief-requirement-icons">' + sourceAction + actions + '</div>' : '') + '</details></div></div>';
   }).join('') : '<div class="empty-state"><strong>' + (aiStates.get(aiKey('extract'))?.busy ? 'Analyzing the brief.' : 'No requirements yet.') + '</strong><p>' + (brief ? 'Let AI draft a checklist, or add an item.' : 'Add the original brief to begin.') + '</p></div>';
   updateBriefList();
+  syncBriefSelection();
   $('#task-requirement').innerHTML = activeRequirements.filter((r) => r.confirmed).map((r) => `<label class="check-label"><input type="checkbox" name="requirement_ids" value="${r.id}"/>${escapeHtml(r.text)}</label>`).join('') || '<p class="field-help">No confirmed report requirements yet.</p>';
   const sourceSelect = $('#requirement-source'), previousSource = sourceSelect.value, sameProject = sourceSelect.dataset.project === String(currentId);
   if (!sameProject) delete sourceSelect.dataset.touched;
@@ -1443,7 +1575,10 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && 
 document.addEventListener('change', (event) => {
   if (event.target.id === 'requirement-source') event.target.dataset.touched = 'true';
 
-  if (event.target.dataset.confirm) handle(async () => { const r = current.requirements.find((x) => x.id === Number(event.target.dataset.confirm)); const checkbox = event.target; pendingRequirementSaves.add(r.id); checkbox.disabled = true; $('#requirements-count').textContent = 'Saving requirement choices…'; try { await api(`/projects/${currentId}/requirements/${r.id}`,{method:'PATCH',body:json({text:r.text,confirmed:checkbox.checked})}); await loadCurrent(); } finally { pendingRequirementSaves.delete(r.id); checkbox.disabled = false; renderAll(); } });
+  if (event.target.dataset.confirm) {
+    const r = editableBriefItems().find(item => item.id === Number(event.target.dataset.confirm));
+    if (r) queueRequirementChoices([r],event.target.checked);
+  }
   if (event.target.dataset.status) handle(async () => { const id = Number(event.target.dataset.status), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({status:event.target.value,expected_updated_at:task.updated_at})}); await loadCurrent(); });
   if (event.target.dataset.merged) handle(async () => { const id = Number(event.target.dataset.merged), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({merged_to_report:event.target.checked,expected_updated_at:task.updated_at})}); await loadCurrent(); toast(event.target.checked ? 'Marked as merged into the main report.' : 'Marked as not yet merged.'); });
   if (event.target.dataset.taskOwner) handle(async () => { const id = Number(event.target.dataset.taskOwner), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({owner_id:event.target.value ? Number(event.target.value) : null,expected_updated_at:task.updated_at})}); await loadCurrent(); toast('Task owner updated.'); });
@@ -1907,6 +2042,7 @@ $('#add-deliverable').addEventListener('click', () => handle(async () => { if (!
 $('#add-resource').addEventListener('click', () => handle(async () => { if (!requireProject()) return; const name = $('#resource-name').value.trim(), url = $('#resource-url').value.trim(); if (!name || !/^https?:\/\//i.test(url)) return toast('Enter a name and an http(s) link.'); await api(`/projects/${currentId}/resources`,{method:'POST',body:json({name,url,teacher_visible:$('#resource-teacher-visible').checked})}); $('#resource-name').value = ''; $('#resource-url').value = ''; $('#resource-teacher-visible').checked = false; await loadCurrent(); toast('Document link shared with your team.'); }));
 $('#run-check').addEventListener('click', () => {
   if (!requireProject() || !canEdit()) return;
+  if (pendingRequirementSaves.size) return toast('Wait for the checklist changes to finish saving.');
   if (readDraft('report') || $('#report-file').files.length) return toast('Save the current report draft or file before checking.');
   const report = latestSource('report'), inputHash = current.final_input_hash;
   if (!report || !inputHash) return toast('Save a readable report and confirm the requirements before checking.');
