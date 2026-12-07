@@ -233,7 +233,7 @@ function syncNavigationContext() {
   if (!insideProject && $('#project-switcher-panel').matches(':popover-open')) $('#project-switcher-panel').hidePopover();
   $('#workspace-current').hidden = true;
 }
-function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view && (!el.dataset.taskNav || el.dataset.taskNav === workspaceTaskTab)); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'calendar') renderOverviewCalendar(); if (view === 'brief') renderBrief(); for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
+function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view && (!el.dataset.taskNav || el.dataset.taskNav === workspaceTaskTab)); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'calendar') renderOverviewCalendar(); if (view === 'brief') renderBrief(); if (view === 'api-settings') { $('#api-settings-title').focus({preventScroll:true}); void loadIlmuSettings(); } for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
 function renderAll() { if (!$('#section-plan-disclosure')) { const details = document.createElement('details'); details.id = 'section-plan-disclosure'; details.innerHTML = '<summary id="section-plan-summary">Set up team sections</summary>'; $('#section-plan').before(details); details.append($('#section-plan')); $('#export-calendar').before($('#new-task-button')); } lastRenderedDay = localToday(); renderOverview(); renderWorkspaceTasks(); renderNotifications(); renderMessages(); renderGlobalSearch(); renderProjectOverview(); renderBrief(); renderTasks(); renderCheck(); renderTeacherView(); syncAssistantProject(); document.querySelectorAll('#new-task-button,#save-brief,#save-announcement,#save-report,#add-resource,#add-deliverable').forEach((el) => { el.disabled = !canEdit() || Array.from(savingSources).some((kind) => el.id === `save-${kind}`); }); for (const kind of draftKinds) { $(`#${kind}-input`).readOnly = !canEdit() || savingSources.has(kind); $(`#${kind}-file`).disabled = !canEdit() || savingSources.has(kind); } }
 function renderMessages() {
   const comments = current?.role === 'teacher' ? [] : (current?.comments || []);
@@ -485,7 +485,7 @@ function openAssistantReference(type, id) {
   if (targetId) setTimeout(() => document.getElementById(targetId)?.scrollIntoView({behavior:'smooth', block:'center'}), 120);
 }
 function syncWelcomeScreen() {
-  const show = projects.length === 0 && !['profile', 'projects', 'workspace-tasks', 'calendar'].includes(activeView);
+  const show = projects.length === 0 && !['profile', 'api-settings', 'projects', 'workspace-tasks', 'calendar'].includes(activeView);
   $('#app-shell').classList.toggle('is-new-workspace', show);
   $('#welcome-screen').hidden = !show;
 }
@@ -748,6 +748,7 @@ function renderAIAction(kind, disabled) {
   button.disabled = disabled || !!state?.busy;
   button.textContent = state?.busy ? (final ? 'Checking…' : 'Extracting…') : (final ? 'Check saved version with ILMUcode' : 'Extract requirements');
   status.textContent = state?.message || '';
+  if (!final) $('#brief-connect-ilmu').hidden = !state?.showKeySettings;
   status.classList.toggle('is-error', !!state?.error);
 }
 async function runAIAction(kind, execute) {
@@ -760,7 +761,7 @@ async function runAIAction(kind, execute) {
     aiStates.set(key, {message});
     if (currentId === id) await loadCurrent();
   } catch (error) {
-    aiStates.set(key, {error:true,message:error.message + ' Your saved files were not changed.'});
+    aiStates.set(key, {error:true,showKeySettings:/API key settings|ILMU_API_KEY/i.test(error.message),message:error.message + ' Your saved files were not changed.'});
     if (currentId === id && error.status === 409) await loadCurrent().catch(() => {});
   } finally {
     if (currentId === id) render();
@@ -1019,7 +1020,7 @@ function renderBrief() {
     const sourceAction = match ? requirementIcon('source','data-brief-source','View source passage',r.id) : '';
     return '<div class="requirement-item' + (r.active ? '' : ' superseded') + '" id="' + id + '">' +
       (r.submission_logistics ? '<span class="submission-tag">Timing</span>' : '<input type="checkbox" data-confirm="' + r.id + '" ' + (effectiveRequirementState(r) ? 'checked ' : '') + (!canEdit() || !r.active ? 'disabled ' : '') + 'aria-labelledby="' + id + '-text"/>') +
-      '<div class="brief-checklist-body"><strong id="' + id + '-text">' + escapeHtml(r.text) + '</strong><details class="brief-checklist-details"' + (openDetails.has(id) ? ' open' : '') + '><summary>Details</summary>' +
+      '<div class="brief-checklist-body"><strong id="' + id + '-text">' + escapeHtml(r.text) + '</strong><details class="brief-checklist-details"' + (openDetails.has(id) ? ' open' : '') + '><summary aria-label="Requirement details">Details</summary>' +
       (labels ? '<small>' + labels + '</small>' : '') + source +
       (canEdit() && r.active && r.confirmed && !r.submission_logistics && !taskUsed.has(r.id) ? '<button type="button" class="secondary-button requirement-create-task" data-requirement-task="' + r.id + '">Create task</button>' : '') +
       (sourceAction || actions ? '<div class="brief-requirement-icons">' + sourceAction + actions + '</div>' : '') + '</details></div></div>';
@@ -1098,10 +1099,10 @@ function renderSectionPlan(tasks) {
   const covered = new Set(tasks.flatMap((task) => task.requirement_ids?.length ? task.requirement_ids : task.requirement_id ? [task.requirement_id] : []));
   const pending = (current?.requirements || []).filter((item) => item.active && item.confirmed && !item.submission_logistics && !covered.has(item.id)).slice(0,30);
   const planDisclosure = $('#section-plan-disclosure');
-  planDisclosure.hidden = !pending.length && !!tasks.length;
-  if (projectChanged || !tasks.length) planDisclosure.open = !tasks.length;
-  $('#section-plan-summary').hidden = !tasks.length;
-  $('#section-plan-summary').textContent = `Assign ${pending.length} remaining ${pending.length === 1 ? 'section' : 'sections'}`;
+  planDisclosure.hidden = !pending.length;
+  if (projectChanged) planDisclosure.open = false;
+  $('#section-plan-summary').hidden = false;
+  $('#section-plan-summary').textContent = 'Assign sections (' + pending.length + ')';
   $('#section-plan-columns').hidden = !pending.length;
   $('.section-plan-footer').hidden = !pending.length;
   const members = (current?.members || []).filter((member) => member.role !== 'teacher');
@@ -1266,7 +1267,7 @@ function renderTeamReportProgress() {
     tracking?.status === 'unavailable' || tracking?.status === 'unreadable' ? 'Could not check the linked document. Check sharing or try again.' :
     tracking?.checked_at ? 'Checked ' + formatTimestamp(tracking.checked_at) + (tracking.status === 'partial' ? ' · Text only' : '') :
     tracking ? 'Connected. Waiting for the first estimate.' :
-    latestSource('report') ? 'A report version is saved. Connect a shared Doc to track new changes.' : '';
+    latestSource('report') ? 'Version saved. Connect a shared Doc for AI estimates.' : 'Connect a shared Doc to estimate task progress.';
   $('#team-report-tools').hidden = !tracking || !canImportGoogleReport();
   $('#check-team-report').disabled = trackingBusy || !tasks.length;
   $('#stop-team-report').disabled = trackingBusy;
@@ -1763,7 +1764,44 @@ $('#register-tab').addEventListener('click', () => { setAuthMode('register'); $(
 $('#auth-password-toggle').addEventListener('click', () => setAuthPasswordVisibility($('#auth-password').type === 'password'));
 $('#auth-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const data = new FormData(event.currentTarget); $('#auth-error').textContent = ''; try { await api(`/auth/${authMode}`,{method:'POST',body:json({name:data.get('name') || '',email:data.get('email'),password:data.get('password')})}); await enterWorkspace(true); } catch (error) { $('#auth-error').textContent = error.message; } }); });
 $('#google-login').addEventListener('click', (event) => { if (!googleAvailable) { event.preventDefault(); $('#auth-error').textContent = 'Google login is not configured yet. Use your email and password for now.'; } });
-const signOut = () => handle(async () => { await api('/auth/logout',{method:'POST'}); ++workspaceRequest; ++detailRequest; ++switchRequest; pendingSwitch = 0; projectReads.clear(); $('#project-opening-status').hidden = true; user = null; projects = []; current = null; currentId = null; workspaceTaskTab = 'today'; selectedCalendarDate = ''; calendarMonth = null; $('#workspace-task-project').value = ''; showAuth(); });
+const signOut = () => handle(async () => { await api('/auth/logout',{method:'POST'}); ++ilmuSettingsRequest; $('#ilmu-key').value = ''; showIlmuConnection(false); ++workspaceRequest; ++detailRequest; ++switchRequest; pendingSwitch = 0; projectReads.clear(); $('#project-opening-status').hidden = true; user = null; projects = []; current = null; currentId = null; workspaceTaskTab = 'today'; selectedCalendarDate = ''; calendarMonth = null; $('#workspace-task-project').value = ''; showAuth(); });
+let ilmuSettingsRequest = 0;
+function showIlmuConnection(connected, workspaceKey = false) {
+  $('#ilmu-key-disconnect').hidden = !connected;
+  $('#ilmu-key-status').textContent = connected ? 'Personal key connected for this sign-in.' :
+    workspaceKey ? 'No personal key connected. The workspace key is available.' : 'No API key connected.';
+}
+async function loadIlmuSettings() {
+  const request = ++ilmuSettingsRequest;
+  try {
+    const info = await api('/settings/ilmu', {cache:'no-store'});
+    if (request === ilmuSettingsRequest) showIlmuConnection(info.connected, info.workspace_key);
+  } catch (error) {
+    if (request === ilmuSettingsRequest) $('#ilmu-key-status').textContent = error.message;
+  }
+}
+$('#ilmu-key-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const input = $('#ilmu-key'), connect = $('#ilmu-key-connect'), disconnect = $('#ilmu-key-disconnect');
+  if (connect.disabled) return;
+  const request = ++ilmuSettingsRequest;
+  connect.disabled = disconnect.disabled = true;
+  $('#ilmu-key-status').textContent = 'Testing connection...';
+  const key = input.value.trim();
+  input.value = '';
+  try {
+    await api('/settings/ilmu', {method:'POST', body:json({key})});
+    if (request === ilmuSettingsRequest) showIlmuConnection(true);
+  } catch (error) {
+    if (request === ilmuSettingsRequest) $('#ilmu-key-status').textContent = error.message;
+  } finally {
+    connect.disabled = disconnect.disabled = false;
+  }
+});
+$('#ilmu-key-disconnect').addEventListener('click', () => handle(async () => {
+  await api('/settings/ilmu', {method:'DELETE'});
+  await loadIlmuSettings();
+}));
 const closeAccountMenu = () => { $('#sidebar-account-menu').hidden = true; $('#sidebar-profile-top').setAttribute('aria-expanded','false'); };
 $('#sidebar-profile-top').addEventListener('click', () => { const menu = $('#sidebar-account-menu'); menu.hidden = !menu.hidden; $('#sidebar-profile-top').setAttribute('aria-expanded',String(!menu.hidden)); if (!menu.hidden) menu.querySelector('button')?.focus(); });
 $('#sidebar-account-menu').addEventListener('click', (event) => { if (event.target.closest('button')) closeAccountMenu(); });
@@ -1773,16 +1811,51 @@ $('#logout-button').addEventListener('click', signOut);
 $('#sidebar-collapse').addEventListener('click', () => setSidebarCollapsed(!$('#app-shell').classList.contains('sidebar-collapsed')));
 $('#welcome-signout').addEventListener('click', signOut);
 const tourSteps = [
-  {view:'project', title:'Start with a project', copy:'Create a project for one assignment, or use a link from a teammate to join theirs.', open:'Open project overview'},
-  {view:'brief', title:'Bring in the assignment brief', copy:'Upload the teacher’s instructions or paste the text. Review the checklist ILMUcode suggests, then create tasks from the confirmed requirements.', open:'Open assignment brief'},
-  {view:'tasks', title:'Give every task an owner', copy:'Assign work and set deadlines. Open a task to add a Google Docs link, upload evidence or show the team what’s blocking you.', open:'Open team progress'},
-  {view:'draft', title:'Save the report you want to check', copy:'Connect the group’s Google Doc or add a report file. Save the version you want the team to review.', open:'Open report draft'},
-  {view:'check', title:'Check for gaps before handing in', copy:'Run Final check against the teacher’s requirements. Review what might be missing and what the AI couldn’t verify. Submit in your course portal yourself.', open:'Open final check'}
+  {view:'project', target:'.project-next-step', title:'Start with a project', copy:'Keep the assignment, teammates and deadline together.', open:'Open project overview'},
+  {view:'brief', target:'#brief-edit-label, #extract-requirements', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.', open:'Open assignment brief'},
+  {view:'tasks', target:'#new-task-button', title:'Give each task an owner', copy:'Assign a teammate and a due date so everyone knows what to do next.', open:'Open team progress'},
+  {view:'tasks', target:'#team-report-title', title:'Connect the team report', copy:'Connect a shared Google Doc here for AI estimates and next steps.', open:'Open team progress'},
+  {view:'check', target:'#run-check', title:'Check before submitting', copy:'Pick a saved version and review possible gaps before submitting in your course portal.', open:'Open final check'}
 ];
 const tourDialog = $('#threadline-tour');
 let tourStep = 0, tourAfterCreate = false;
 const tourSeenKey = () => `threadline-tour-v1-${user?.id}`;
 function tourCanNavigate() { return !!current && current.role !== 'teacher'; }
+function placeTourSpotlight(scroll = false) {
+  if (!tourDialog.open) return;
+  const target = !projects.length && tourStep === 0 ? $('#welcome-create') :
+    [...document.querySelectorAll(tourSteps[tourStep].target)].find(el => el.getClientRects().length);
+  const spot = $('.tour-spotlight');
+  spot.hidden = true;
+  tourDialog.classList.remove('has-spotlight');
+  if (!target?.getClientRects().length) return;
+  if (scroll) target.scrollIntoView({block:'center',behavior:'instant'});
+  const box = target.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  const width = Math.min(365, vw - 24), gap = 14;
+  const height = tourDialog.getBoundingClientRect().height;
+  if (box.bottom < 18 || box.top >= vh-18 || !height || width < 240) return;
+  const x = Math.max(6, box.left - 7), y = Math.max(6, box.top - 7);
+  const right = Math.min(vw - 6, box.right + 7), bottom = Math.min(vh - 6, box.bottom + 7);
+  if (right <= x || bottom <= y) return;
+  const clamp = (value, max) => Math.max(12, Math.min(value, max - 12));
+  let panelX = clamp(x, vw - width), panelY;
+  if (bottom + gap + height <= vh - 12) panelY = bottom + gap;
+  else if (y - gap - height >= 12) panelY = y - gap - height;
+  else if (right + gap + width <= vw - 12) {
+    panelX = right + gap;
+    panelY = clamp(y, vh - height);
+  } else if (x - gap - width >= 12) {
+    panelX = x - gap - width;
+    panelY = clamp(y, vh - height);
+  } else return;
+  Object.assign(spot.style, {left:x+'px',top:y+'px',width:(right-x)+'px',height:(bottom-y)+'px'});
+  tourDialog.style.setProperty('--tour-x',panelX+'px');
+  tourDialog.style.setProperty('--tour-y',panelY+'px');
+  tourDialog.classList.add('has-spotlight');
+  spot.hidden = false;
+}
+window.addEventListener('resize', () => placeTourSpotlight());
 function renderTour() {
   const step = tourSteps[tourStep];
   $('#tour-count').textContent = `Step ${tourStep + 1} of ${tourSteps.length}`;
@@ -1793,14 +1866,17 @@ function renderTour() {
   const open = $('#tour-open');
   open.hidden = !canCreate && !tourCanNavigate();
   open.textContent = canCreate ? 'Create a project now' : step.open;
-  $('#tour-back').disabled = tourStep === 0;
+  $('#tour-back').hidden = tourStep === 0;
+  $('#tour-next').hidden = canCreate;
   $('#tour-next').textContent = tourStep === tourSteps.length - 1 ? 'Done' : 'Next';
 }
 function openTour(step = 0) {
   if (!user || tourDialog.open || $('#app-shell').hidden) return;
   tourStep = step;
+  if (tourCanNavigate() && step === 0) navigate(tourSteps[0].view);
   renderTour();
   tourDialog.showModal();
+  requestAnimationFrame(() => placeTourSpotlight(true));
   $('#tour-title').focus({preventScroll:true});
 }
 function markTourSeen() { if (user) localStorage.setItem(tourSeenKey(), '1'); }
@@ -1812,11 +1888,13 @@ function moveTour(step) {
   tourStep = step;
   if (tourCanNavigate()) navigate(tourSteps[step].view);
   renderTour();
+  requestAnimationFrame(() => placeTourSpotlight(true));
   $('#tour-title').focus({preventScroll:true});
 }
 document.querySelectorAll('[data-start-tour]').forEach(button => button.addEventListener('click', () => openTour()));
 $('#tour-skip').addEventListener('click', () => { markTourSeen(); tourDialog.close(); });
 tourDialog.addEventListener('cancel', () => markTourSeen());
+tourDialog.addEventListener('close', () => { tourDialog.classList.remove('has-spotlight'); $('.tour-spotlight').hidden = true; });
 $('#tour-back').addEventListener('click', () => { if (tourStep > 0) moveTour(tourStep - 1); });
 $('#tour-next').addEventListener('click', () => {
   if (tourStep === tourSteps.length - 1) { markTourSeen(); tourDialog.close(); }
@@ -2222,9 +2300,9 @@ async function enterWorkspace(fromLogin = false) {
     [user] = await Promise.all([api('/auth/me'), list]);
     const params = new URLSearchParams(location.search);
     const savedView = fromLogin ? 'overview' : sessionStorage.getItem('threadline-view-' + user.id);
-    const view = params.has('google_linked') || params.has('microsoft_linked') ? 'profile' : savedView;
+    const view = params.get('view') === 'api-settings' ? 'api-settings' : params.has('google_linked') || params.has('microsoft_linked') ? 'profile' : savedView;
     const joined = await loadProjects(undefined, {list, deferDetail: !projectViews.includes(view)});
-    navigate(joined ? 'people' : current && projectViews.includes(view) ? view : ['overview','projects','profile','workspace-tasks','calendar'].includes(view) ? view : 'overview');
+    navigate(joined ? 'people' : current && projectViews.includes(view) ? view : ['overview','projects','profile','api-settings','workspace-tasks','calendar'].includes(view) ? view : 'overview');
     showApp();
     setStartupMessage('');
     if (!joined && !params.has('auth_error') && !params.has('google_linked') && !params.has('microsoft_linked')) maybeOpenTour();

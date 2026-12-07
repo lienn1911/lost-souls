@@ -2981,7 +2981,7 @@ html[data-theme="dark"] #view-activity .project-activity-list strong{color:#242a
 #view-tasks .task-planning-disclosure{border-top:1px solid #b9c3ba;margin-top:25px;padding-top:16px}
 #view-tasks .task-planning-disclosure>summary{cursor:pointer;font-weight:700;color:#27372b;padding:5px 0 14px}
 #view-tasks .task-planning-disclosure .team-progress-layout{margin-top:5px}
-#view-tasks.is-planning :is(.team-workbench,.daily-progress-note,.task-list-heading,.task-owner-filters,.task-search,.task-list,.task-planning-disclosure,.task-extras,.flow-next){display:none!important}
+#view-tasks.is-planning :is(.daily-progress-note,.task-list-heading,.task-owner-filters,.task-search,.task-list,.task-planning-disclosure,.task-extras,.flow-next){display:none!important}
 
 @media(max-width:600px){#view-tasks .team-workbench{padding:14px}#view-tasks .team-workbench-head{align-items:stretch;flex-direction:column}#view-tasks .team-workbench-head button{align-self:flex-start}#view-tasks .task-attention-row{grid-template-columns:minmax(0,1fr) 16px}#view-tasks .task-attention-reasons{grid-column:1;grid-row:2;justify-content:flex-start}#view-tasks .task-attention-row>span:last-child{grid-column:2;grid-row:1 / span 2}#view-tasks .task-list-heading{align-items:flex-start;flex-direction:column}}
 
@@ -4007,3 +4007,51 @@ html[data-theme] .app-shell.reference-layout #view-projects button.folder-first[
 #view-tasks .team-task-estimate p{margin:0;overflow-wrap:anywhere}
 #view-tasks .team-task-estimate summary{cursor:pointer;font-size:12px;margin-top:2px}
 #view-tasks .team-task-estimate-unavailable{margin:8px 0 0;font-size:12px}
+
+/* Keep the brief controls and checklist on the same grid. */
+.app-shell #view-brief #extract-source{
+  appearance:none;min-width:0;width:100%;padding-inline-end:38px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23444b48' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 13px center;background-size:16px;
+}
+.app-shell #view-brief #extract-source-wrap{flex:1;min-width:0}
+.app-shell #view-brief #requirements-list .requirement-item{padding-block:9px;align-items:start;gap:10px}
+.app-shell #view-brief .requirement-item input[data-confirm]{margin-top:4px;accent-color:#364739}
+.app-shell #view-brief #brief-selection-bar{padding-block:3px}
+.app-shell #view-brief .brief-checklist-body{position:relative;min-width:0;padding-right:64px}
+.app-shell #view-brief .brief-checklist-body>strong{display:block;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.app-shell #view-brief .brief-checklist-details:not([open]){margin:0}
+.app-shell #view-brief .brief-checklist-details>summary{
+  position:absolute;top:-3px;right:0;display:flex;align-items:center;min-height:28px;
+  list-style:none;cursor:pointer;font-size:12px;font-weight:500;
+}
+.app-shell #view-brief .brief-checklist-details>summary::-webkit-details-marker{display:none}
+.app-shell #view-brief .brief-checklist-details>summary::marker{content:""}
+.app-shell #view-brief .brief-checklist-details[open]{margin:8px -64px 0 0;padding:8px 0 0;border-top:1px solid var(--separator)}
+.app-shell #view-brief .brief-checklist-details[open]>summary{text-decoration:underline}
+#brief-connect-ilmu:not([hidden]){margin-bottom:8px}
+.profile-api-link{margin-top:16px}
+.ilmu-key-panel{max-width:540px}
+.ilmu-key-panel h2{margin:0 0 8px}
+.ilmu-key-panel>p{line-height:1.5}
+.ilmu-key-panel label{display:block;margin:16px 0 6px}
+.ilmu-key-panel input{box-sizing:border-box;width:100%;min-height:44px;margin-bottom:12px;}
+@media(forced-colors:active){.app-shell #view-brief #extract-source{appearance:auto;background-image:none;padding-inline-end:12px}}
+
+.app-shell.reference-layout #view-tasks .team-report-connection{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;margin:8px 0;padding:10px 0;border-block:0;border-bottom:1px solid var(--separator)}
+#view-tasks .team-report-heading h2{font-size:16px;margin:0}
+#view-tasks #team-report-status{margin:3px 0 0}
+#view-tasks #report-google-methods{grid-column:2;grid-row:1;margin:0;padding:0;border:0}
+#view-tasks #report-google-methods>summary{list-style:none;border:1px solid var(--separator);border-radius:8px;padding:8px 11px;cursor:pointer;font-size:13px;min-height:36px;display:flex;align-items:center}
+#view-tasks #report-google-methods>summary::-webkit-details-marker{display:none}
+#view-tasks #report-google-methods[open]{grid-column:1/-1;grid-row:auto}
+#view-tasks #report-google-methods[open]>summary{width:max-content}
+#view-tasks :is(#team-report-tools,#team-report-import,#team-report-coverage){grid-column:1/-1;margin:0}
+.app-shell.reference-layout #view-tasks .section-plan-head{justify-content:space-between;gap:10px}
+.app-shell.reference-layout #view-tasks #section-plan-disclosure{margin:8px 0 14px}
+#view-tasks #section-plan-summary,#view-tasks .task-extras>summary{min-height:40px;padding-block:8px;cursor:pointer}
+@media(max-width:560px){
+  .app-shell.reference-layout #view-tasks .team-report-connection{grid-template-columns:minmax(0,1fr)}
+  #view-tasks #report-google-methods{grid-column:1;grid-row:auto}
+  #view-tasks #report-google-methods>summary{width:max-content;max-width:100%}
+}

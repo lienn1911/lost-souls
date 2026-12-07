@@ -689,3 +689,10 @@
 @media(max-width:560px){.threadline-tour{inset:auto 12px max(12px,env(safe-area-inset-bottom)) 12px;width:auto;max-height:calc(100dvh - 24px);padding:16px}}
 
 .threadline-tour h2:focus{outline:none}
+
+.threadline-tour .tour-spotlight{pointer-events:none;position:fixed;box-sizing:border-box;border:2px solid #8aa68f;border-radius:10px;box-shadow:0 0 0 200vmax #19282077;z-index:-1}
+.threadline-tour.has-spotlight{inset:var(--tour-y) auto auto var(--tour-x);width:min(365px,calc(100% - 24px));overflow:visible;max-height:none}
+.threadline-tour.has-spotlight::backdrop{background:transparent}
+.threadline-tour [hidden]{display:none!important}
+.threadline-tour .tour-controls:has(#tour-next[hidden]){display:none}
+.threadline-tour .tour-controls:has(#tour-back[hidden]){justify-content:flex-end}
