@@ -577,6 +577,7 @@ function renderProjectPeople() {
 }
 
 function renderProjectOverview() {
+  renderProjectProgress('project-overview');
   $('#project-home-title').textContent = current?.name || 'Project';
   $('#project-overview-meta').textContent = current ? [current.course || 'Group project', current.deadline ? `Due ${formatDate(current.deadline)} (${current.timezone || 'UTC'})` : 'No deadline set'].join(' · ') : '';
   if (current?.archived_at) $('#project-overview-meta').textContent += ' · Archived, read-only';
@@ -627,13 +628,42 @@ function renderAllDeadlines() {
 }
 function renderFolderTile(project, kind) {
   const title = escapeHtml(project.name);
-  return '<button type="button" class="' + kind + ' folder-first" data-project-colour="' + projectColour(project) + '" data-open-project="' + project.id + '" title="' + title + '">' + projectFolderMotion + '<span class="folder-title">' + title + '</span></button>';
+  const tasks = project.all_tasks || [];
+  const submitted = tasks.filter(task => task.status === 'Submitted').length;
+  const percent = tasks.length ? Math.round(submitted*100/tasks.length) : 0;
+  const extra = kind === 'deadline-row' && project.role !== 'teacher' && !project.archived_at ?
+    '<span class="dashboard-folder-meta"><span>'+ (project.deadline ? 'Due '+escapeHtml(formatDate(project.deadline)) : 'No deadline')+
+    '</span>'+(tasks.length ? '<span class="dashboard-folder-track" aria-hidden="true"><i style="width:'+percent+'%"></i></span><span>'+
+      submitted+' of '+tasks.length+' submitted</span>' : '<span>No tasks yet</span>')+'</span>' : '';
+  return '<button type="button" class="' + kind + ' folder-first" data-project-colour="' + projectColour(project) + '" data-open-project="' + project.id + '" title="' + title + '">' + projectFolderMotion + '<span class="folder-title">' + title + '</span>'+extra+'</button>';
 }
 const projectPalette = ['blue', 'sage', 'lavender', 'peach', 'gold', 'cocoa'];
 function projectColour(project) {
   return projectPalette.includes(project.color) ? project.color : projectPalette[Math.abs(Number(project.id) || 0) % projectPalette.length];
 }
+function projectProgress() {
+  if (!current || current.role === 'teacher' || current.archived_at) return null;
+  const tasks = current.tasks || [];
+  const daily = current.daily_progress;
+  const stages = new Map((daily?.sections || []).map((section) => [Number(section.task_id), section.stage]));
+  const weights = {no_update:0, working:35, evidence_shared:70, submitted:100};
+  const hasReview = tasks.some(task => stages.has(Number(task.id)) && task.updated_at <= daily.created_at);
+  const percent = tasks.length ? Math.round(tasks.reduce((total, task) => total + (task.status === 'Submitted' ? 100 : hasReview && task.updated_at <= daily.created_at ? (weights[stages.get(Number(task.id))] === 100 ? 0 : weights[stages.get(Number(task.id))] ?? 0) : 0), 0) / tasks.length) : 0;
+  return {percent, source:hasReview ? `ILMUcode review · ${daily.local_date}` : 'Submitted tasks', caption:hasReview ? `${daily.reviewed_task_count} of ${daily.total_task_count} sections reviewed. Estimate based on saved updates and evidence.` : `${tasks.filter((task) => task.status === 'Submitted').length} of ${tasks.length} tasks submitted. AI estimate appears after an evening review.`};
+}
+function renderProjectProgress(place) {
+  const section = $(`#${place}-progress`);
+  const data = projectProgress();
+  section.hidden = !data;
+  if (!data) return;
+  $(`#${place}-progress-title`).textContent = place === 'project-overview' ? 'Team progress' : current.name + ' progress';
+  $(`#${place}-progress-source`).textContent = data.source;
+  $(`#${place}-progress-percent`).textContent = data.percent + '%';
+  $(`#${place}-progress-meter`).value = data.percent;
+  $(`#${place}-progress-caption`).textContent = data.caption;
+}
 function renderOverviewCalendar() {
+  renderProjectProgress('calendar');
   const activeProjects = projects.filter((project) => !project.archived_at && project.role !== 'teacher');
   const events = activeProjects.flatMap((project) => [
     ...(project.deadline ? [{date:project.deadline, title:'Project deadline', project}] : []),
@@ -652,9 +682,8 @@ function renderOverviewCalendar() {
   $('#calendar-days').innerHTML = Array.from({length:firstWeekday}, () => '<span aria-hidden="true"></span>').join('') + Array.from({length:new Date(year,month+1,0).getDate()}, (_,index) => {
     const day=index+1, date=monthPrefix+String(day).padStart(2,'0'), entries=byDay.get(date) || [];
     const dateLabel = formatDate(date) + (entries.length ? ': ' + entries.length + (entries.length === 1 ? ' deadline' : ' deadlines') : '');
-    const markers=[...new Map(entries.map(({project}) => [project.id,project])).values()];
-    const dots=markers.slice(0,3).map((project) => `<i data-project-colour="${projectColour(project)}"></i>`).join('');
-    return `<button class="calendar-project-day${entries.length ? ' has-deadline' : ''}" type="button" data-calendar-date="${date}" aria-pressed="${date === selectedCalendarDate}" ${date === today ? 'aria-current="date"' : ''} aria-label="${escapeHtml(dateLabel)}"><b>${day}</b><i class="calendar-project-dots" aria-hidden="true">${dots}${markers.length > 3 ? '<small>+</small>' : ''}</i></button>`;
+    const previews = entries.slice(0, 2).map((event) => `<span class="calendar-event-chip" data-project-colour="${projectColour(event.project)}">${escapeHtml(event.taskId ? event.title : event.project.name + ' deadline')}</span>`).join('');
+    return `<button class="calendar-project-day${entries.length ? ' has-deadline' : ''}" type="button" data-calendar-date="${date}" aria-pressed="${date === selectedCalendarDate}" ${date === today ? 'aria-current="date"' : ''} aria-label="${escapeHtml(dateLabel)}"><b>${day}</b><span class="calendar-day-events" aria-hidden="true">${previews}${entries.length > 2 ? `<small>+${entries.length - 2} more</small>` : ''}</span></button>`;
   }).join('');
   const selected = $('#calendar-date-events');
   const groups = new Map();
@@ -685,43 +714,28 @@ function sortedWorkspaceTasks(available, todayOnly) {
 }
 
 
-let dashboardRailTab = 'today';
 function renderDashboardToday() {
-  const list = $('#dashboard-today-list');
-  const panel = $('#dashboard-rail-panel');
-  const available = projects.filter((project) => !project.archived_at && project.role !== 'teacher');
+  const available = projects.filter(project => !project.archived_at && project.role !== 'teacher');
   const today = localToday();
-  const overdue = dashboardRailTab === 'overdue';
-  const tasks = sortedWorkspaceTasks(available, true).filter((task) => overdue ? task.due < today : task.due === today);
-  const overdueProjects = overdue ? available.filter((project) => project.deadline && project.deadline < today && project.submission_status !== 'Submitted') : [];
-  panel.setAttribute('aria-labelledby', 'dashboard-tab-' + dashboardRailTab);
-  $('#dashboard-today-summary').textContent = overdue ? `${tasks.length} overdue tasks · ${overdueProjects.length} overdue projects` : `${tasks.length} due today`;
-  const taskRows = tasks.slice(0, 5).map((task) =>
-    '<button type="button" class="dashboard-today-task" data-open-workspace-task="' + task.id + '" data-task-project="' + task.project_id + '"><span><strong>' + escapeHtml(task.title) + '</strong><small>' + escapeHtml(task.project_name) + '</small></span><span class="dashboard-task-due' + (overdue ? ' is-overdue' : '') + '">' + (overdue ? escapeHtml(formatDate(task.due)) : 'Due today') + '</span></button>'
-  ).join('');
-  const projectRows = overdueProjects.map((project) => '<button type="button" class="dashboard-today-task" data-open-project="' + project.id + '"><span><strong>' + escapeHtml(project.name) + '</strong><small>Project deadline</small></span><span class="dashboard-task-due is-overdue">' + escapeHtml(formatDate(project.deadline)) + '</span></button>').join('');
-  list.innerHTML = taskRows + projectRows || '<p class="dashboard-today-empty">' + (overdue ? 'No overdue tasks or projects.' : 'No open tasks due today.') + '</p>';
+  const all = sortedWorkspaceTasks(available, false);
+  const open = all.filter(task => task.status !== 'Submitted');
+  const due = open.filter(task => task.due === today);
+  const overdue = open.filter(task => task.due && task.due < today);
+  const stats = [
+    ['Open tasks',open.length], ['Submitted',all.length-open.length], ['Blocked',open.filter(task => task.status === 'Blocked').length],
+  ];
+  $('#dashboard-work-status').innerHTML = stats.map(([label,count]) =>
+    '<div><strong>'+count+'</strong><span>'+label+'</span></div>').join('');
+  const row = (task,late) => '<button type="button" class="dashboard-today-task" data-open-workspace-task="' +
+    Number(task.id) + '" data-task-project="' + Number(task.project_id) + '"><span><strong>' +
+    escapeHtml(task.title) + '</strong><small>' + escapeHtml(task.project_name) +
+    '</small></span><span class="dashboard-task-due'+(late ? ' is-overdue' : '')+'">'+
+    (late ? escapeHtml(formatDate(task.due)) : 'Today')+'</span></button>';
+  const group = (label,list,late) => '<section class="dashboard-priority-group"><h3>'+label+
+    (list.length ? ' <small>'+list.length+'</small>' : '')+'</h3>'+
+    (list.length ? list.slice(0,4).map(task=>row(task,late)).join('') : '<p>None</p>')+'</section>';
+  $('#dashboard-today-list').innerHTML = group('Today',due,false)+group('Overdue',overdue,true);
 }
-const dashboardRailTabs = [...document.querySelectorAll('[data-rail-tab]')];
-function selectDashboardRailTab(tab) {
-  dashboardRailTab = tab.dataset.railTab;
-  dashboardRailTabs.forEach((button) => {
-    button.setAttribute('aria-selected', String(button === tab));
-    button.tabIndex = button === tab ? 0 : -1;
-  });
-  renderDashboardToday();
-}
-dashboardRailTabs.forEach((tab, index) => {
-  tab.addEventListener('click', () => selectDashboardRailTab(tab));
-  tab.addEventListener('keydown', (event) => {
-    const length = dashboardRailTabs.length;
-    const target = {ArrowRight:(index + 1) % length, ArrowLeft:(index + length - 1) % length, Home:0, End:length-1}[event.key];
-    if (target === undefined) return;
-    event.preventDefault();
-    selectDashboardRailTab(dashboardRailTabs[target]);
-    dashboardRailTabs[target].focus();
-  });
-});
 function renderWorkspaceTasks() {
   const select = $('#workspace-task-project');
   const selected = select.value;
