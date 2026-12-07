@@ -108,6 +108,10 @@ const projectViews = ['project','brief','tasks','draft','check','people','activi
 function syncNavigationContext() {
   const insideProject = !!current && projectViews.includes(activeView);
   const localNav = $('#project-detail-nav');
+  const shell = $('#app-shell');
+  shell.classList.toggle('project-mode', insideProject && current?.role !== 'teacher');
+  shell.classList.toggle('sidebar-collapsed', !insideProject && localStorage.getItem('threadline-sidebar-collapsed') === '1');
+  $('#project-nav-name').textContent = current?.name || 'Project';
   localNav.hidden = !insideProject || current?.role === 'teacher';
   localNav.querySelectorAll('[data-go]').forEach((button) => {
     if (button.dataset.go === activeView) button.setAttribute('aria-current','page');
@@ -398,6 +402,7 @@ function renderOverview() {
   renderOverviewCalendar();
 }
 function renderProjectOverview() {
+  $('#project-home-title').textContent = current?.name || 'Project';
   $('#project-overview-meta').textContent = current ? [current.course || 'Group project', current.deadline ? `Due ${formatDate(current.deadline)} (${current.timezone || 'UTC'})` : 'No deadline set'].join(' · ') : '';
   if (current?.archived_at) $('#project-overview-meta').textContent += ' · Archived, read-only';
   const members = current && current.role !== 'teacher' ? (current.members || []) : [];
@@ -419,6 +424,9 @@ function renderProjectOverview() {
   const unfinished = tasks.filter((task) => task.status !== 'Submitted').length;
   const openIssues = (current?.issues || []).filter((issue) => !issue.resolved).length;
   const unmerged = tasks.filter((task) => task.status === 'Submitted' && !task.merged_to_report).length;
+  $('#project-stat-requirements').textContent = String(requirements.filter((item) => item.confirmed).length);
+  $('#project-stat-open-tasks').textContent = String(unfinished);
+  $('#project-stat-submitted').textContent = String(tasks.length - unfinished);
   const next = current?.archived_at ? ['check','View final check','This project is archived. You can still view its records.']
     : current?.submission_status === 'Submitted' ? ['check','View hand-in','Your team has recorded the submission.']
     : !hasBrief ? ['brief','Add assignment brief','Start with the teacher’s original instructions.']
