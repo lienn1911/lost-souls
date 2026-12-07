@@ -14,6 +14,8 @@ import sqlite3
 import time
 import zipfile
 from contextlib import contextmanager
+from contextvars import ContextVar
+from threading import Lock
 from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlsplit, urlencode
@@ -49,6 +51,35 @@ API_BASE = os.environ.get("ILMU_API_BASE", "https://api.ilmu.ai/v1").rstrip("/")
 TEXT_MODEL = os.environ.get("ILMU_TEXT_MODEL", "ilmu-glm-5.3-flash").strip()
 VISION_MODEL = os.environ.get("ILMU_VISION_MODEL", "ilmu-glm-5.3-flash")
 app = FastAPI(title="Threadline")
+PERSONAL_ILMU_BASE = "https://api.ilmu.ai/v1"
+PERSONAL_ILMU_TTL = 8 * 60 * 60
+_personal_ilmu_keys = {}
+_personal_ilmu_lock = Lock()
+_request_ilmu_key = ContextVar("request_ilmu_key", default=None)
+
+
+def personal_ilmu_key(session):
+    with _personal_ilmu_lock:
+        stamp = now()
+        for session_id in [key for key, pair in _personal_ilmu_keys.items() if pair[1] <= stamp]:
+            _personal_ilmu_keys.pop(session_id, None)
+        pair = _personal_ilmu_keys.get(session)
+        return pair[0] if pair else None
+
+
+def personal_ilmu_session(token):
+    return hashlib.sha256(token.encode()).hexdigest() if token else None
+
+
+@app.middleware("http")
+async def personal_ilmu_context(request, call_next):
+    token = request.cookies.get("threadline_session")
+    key = personal_ilmu_key(personal_ilmu_session(token)) if token and request.url.path.startswith("/api/") else None
+    context = _request_ilmu_key.set(key)
+    try:
+        return await call_next(request)
+    finally:
+        _request_ilmu_key.reset(context)
 
 
 IDENTITY_TABLES = {"users", "projects", "sources", "requirements", "tasks", "comments", "issues", "resources", "checks", "activity", "deliverables", "hand_ins", "editions", "task_attachments", "project_direct_messages"}
@@ -475,9 +506,10 @@ def same_origin(request: Request):
 
 
 async def ilmu(messages, model=TEXT_MODEL, json_mode=True):
-    key = os.environ.get("ILMU_API_KEY", "").strip()
+    personal = _request_ilmu_key.get()
+    key = personal or os.environ.get("ILMU_API_KEY", "").strip()
     if not key:
-        raise HTTPException(503, "ILMU_API_KEY is not configured on the server")
+        raise HTTPException(503, "ILMUcode is not connected. Open API key settings to connect your key.")
     if any(char.isspace() for char in key):
         raise HTTPException(503, "ILMUcode configuration is invalid. Ask the project administrator to check it.")
     flash_prompt_mode = json_mode and model == "ilmu-glm-5.3-flash"
@@ -489,7 +521,7 @@ async def ilmu(messages, model=TEXT_MODEL, json_mode=True):
         payload["response_format"] = {"type": "json_object"}
     try:
         async with httpx.AsyncClient(timeout=90) as client:
-            response = await client.post(f"{API_BASE}/chat/completions", headers={"Authorization": f"Bearer {key}"}, json=payload)
+            response = await client.post(f"{PERSONAL_ILMU_BASE if personal else API_BASE}/chat/completions", headers={"Authorization": f"Bearer {key}"}, json=payload)
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
         if not json_mode:
@@ -506,7 +538,7 @@ async def ilmu(messages, model=TEXT_MODEL, json_mode=True):
         raise HTTPException(504, "ILMUcode took too long to respond. Try again.") from None
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code in {401, 403}:
-            raise HTTPException(502, "ILMUcode authentication failed. Ask the project administrator to check it.") from None
+            raise HTTPException(502, "ILMUcode rejected your key. Reconnect in API key settings." if personal else "ILMUcode authentication failed. Open API key settings to use your own key.") from None
         if exc.response.status_code == 429:
             raise HTTPException(503, "ILMUcode is rate limited. Wait a moment and try again.") from None
         raise HTTPException(502, "ILMUcode did not complete the request. Try again or continue manually.") from None
@@ -980,12 +1012,69 @@ def login(payload: Credentials, response: Response, request: Request):
     return {"id": row["id"], "name": row["name"], "email": row["email"]}
 
 
+@app.get("/api/settings/ilmu")
+def ilmu_connection_status(response: Response, threadline_session: str | None = Cookie(None)):
+    auth(threadline_session)
+    response.headers["Cache-Control"] = "no-store"
+    return {"connected": bool(personal_ilmu_key(personal_ilmu_session(threadline_session))),
+            "workspace_key": bool(os.environ.get("ILMU_API_KEY", "").strip())}
+
+
+@app.post("/api/settings/ilmu")
+async def connect_ilmu_key(request: Request, response: Response, threadline_session: str | None = Cookie(None)):
+    same_origin(request)
+    auth(threadline_session)
+    response.headers["Cache-Control"] = "no-store"
+    if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+        raise HTTPException(415, "Send the key through API key settings.")
+    try:
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 4096:
+                raise HTTPException(413, "The key request is too large.")
+            body.extend(chunk)
+        payload = json.loads(body)
+        raw = payload.get("key") if isinstance(payload, dict) else None
+        key = raw.strip() if isinstance(raw, str) else ""
+    except (ValueError, UnicodeError):
+        key = ""
+    if not re.fullmatch(r"[!-~]{12,512}", key):
+        raise HTTPException(400, "Enter a valid ILMUcode API key without spaces.")
+    probe = _request_ilmu_key.set(key)
+    try:
+        result = await ilmu([{"role": "user", "content": "Reply only with OK."}], json_mode=False)
+        if not isinstance(result, str) or not result.strip():
+            raise HTTPException(502, "ILMUcode did not return a response. Try again.")
+    finally:
+        _request_ilmu_key.reset(probe)
+    auth(threadline_session)
+    session = personal_ilmu_session(threadline_session)
+    personal_ilmu_key(session)
+    with _personal_ilmu_lock:
+        if session not in _personal_ilmu_keys and len(_personal_ilmu_keys) >= 256:
+            raise HTTPException(503, "Personal key sessions are full. Try again later.")
+        _personal_ilmu_keys[session] = (key, now() + PERSONAL_ILMU_TTL)
+    return {"connected": True}
+
+
+@app.delete("/api/settings/ilmu")
+def disconnect_ilmu_key(request: Request, response: Response, threadline_session: str | None = Cookie(None)):
+    same_origin(request)
+    auth(threadline_session)
+    response.headers["Cache-Control"] = "no-store"
+    with _personal_ilmu_lock:
+        _personal_ilmu_keys.pop(personal_ilmu_session(threadline_session), None)
+    return {"connected": False}
+
+
 @app.post("/api/auth/logout")
 def logout(response: Response, request: Request, threadline_session: str | None = Cookie(None)):
     same_origin(request)
     if threadline_session:
         with database() as db:
             db.execute("DELETE FROM sessions WHERE token_hash=?", (hashlib.sha256(threadline_session.encode()).hexdigest(),))
+    with _personal_ilmu_lock:
+        _personal_ilmu_keys.pop(personal_ilmu_session(threadline_session), None)
     response.delete_cookie("threadline_session")
     return {"ok": True}
 

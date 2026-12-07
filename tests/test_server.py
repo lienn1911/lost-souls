@@ -683,6 +683,49 @@ class ApiFlow(unittest.TestCase):
                 self.assertEqual(item["evidence_parts"][0]["evidence_quote"], "Mira Chen")
                 self.assertEqual(bool(item["evidence_parts"][1]["evidence_source"]), expected == "evidence_found")
 
+    def test_personal_ilmu_key_is_verified_isolated_and_cleared(self):
+        import httpx
+        key = "demo-personal-key-not-real"
+        real_client = httpx.AsyncClient
+        path = "/api/settings/ilmu"
+        calls = []
+        def provider(request):
+            self.assertEqual(str(request.url), "https://api.ilmu.ai/v1/chat/completions")
+            calls.append(request.headers.get("Authorization"))
+            if request.headers.get("Authorization") != f"Bearer {key}":
+                return httpx.Response(401, json={"error": "upstream payload is private"})
+            content = ("OK" if b"Reply only with OK." in request.content else json.dumps({
+                "requirements": [{"text":"Include a clear research question.",
+                                  "source_quote":"Include a clear research question."}]}))
+            return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+        self.assertEqual(TestClient(server.app).post(path, json={"key": key}).status_code, 401)
+        self.assertEqual(self.client.post(path, headers={"Origin":"https://different.example"}, json={"key":key}).status_code, 403)
+        with patch.object(server, "API_BASE", "https://unrelated.example/v1"), patch.dict(server.os.environ, {"ILMU_API_KEY": ""}), patch.object(
+            server.httpx, "AsyncClient", side_effect=lambda **kw: real_client(transport=httpx.MockTransport(provider), **kw)
+        ):
+            invalid = self.client.post(path, json={"key":"invalid-test-key"})
+            self.assertEqual(invalid.status_code, 502)
+            self.assertNotIn("upstream payload", invalid.text)
+            connected = self.client.post(path, json={"key": key})
+            connected.raise_for_status()
+            self.assertNotIn(key, connected.text)
+            self.assertEqual(connected.headers["cache-control"], "no-store")
+            self.assertTrue(self.client.get(path).json()["connected"])
+            self.assertFalse(self.member.get(path).json()["connected"])
+            pid = self.client.post("/api/projects", json={"name":"API key test"}).json()["id"]
+            source = self.client.post(f"/api/projects/{pid}/sources",
+                data={"kind":"brief","text":"Include a clear research question."})
+            source.raise_for_status()
+            extracted = self.client.post(f"/api/projects/{pid}/requirements/suggest?source_id={source.json()['id']}")
+            extracted.raise_for_status()
+            self.assertGreaterEqual(calls.count(f"Bearer {key}"), 2)
+            self.client.delete(path).raise_for_status()
+            self.assertFalse(self.client.get(path).json()["connected"])
+            self.client.post(path, json={"key":key}).raise_for_status()
+            session = server.personal_ilmu_session(self.client.cookies.get("threadline_session"))
+            self.client.post("/api/auth/logout").raise_for_status()
+            self.assertIsNone(server.personal_ilmu_key(session))
+
     def test_ilmu_trims_key_and_does_not_echo_transport_header_errors(self):
         import httpx
         key = "fixture-test-token"
