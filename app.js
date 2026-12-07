@@ -575,7 +575,7 @@ function renderProjectOverview() {
   action.textContent = next[1];
   $('#project-focus-list').textContent = next[2];
 }
-const projectFolderMotion = '<span class="project-folder-motion" aria-hidden="true"><span class="project-folder-back"></span><span class="project-folder-sheet project-folder-sheet-left"></span><span class="project-folder-sheet project-folder-sheet-right"></span><span class="project-folder-sheet project-folder-sheet-main"></span><span class="project-folder-flap"></span></span>';
+const projectFolderMotion = '<span class="project-folder-motion" aria-hidden="true"><span class="project-folder-back"></span><span class="project-folder-sheet"></span><span class="project-folder-flap"></span></span>';
 function renderProjectLibrary() {
   const list = $('#project-library-grid');
   const sorted = [...projects].sort((a,b) => Number(!!a.archived_at) - Number(!!b.archived_at) || a.name.localeCompare(b.name) || a.id - b.id);
