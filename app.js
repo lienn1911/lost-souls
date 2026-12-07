@@ -775,7 +775,7 @@ function renderOverviewCalendar() {
     const day=index+1, date=monthPrefix+String(day).padStart(2,'0'), entries=byDay.get(date) || [];
     const entryLabels = entries.map(event => event.taskId ? event.title : event.project.name + ' deadline');
     const dateLabel = formatDate(date) + (entryLabels.length ? ': ' + entryLabels.slice(0,2).join('; ') + (entryLabels.length > 2 ? '; more deadlines' : '') : '');
-    const previews = entries.slice(0, 2).map((event,index) => `<span class="calendar-event-chip" data-project-colour="${projectColour(event.project)}" title="${escapeHtml(entryLabels[index])}"><i></i><span>${escapeHtml(event.taskId ? event.title : event.project.name)}</span></span>`).join('');
+    const previews = entries.slice(0, 2).map((event,index) => `<span class="calendar-event-chip${event.taskId ? '' : ' project-deadline-mark'}" data-project-colour="${projectColour(event.project)}" title="${escapeHtml(entryLabels[index])}"><i></i><span>${escapeHtml(event.taskId ? event.title : event.project.name)}</span></span>`).join('');
     return `<button class="calendar-project-day${entries.length ? ' has-deadline' : ''}" type="button" data-calendar-date="${date}" aria-pressed="${date === selectedCalendarDate}" ${date === today ? 'aria-current="date"' : ''} aria-label="${escapeHtml(dateLabel)}"><b>${day}</b><span class="calendar-day-events" aria-hidden="true">${previews}${entries.length > 2 ? `<small>+${entries.length - 2} more</small>` : ''}</span></button>`;
   }).join('');
   const selected = $('#calendar-date-events');
@@ -791,7 +791,7 @@ function renderOverviewCalendar() {
       const tasks = events.filter(event => event.taskId);
       const name = escapeHtml(project.name);
       const heading = due
-        ? `<button type="button" class="calendar-agenda-due" aria-label="${name}: project deadline" data-open-project="${project.id}"><span>${name}</span><small aria-hidden="true">Due</small></button>`
+        ? `<button type="button" class="calendar-agenda-due" aria-label="${name}: project deadline" data-open-project="${project.id}"><span>${name}</span><small class="project-deadline-mark" aria-hidden="true">Deadline</small></button>`
         : name;
       const items = tasks.map(event => `<li><button type="button" class="overview-calendar-event" aria-label="${escapeHtml(event.title)}: ${name}" data-open-workspace-task="${event.taskId}" data-task-project="${project.id}">${escapeHtml(event.title)}</button></li>`).join('');
       return `<section class="calendar-agenda-project" data-project-colour="${projectColour(project)}"><h4>${heading}</h4>${items ? `<ul>${items}</ul>` : ''}</section>`;
@@ -1256,8 +1256,9 @@ function renderTeamTimeline(tasks, reference, reviews) {
   const keys = days.map(teamDateKey);
   const planned = tasks.filter(task => keys.includes(task.due)).sort((a,b) => a.due.localeCompare(b.due) || a.title.localeCompare(b.title));
   $('#task-week-range').textContent = formatDate(keys[0]) + ' – ' + formatDate(keys[6]);
-  const header = `<div class="team-timeline-header"><span>Task</span><span class="timeline-rail">${days.map((day,i) => `<span class="${keys[i] === teamDateKey(reference) ? 'is-today' : ''}">${day.toLocaleDateString('en-MY',{weekday:'short'})}<b>${day.getDate()}</b></span>`).join('')}</span><span>Progress</span></div>`;
-  $('#task-week-grid').innerHTML = header + (planned.length ? planned.map(task => teamWorkRow(task,reviews.get(task.id),keys.indexOf(task.due))).join('') :
+  const header = `<div class="team-timeline-header"><span>Task</span><span class="timeline-rail">${days.map((day,i) => `<span class="${keys[i] === teamDateKey(reference) ? 'is-today' : ''}${keys[i] === current?.deadline ? ' project-deadline-mark' : ''}" ${keys[i] === current?.deadline ? 'title="Project deadline"' : ''}>${day.toLocaleDateString('en-MY',{weekday:'short'})}<b>${day.getDate()}</b></span>`).join('')}</span><span>Progress</span></div>`;
+  const deadlineInWeek = keys.includes(current?.deadline);
+  $('#task-week-grid').innerHTML = (deadlineInWeek ? `<p class="team-deadline-note"><span class="project-deadline-mark">Project deadline</span> ${escapeHtml(formatDate(current.deadline))}</p>` : '') + header + (planned.length ? planned.map(task => teamWorkRow(task,reviews.get(task.id),keys.indexOf(task.due))).join('') :
     '<p class="team-view-empty">No tasks are due this week. Switch weeks or open List to see all tasks.</p>');
 }
 function renderTeamList(tasks, reviews) {
@@ -1326,11 +1327,12 @@ function renderTaskWeek(tasks) {
     Array.from({length:count}, (_,i) => {
       const key = prefix + String(i+1).padStart(2,'0');
       const entries = byDate.get(key) || [];
-      const label = formatDate(key) + ', ' + entries.length + (entries.length === 1 ? ' task' : ' tasks');
+      const projectDue = key === current?.deadline;
+      const label = formatDate(key) + (projectDue ? ', project deadline' : '') + ', ' + entries.length + (entries.length === 1 ? ' task' : ' tasks');
       const attrs = key === today ? 'aria-current="date"' : '';
-      if (!entries.length) return `<div class="task-month-day is-empty" ${attrs} aria-label="${escapeHtml(label)}"><span class="month-day-number">${i+1}</span></div>`;
+      if (!entries.length && !projectDue) return `<div class="task-month-day is-empty" ${attrs} aria-label="${escapeHtml(label)}"><span class="month-day-number">${i+1}</span></div>`;
       const titleList = entries.slice(0,3).map(task => task.title + ', ' + (taskEstimate(task) === null ? task.status : 'AI estimate ' + taskEstimate(task) + '%') + (reviews.get(task.id) ? ', ' + reviews.get(task.id).label : '')).join('; ');
-      return `<button type="button" class="task-month-day has-tasks" data-task-calendar-date="${key}" ${attrs} aria-label="${escapeHtml(label + ' — ' + titleList)}"><span class="month-day-number">${i+1}${entries.length > 3 ? '<small>+'+(entries.length-3)+'</small>' : ''}</span><span class="month-task-previews">${entries.slice(0,3).map(task => calendarTaskBar(task,reviews.get(task.id))).join('')}</span></button>`;
+      return `<button type="button" class="task-month-day has-tasks${projectDue ? ' has-project-deadline' : ''}" data-task-calendar-date="${key}" ${attrs} aria-label="${escapeHtml(label + (titleList ? ' — ' + titleList : ''))}"><span class="month-day-number">${i+1}${entries.length > 3 ? '<small>+'+(entries.length-3)+'</small>' : ''}</span><span class="month-task-previews">${projectDue ? '<span class="project-deadline-mark month-deadline-label">Project due</span>' : ''}${entries.slice(0,3).map(task => calendarTaskBar(task,reviews.get(task.id))).join('')}</span></button>`;
     }).join('') + '</div>';
 
 }
@@ -1494,7 +1496,9 @@ function renderTasks() {
   const query = $('#task-search').hidden ? '' : $('#task-search').value.trim().toLowerCase();
   const visible = matching.filter(task => !query || `${task.title} ${task.evidence || ''} ${task.owner_name || ''}`.toLowerCase().includes(query))
     .sort((a,b) => (a.due || '9999').localeCompare(b.due || '9999') || a.title.localeCompare(b.title));
-  $('#task-list').innerHTML = visible.length ? visible.map((t) => {
+  const projectDeadline = detailOpen && !selectedTeamTaskId && Boolean(taskCalendarDate && taskCalendarDate === current?.deadline);
+  const dueNote = projectDeadline ? '<p class="team-deadline-note"><span class="project-deadline-mark">Project deadline</span></p>' : '';
+  $('#task-list').innerHTML = dueNote + (visible.length ? visible.map((t) => {
     const attachmentOptions = (t.attachments || []).map((file) => `<option value="${file.id}">${escapeHtml(file.filename)} · #${file.id}</option>`).join('');
     const linkedIds = t.requirement_ids?.length ? t.requirement_ids : t.requirement_id ? [t.requirement_id] : []; const linked = linkedIds.map(id => requirementById.get(id)).filter(Boolean).sort((a,b) => a.id-b.id); const comments = commentsByTask.get(t.id) || []; const issues = issuesByTask.get(t.id) || [];
     const taskCheck = checkByTask.get(t.id)?.[0];
@@ -1535,7 +1539,7 @@ function renderTasks() {
         <div class="comment-list">${comments.map((c) => `<p><strong>${escapeHtml(c.author)}</strong>${c.attachment_id ? ` <small>${escapeHtml(c.attachment_name)} · #${c.attachment_id}</small>` : ''} ${escapeHtml(c.content)}</p>`).join('')}</div>${canEdit() ? `${attachmentOptions ? `<label class="field-label">Discussion relates to<select data-discussion-attachment="${t.id}"><option value="">Whole task</option>${attachmentOptions}</select></label>` : ''}<div class="add-line"><input data-comment-input="${t.id}" placeholder="Add a comment"/><button data-add-comment="${t.id}" aria-label="Add comment">Post</button></div>` : ''}<div class="comment-list">${issues.map((i) => `<p><strong>${escapeHtml(i.author)} · ${i.resolved ? 'Resolved' : 'Open issue'}</strong>${i.attachment_id ? ` <small>${escapeHtml(i.attachment_name)} · #${i.attachment_id}</small>` : ''} ${escapeHtml(i.content)} ${canEdit() ? `<button class="subtle-button" data-resolve-issue="${i.id}" data-resolved="${i.resolved ? 0 : 1}">${i.resolved ? 'Reopen' : 'Resolve'}</button>` : ''}</p>`).join('')}</div>
       </details>` : ''}` : ''}
     </article>`;
-  }).join('') : detailOpen ? `<div class="empty-state"><p>${query ? 'No tasks match your search.' : 'No tasks to show.'}</p></div>` : '';
+  }).join('') : detailOpen && !projectDeadline ? `<div class="empty-state"><p>${query ? 'No tasks match your search.' : 'No tasks to show.'}</p></div>` : '');
   for (const [id,key] of openExtras) {
     const detail = document.getElementById(id)?.querySelector(`[data-task-extra="${key}"]`);
     if (detail) detail.open = true;
