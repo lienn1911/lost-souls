@@ -547,9 +547,9 @@ async def ilmu(messages, model=TEXT_MODEL, json_mode=True):
     personal = _request_ilmu_key.get()
     key = personal or os.environ.get("ILMU_API_KEY", "").strip()
     if not key:
-        raise HTTPException(503, "ILMUcode is not connected. Open API key settings to connect your key.")
+        raise HTTPException(503, "ILMUcode is not connected. Open API key settings to connect your key.", headers={"X-Threadline-Ilmu": "not_connected"})
     if any(char.isspace() for char in key):
-        raise HTTPException(503, "ILMUcode configuration is invalid. Ask the project administrator to check it.")
+        raise HTTPException(503, "The default ILMUcode connection is unavailable. Connect your own key in API key settings.", headers={"X-Threadline-Ilmu": "default_unavailable"})
     flash_prompt_mode = json_mode and model == "ilmu-glm-5.3-flash"
     if flash_prompt_mode:
         # The competition model handles chat prompts. Do not require a provider-specific JSON mode.
@@ -576,7 +576,8 @@ async def ilmu(messages, model=TEXT_MODEL, json_mode=True):
         raise HTTPException(504, "ILMUcode took too long to respond. Try again.") from None
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code in {401, 403}:
-            raise HTTPException(502, "ILMUcode rejected your key. Reconnect in API key settings." if personal else "ILMUcode authentication failed. Open API key settings to use your own key.") from None
+            raise HTTPException(502, "ILMUcode couldn’t use your key. Check it or connect a new one in API key settings." if personal else "The default ILMUcode connection is unavailable. Connect your own key in API key settings.",
+                                headers={"X-Threadline-Ilmu": "key_rejected" if personal else "default_unavailable"}) from None
         if exc.response.status_code == 429:
             raise HTTPException(503, "ILMUcode is rate limited. Wait a moment and try again.") from None
         raise HTTPException(502, "ILMUcode did not complete the request. Try again or continue manually.") from None
@@ -1452,6 +1453,12 @@ def export_project(project_id: int, audience: str = "team", threadline_session: 
 def assistant_fallback(project_id: int, question: str, state: str):
     chinese = bool(re.search(r"[\u3400-\u9fff]", question))
     copy = {
+        "not_connected": ("ILMUcode isn’t connected yet. Open API key settings and connect your key, then try again.",
+                          "还没连接 ILMUcode。打开 API key settings，连接你的密钥后再试。"),
+        "key_rejected": ("ILMUcode couldn’t use your key. Open API key settings to check it or connect a new one.",
+                         "ILMUcode 无法使用你的密钥。去 API key settings 检查或换一把。"),
+        "default_unavailable": ("The default ILMUcode connection isn’t working. Connect your own key in API key settings, or ask the app owner to check the connection.",
+                                "默认的 ILMUcode 连接暂时用不了。你可以去 API key settings 连接自己的密钥，或请管理员检查。"),
         "needs_context": ("I don’t have enough project information to answer that. Try asking about a task, a deadline, or the final check.",
                           "项目里没有足够的信息回答这个问题。可以试试问某项任务、截止日期，或最终检查。"),
         "unavailable": ("I couldn’t answer just now. Your question is still here, so you can send it again.",
@@ -1500,6 +1507,9 @@ async def ask_project_assistant(project_id: int, payload: AssistantQuestion, req
     except TimeoutError:
         return assistant_fallback(project_id, question, "timeout")
     except HTTPException as exc:
+        connection = (exc.headers or {}).get("X-Threadline-Ilmu")
+        if connection in {"not_connected", "key_rejected", "default_unavailable"}:
+            return assistant_fallback(project_id, question, connection)
         state = ("timeout" if exc.status_code == 504 else
                  "busy" if exc.status_code == 429 or (exc.status_code == 503 and "rate limited" in str(exc.detail).lower()) else
                  "unavailable")

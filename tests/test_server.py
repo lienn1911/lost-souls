@@ -1270,6 +1270,9 @@ class AssistantResponse(unittest.TestCase):
             (server.HTTPException(429,"internal limit"),"busy"),
             (server.HTTPException(504,"private trace"),"timeout"),
             (server.HTTPException(502,"private trace 105"),"unavailable"),
+            (server.HTTPException(503,"private trace",headers={"X-Threadline-Ilmu":"not_connected"}),"not_connected"),
+            (server.HTTPException(502,"private trace",headers={"X-Threadline-Ilmu":"key_rejected"}),"key_rejected"),
+            (server.HTTPException(502,"private trace",headers={"X-Threadline-Ilmu":"default_unavailable"}),"default_unavailable"),
             (TimeoutError(),"timeout"),
         ]
         for sample, state in samples:

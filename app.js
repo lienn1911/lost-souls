@@ -104,8 +104,15 @@ async function api(path, options = {}) {
   if (init.body && !(init.body instanceof FormData)) init.headers = { 'Content-Type': 'application/json', ...(init.headers || {}) };
   const response = await fetch(`/api${path}`, init);
   let data; try { data = await response.json(); } catch { data = {}; }
-  if (!response.ok) { const error = new Error(typeof data.detail === 'string' ? data.detail : `Request failed (${response.status})`); error.status = response.status; throw error; }
+  if (!response.ok) { const error = new Error(typeof data.detail === 'string' ? data.detail : `Request failed (${response.status})`); error.status = response.status; error.ilmuState = response.headers.get('X-Threadline-Ilmu'); throw error; }
   return data;
+}
+const ilmuSettingsStates = new Set(['not_connected','key_rejected','default_unavailable']);
+function ilmuConnectionMessage(error) {
+  if (error.ilmuState === 'not_connected') return 'ILMUcode isn’t connected yet. Open API key settings and connect your key.';
+  if (error.ilmuState === 'key_rejected') return 'ILMUcode couldn’t use your key. Check it or connect a new one in API key settings.';
+  if (error.ilmuState === 'default_unavailable') return 'The default ILMUcode connection isn’t working. Connect your own key in API key settings, or ask the app owner to check it.';
+  return '';
 }
 const json = (value) => JSON.stringify(value);
 function canEdit() { return current && current.role !== 'teacher' && !current.archived_at; }
@@ -514,8 +521,23 @@ async function askAssistant(question) {
     if (!active()) return;
     if (typeof result?.answer !== 'string' || !result.answer.trim()) throw new Error('Empty reply');
     pending.remove();
-    if (['unavailable','timeout','busy'].includes(result.state)) input.value = text;
-    addAssistantMessage(result.answer, 'assistant', Array.isArray(result.references) ? result.references : [], result.bullets);
+    const needsSettings = ilmuSettingsStates.has(result.state);
+    if (needsSettings || ['unavailable','timeout','busy'].includes(result.state)) input.value = text;
+    const message = addAssistantMessage(result.answer, 'assistant', Array.isArray(result.references) ? result.references : [], result.bullets);
+    if (needsSettings) {
+      const settings = document.createElement('button');
+      settings.type = 'button';
+      settings.className = 'subtle-button assistant-key-action';
+      settings.textContent = 'API key settings';
+      settings.addEventListener('click', () => {
+        $('#assistant-panel').hidden = true;
+        $('#assistant-toggle').setAttribute('aria-expanded','false');
+        navigate('api-settings');
+        $('#api-settings-title').focus();
+      });
+      message.append(settings);
+      settings.scrollIntoView({block:'nearest'});
+    }
   } catch (error) {
     if (!active()) return;
     pending.remove();
@@ -867,7 +889,8 @@ async function runAIAction(kind, execute) {
     aiStates.set(key, {message});
     if (currentId === id) await loadCurrent();
   } catch (error) {
-    aiStates.set(key, {error:true,showKeySettings:/API key settings|ILMU_API_KEY/i.test(error.message),message:error.message + ' Your saved files were not changed.'});
+    const connection = ilmuConnectionMessage(error);
+    aiStates.set(key, {error:true,showKeySettings:!!connection || /API key settings|ILMU_API_KEY/i.test(error.message),message:(connection || error.message) + ' Your saved files were not changed.'});
     if (currentId === id && error.status === 409) await loadCurrent().catch(() => {});
   } finally {
     if (currentId === id) render();
@@ -1339,7 +1362,7 @@ let sectionPlanDraft = new Map(), sectionPlanProject = null, sectionPlanBusy = f
 function renderSectionPlan(tasks) {
   const panel = $('#section-plan');
   const projectChanged = sectionPlanProject !== currentId;
-  if (projectChanged) { sectionPlanProject = currentId; sectionPlanDraft = new Map(); sectionPlanOpen = false; $('#section-plan-status').textContent = ''; }
+  if (projectChanged) { sectionPlanProject = currentId; sectionPlanDraft = new Map(); sectionPlanOpen = false; $('#section-plan-status').textContent = ''; $('#section-plan-key-settings').hidden = true; }
   const covered = new Set(tasks.flatMap((task) => task.requirement_ids?.length ? task.requirement_ids : task.requirement_id ? [task.requirement_id] : []));
   const pending = (current?.requirements || []).filter((item) => item.active && item.confirmed && !item.submission_logistics && !covered.has(item.id)).slice(0,30);
   const planning = canEdit() && pending.length > 0;
@@ -1388,6 +1411,7 @@ function updateTaskComposer(taskId) {
   if (!card) return;
   const key = taskUpdateKey(currentId,taskId), state = taskUpdateStates.get(key), draft = taskUpdateDrafts.get(key);
   const status = card.querySelector('[data-task-update-status]'), save = card.querySelector('[data-save-evidence]');
+  card.querySelector('[data-task-key-settings]').hidden = !state?.needsSettings;
   if (status) {
     status.textContent = state?.message || '';
     status.classList.toggle('sr-only', state?.message === 'AI review complete.' && Boolean(card.querySelector('.task-review')));
@@ -1409,9 +1433,9 @@ async function saveAndReviewTask(taskId) {
   const text = draft?.text?.trim() || '', file = draft?.file;
   if (!canEdit() || !task || (!text && !file) || taskUpdateStates.get(key)?.busy) return;
   const active = () => currentId === projectId && user === account;
-  const set = (message,busy = false,saving = false) => {
+  const set = (message,busy = false,saving = false,needsSettings = false) => {
     if (user !== account) return;
-    taskUpdateStates.set(key,{message,busy,saving});
+    taskUpdateStates.set(key,{message,busy,saving,needsSettings});
     if (active()) updateTaskComposer(taskId);
   };
   set('Saving update…',true,true);
@@ -1447,8 +1471,9 @@ async function saveAndReviewTask(taskId) {
     set('AI review complete.');
     if (active()) await loadCurrent(false).catch(() => {});
   } catch(error) {
-    const hint = /readable|requirement/i.test(error.message) ? error.message : 'AI could not finish the check. You can still review the saved evidence.';
-    set('Update saved. ' + hint);
+    const connection = ilmuConnectionMessage(error);
+    const hint = connection || (/readable|requirement/i.test(error.message) ? error.message : 'AI could not finish the check. You can still review the saved evidence.');
+    set('Update saved. ' + hint,false,false,Boolean(connection));
   }
 }
 document.addEventListener('input', event => {
@@ -1525,7 +1550,7 @@ function renderTasks() {
         ${lastUpdate ? `<p class="task-last-update">${escapeHtml(lastUpdate.slice(0,160))}${lastUpdate.length > 160 ? '…' : ''}</p>` : ''}
         ${t.attachments?.length ? `<div class="task-work-files">${(t.attachments || []).map((attachment) => `<div class="resource-item"><a href="/api/projects/${currentId}/tasks/${t.id}/attachments/${attachment.id}/file" download>${escapeHtml(attachment.filename)}</a><small>${attachment.extraction_status === 'unavailable' ? 'Text unavailable' : attachment.extraction_status === 'partial' ? 'Text partly readable' : 'Original file'} · #${attachment.id}</small></div>`).join('')}</div>` : ''}
         ${taskCheck?.stale ? '<p class="field-help">Work changed since the last AI review.</p>' : taskItems.length ? `<div class="task-review"><strong>AI review</strong>${checkRows(taskItems.slice(0,2))}</div>` : ''}
-        <p class="field-help task-save-feedback" role="status" data-task-update-status></p>
+        <p class="field-help task-save-feedback" role="status" data-task-update-status></p><button class="subtle-button" type="button" data-task-key-settings data-go="api-settings" hidden>API key settings</button>
       </div>
       ${canEdit() ? `<details class="task-edit-disclosure" data-task-extra="update"><summary>Add update</summary><div class="task-update"><textarea data-evidence-input="${t.id}" aria-label="Task update" placeholder="Paste a document link or write an update…">${escapeHtml(updateDraft.text || '')}</textarea><div class="task-update-actions"><input id="task-upload-${t.id}" type="file" data-evidence-file="${t.id}" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp" hidden/><button type="button" class="subtle-button task-attach-button" data-task-attach data-pick-file="task-upload-${t.id}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-file"></use></svg>Attach file</button><span data-task-file-name></span><button type="button" class="subtle-button" data-remove-task-file="${t.id}" title="Remove selected file" aria-label="Remove selected file" hidden>×</button><button type="button" class="primary-button" data-save-evidence="${t.id}" disabled>Save update</button></div></div></details>` : ''}
       ${canEdit() || hasWork || comments.length || issues.length ? `<details class="task-more" data-task-extra="more"><summary>More${comments.length || issues.length ? ` · ${comments.length + issues.length} in discussion` : ''}</summary>
@@ -2018,14 +2043,18 @@ document.addEventListener('click', (event) => {
   if (event.target.closest('#suggest-sections')) { handle(async () => {
     if (sectionPlanBusy || !canEdit()) return;
     sectionPlanOpen = true;
-    sectionPlanBusy = true; $('#section-plan-status').textContent = 'Generating AI suggestions…'; renderSectionPlan(current?.tasks || []);
+    sectionPlanBusy = true; $('#section-plan-key-settings').hidden = true; $('#section-plan-status').textContent = 'Generating AI suggestions…'; renderSectionPlan(current?.tasks || []);
     try {
       const projectId = currentId;
       const result = await api(`/projects/${projectId}/sections/suggest`,{method:'POST'});
       if (projectId !== currentId) return;
       sectionPlanDraft = new Map(result.items.map((item) => [item.requirement_id,{...item,due:sectionPlanDraft.get(item.requirement_id)?.due || item.due || ''}]));
       $('#section-plan-status').textContent = result.items.some(item => item.date_source === 'default') ? 'Some dates use a starting suggestion. Check all due dates before confirming.' : '';
-    } catch (error) { $('#section-plan-status').textContent = error.message; }
+    } catch (error) {
+      const message = ilmuConnectionMessage(error);
+      $('#section-plan-status').textContent = message || error.message;
+      $('#section-plan-key-settings').hidden = !message;
+    }
     finally { sectionPlanBusy = false; renderSectionPlan(current?.tasks || []); }
   }); return; }
   if (event.target.closest('#confirm-sections')) { handle(async () => {
