@@ -4302,3 +4302,19 @@ html[data-theme] .app-shell.reference-layout #view-workspace-tasks .workspace-ta
  .app-shell.reference-layout.project-mode #view-project .project-home-stats span{font-size:11px}
  .app-shell.reference-layout.project-mode #view-project .project-home-stats strong{font-size:22px}
 }
+/* Keep invitation instructions, links and feedback readable on the dark modal. */
+html[data-theme="dark"] #people-invite-dialog p,
+html[data-theme="dark"] #people-invite-dialog #people-invite-status{color:#e3ddd1}
+html[data-theme="dark"] #people-invite-dialog #people-reset-link{color:#f1d68c}
+html[data-theme="dark"] #people-invite-dialog .modal-close{color:#e3ddd1}
+html[data-theme="dark"] #people-invite-dialog input::placeholder{color:#c9c3b8;opacity:1}
+html[data-theme="dark"] #people-invite-dialog :is(button,input):focus-visible{outline-color:#f1d68c}
+
+/* Align the two stacked Google Docs actions without changing their roles. */
+#view-tasks #report-google-methods>summary,
+#view-tasks #report-google-methods[open]>summary,
+#view-tasks #pick-google-report{
+  box-sizing:border-box;width:min(100%,15rem);min-height:44px;padding:8px 12px;
+  display:inline-flex;align-items:center;justify-content:center;text-align:center;
+  font-size:13px;line-height:1.2;border-radius:8px
+}

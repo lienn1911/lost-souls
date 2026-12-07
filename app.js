@@ -1947,7 +1947,7 @@ $('#welcome-signout').addEventListener('click', signOut);
 const tourByRole = {
   owner:[
     {view:'project', target:'#project-next-action, .project-next-step', title:'Start with a project', copy:'Keep the assignment, teammates and deadline together.'},
-    {view:'brief', target:'#brief-edit-label, #extract-requirements', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.'},
+    {view:'brief', target:'#brief-input, #extract-requirements, #brief-edit-label', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.'},
     {view:'tasks', target:'#new-task-button', title:'Give each task an owner', copy:'Assign a teammate and a due date so everyone knows what to do next.'},
     {view:'tasks', target:'#report-google-methods>summary, #team-report-title', title:'Connect the team report', copy:'Connect a shared Google Doc here for AI estimates and next steps.'},
     {view:'check', target:'#run-check', title:'Check before submitting', copy:'Save the report you plan to submit, then check it for gaps. Submit in your course portal.'},
@@ -1975,7 +1975,8 @@ function clearTourPause() {
 function placeTourSpotlight(scroll = false, alignment = 'center') {
   if (!tourDialog.open) return;
   const target = !projects.length && tourStep === 0 ? $('#welcome-create') :
-    [...document.querySelectorAll(tourSteps()[tourStep].target)].find(el => el.getClientRects().length);
+    tourSteps()[tourStep].target.split(',').flatMap(selector => [...document.querySelectorAll(selector.trim())])
+      .find(el => el.checkVisibility ? el.checkVisibility({visibilityProperty:true}) : el.getClientRects().length);
   const spot = $('.tour-spotlight');
   spot.hidden = true;
   tourDialog.classList.remove('has-spotlight');
@@ -2010,7 +2011,21 @@ function placeTourSpotlight(scroll = false, alignment = 'center') {
   tourDialog.classList.add('has-spotlight');
   spot.hidden = false;
 }
-window.addEventListener('resize', () => placeTourSpotlight());
+let tourLayoutFrame = 0;
+function queueTourLayout(scroll = false) {
+  if (!tourDialog.open) return;
+  if (tourLayoutFrame) cancelAnimationFrame(tourLayoutFrame);
+  tourLayoutFrame = requestAnimationFrame(() => {
+    tourLayoutFrame = 0;
+    placeTourSpotlight(scroll);
+  });
+}
+window.addEventListener('resize', () => queueTourLayout());
+window.addEventListener('scroll', () => queueTourLayout(), {capture:true, passive:true});
+tourDialog.addEventListener('close', () => {
+  if (tourLayoutFrame) cancelAnimationFrame(tourLayoutFrame);
+  tourLayoutFrame = 0;
+});
 function renderTour() {
   const steps = tourSteps(), step = steps[tourStep];
   $('#tour-count').textContent = `Step ${tourStep + 1} of ${steps.length}`;
@@ -2035,7 +2050,7 @@ function openTour(step = 0) {
   else if (!projects.length) navigate('overview');
   renderTour();
   tourDialog.showModal();
-  requestAnimationFrame(() => placeTourSpotlight(true));
+  queueTourLayout(true);
   $('#tour-title').focus({preventScroll:true});
 }
 function markTourSeen() { if (user) localStorage.setItem(tourSeenKey(tourRole), '1'); }
@@ -2054,7 +2069,7 @@ function moveTour(step) {
   tourStep = step;
   if (tourCanNavigate()) navigate(tourSteps()[step].view);
   renderTour();
-  requestAnimationFrame(() => placeTourSpotlight(true));
+  queueTourLayout(true);
   $('#tour-title').focus({preventScroll:true});
 }
 document.querySelectorAll('[data-start-tour]').forEach(button => button.addEventListener('click', () => openTour()));

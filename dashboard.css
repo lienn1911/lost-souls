@@ -674,25 +674,33 @@
 }
 
 /* Quick tour: compact, keyboard-contained and usable at narrow mobile widths. */
-.threadline-tour{position:fixed;inset:auto 24px 24px auto;margin:0;width:min(390px,calc(100% - 48px));max-width:none;max-height:calc(100dvh - 48px);box-sizing:border-box;padding:20px;border:1px solid #cbd4cb;border-radius:16px;background:#fff;color:#182720;box-shadow:0 16px 48px #18272026;overflow:auto}
-.threadline-tour::backdrop{background:#19282045}
+.threadline-tour{position:fixed;inset:auto 24px 24px auto;margin:0;width:min(390px,calc(100% - 48px));max-width:none;max-height:calc(100dvh - 48px);box-sizing:border-box;padding:20px;border:1px solid #d8c17b;border-radius:16px;background:#fff8df;color:#302714;box-shadow:0 16px 48px #211b122e;overflow:auto}
+.threadline-tour::backdrop{background:#221d3a45}
 .threadline-tour .tour-top,.threadline-tour .tour-controls{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.threadline-tour #tour-count{font-size:.8125rem;font-weight:700;color:#495b50;font-variant-numeric:tabular-nums}
-.threadline-tour .tour-meter{height:4px;background:#e6ebe6;margin:6px 0 18px;border-radius:8px;overflow:hidden}
-.threadline-tour .tour-meter span{height:100%;display:block;background:#435b4c}
+.threadline-tour #tour-count{font-size:.8125rem;font-weight:700;color:#625026;font-variant-numeric:tabular-nums}
+.threadline-tour .tour-meter{height:4px;background:#eadfbc;margin:6px 0 18px;border-radius:8px;overflow:hidden}
+.threadline-tour .tour-meter span{height:100%;display:block;background:#ac7a13}
 .threadline-tour h2{margin:0;font-size:1.3rem;line-height:1.25}
-.threadline-tour p{margin:8px 0 10px;font-size:.9375rem;line-height:1.5;color:#34463c}
-.threadline-tour .tour-link{min-height:36px;padding:4px 0;border:0;background:none;color:#2d4939;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:.875rem;cursor:pointer}
+.threadline-tour p{margin:8px 0 10px;font-size:.9375rem;line-height:1.5;color:#514621}
+.threadline-tour .tour-link{min-height:36px;padding:4px 0;border:0;background:none;color:#654600;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:.875rem;cursor:pointer}
 .threadline-tour .tour-open{margin-bottom:8px;text-align:left}
-.threadline-tour .tour-controls{margin-top:8px;padding-top:12px;border-top:1px solid #e6ebe6}
-.threadline-tour button:focus-visible{outline:2px solid #345341;outline-offset:3px}
+.threadline-tour .tour-controls{margin-top:8px;padding-top:12px;border-top:1px solid #eadfbc}
+.threadline-tour button:focus-visible{outline:2px solid #8f6100;outline-offset:3px}
 @media(max-width:560px){.threadline-tour{inset:auto 12px max(12px,env(safe-area-inset-bottom)) 12px;width:auto;max-height:calc(100dvh - 24px);padding:16px}}
 
+.threadline-tour #tour-next{background:#efcf75;color:#302714;border-color:#d3ac4a}
+.threadline-tour #tour-next:hover{background:#f4dc95}
+.threadline-tour #tour-back{background:transparent;color:#654600;border-color:#d8c17b}
+.threadline-tour #tour-back:hover{background:#f8ebc0}
 .threadline-tour h2:focus{outline:none}
 
-.threadline-tour .tour-spotlight{pointer-events:none;position:fixed;box-sizing:border-box;border:2px solid #8aa68f;border-radius:10px;box-shadow:0 0 0 200vmax #19282077;z-index:-1}
+.threadline-tour .tour-spotlight{pointer-events:none;position:fixed;box-sizing:border-box;border:2px solid #e9cb70;border-radius:10px;box-shadow:0 0 0 200vmax #22203177;z-index:-2}
 .threadline-tour.has-spotlight{inset:var(--tour-y) auto auto var(--tour-x);width:min(365px,calc(100% - 24px));overflow:visible;max-height:none}
+.threadline-tour.has-spotlight::before{content:"";position:absolute;inset:0;border-radius:inherit;background:#fff8df;z-index:-1;pointer-events:none}
 .threadline-tour.has-spotlight::backdrop{background:transparent}
 .threadline-tour [hidden]{display:none!important}
 .threadline-tour .tour-controls:has(#tour-next[hidden]){display:none}
 .threadline-tour .tour-controls:has(#tour-back[hidden]){justify-content:flex-end}
+
+/* Course portal submission stays outside the Final check workspace. */
+.submission-shell[hidden]{display:none!important}
