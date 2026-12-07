@@ -568,12 +568,12 @@ function renderProjectPeople() {
     const name = escapeHtml(m.name || 'Unnamed member');
     const initial = escapeHtml((m.name || '?').trim().slice(0,1).toUpperCase());
     const message = canEdit() && !self && m.role !== 'teacher'
-      ? '<button type="button" class="secondary-button project-person-message" data-direct-peer="' + id + '" aria-label="Message ' + name + '">Message</button>' : '';
+      ? '<button type="button" class="secondary-button project-person-message" data-direct-peer="' + id + '" aria-label="Message ' + name + '" title="Message ' + name + '"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7l-5 3v-3H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"/><path d="M8 9.5h8m-8 3h5"/></svg></button>' : '';
     const actions = canManage && !self && m.role !== 'owner'
       ? '<details class="people-row-menu"><summary aria-label="Manage ' + name + '">⋯</summary><button type="button" data-remove-member="' + id + '">Remove access</button></details>' : '';
     return '<li><div class="people-row-person"><span class="project-person-avatar" aria-hidden="true">' + initial + '</span><div class="project-person-identity"><strong>' + name + '</strong>' +
       (self ? '<span class="project-person-self">You</span>' : '') +
-      '</div></div><span class="project-person-role">' + labels[m.role] + '</span><div class="people-row-actions">' + message + actions + '</div></li>';
+      '<span class="project-person-role' + (m.role === 'member' ? ' sr-only' : '') + '">' + labels[m.role] + '</span></div></div><div class="people-row-actions">' + message + actions + '</div></li>';
   }).join('');
 }
 
@@ -780,6 +780,7 @@ function renderAIAction(kind, disabled) {
   const final = kind === 'final', button = $(final ? '#run-check' : '#extract-requirements');
   const status = $(final ? '#report-ai-status' : '#brief-ai-status'), state = aiStates.get(aiKey(kind));
   button.disabled = disabled || !!state?.busy;
+  if (!final) button.toggleAttribute('data-extracting', Boolean(state?.busy));
   button.textContent = state?.busy ? (final ? 'Checking…' : 'Extracting…') : (final ? 'Check report' : 'Extract requirements');
   status.classList.toggle('sr-only', !final && Boolean(state?.busy));
   status.textContent = !final && state?.busy ? 'Extracting requirements.' : state?.message || '';
@@ -1065,6 +1066,9 @@ function renderBrief() {
   timingNote.hidden = !submissionTiming.length;
   if (submissionTiming.length) timingNote.innerHTML = `<strong>Submission timing</strong><p>${submissionTiming.length} saved ${submissionTiming.length === 1 ? 'instruction is' : 'instructions are'} excluded from the report text check. ${current.deadline ? `Project deadline: ${escapeHtml(formatDate(current.deadline))}.` : 'Set the project deadline so the team can track it.'}</p>${current?.role === 'owner' && !current.deadline ? '<button type="button" class="secondary-button" data-set-project-deadline>Set project deadline</button>' : ''}`;
   const list = $('#requirements-list'), more = $('#more-brief-requirements');
+  const extracting = Boolean(aiStates.get(aiKey('extract'))?.busy);
+  list.setAttribute('aria-busy', String(extracting));
+  const skeleton = '<div class="requirements-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>';
   const sameListProject = list.dataset.project === String(currentId);
   if (!sameListProject) more.setAttribute('aria-expanded', 'false');
   list.dataset.project = String(currentId);
@@ -1094,7 +1098,7 @@ function renderBrief() {
       (tools ? '<div class="brief-requirement-icons">' + tools + '</div>' : '') + '</div>' +
       (extra ? '<details class="brief-checklist-details"'+(openDetails.has(id)?' open':'')+'><summary>Details</summary>'+extra+'</details>' : '') +
       '</div></div>';
-  }).join('') : '<div class="empty-state"><strong>' + 'No requirements yet.' + '</strong><p>' + (brief ? 'Let AI draft a checklist, or add an item.' : 'Add the original brief to begin.') + '</p></div>';
+  }).join('') : extracting ? skeleton : '<div class="empty-state"><strong>' + 'No requirements yet.' + '</strong><p>' + (brief ? 'Let AI draft a checklist, or add an item.' : 'Add the original brief to begin.') + '</p></div>';
   updateBriefList();
   syncBriefSelection();
   $('#task-requirement').innerHTML = activeRequirements.filter((r) => r.confirmed).map((r) => `<label class="check-label"><input type="checkbox" name="requirement_ids" value="${r.id}"/>${escapeHtml(r.text)}</label>`).join('') || '<p class="field-help">No confirmed report requirements yet.</p>';
@@ -2350,7 +2354,7 @@ async function suggestBriefRequirements(projectId, sourceId) {
   const logistics = result.skipped_logistics ? ' Submission dates belong in Manage project, not the report checklist.' : '';
   const needsReview = Number(result.needs_review) || 0;
   const saved = Number(result.added) + needsReview;
-  return saved ? saved + ' suggestions added.' + (needsReview ? ' ' + needsReview + ' need a manual source check.' : '') + logistics :
+  return saved ? [needsReview ? needsReview + (needsReview === 1 ? ' item needs' : ' items need') + ' a manual source check.' : '', logistics.trim()].filter(Boolean).join(' ') :
     'No new suggestions. Review the checklist or add an item.' + logistics;
 }
 $('#jump-to-brief-preview').addEventListener('click', () => {

@@ -4344,3 +4344,40 @@ html[data-theme="dark"] #people-invite-dialog :is(button,input):focus-visible{ou
   display:inline-flex;align-items:center;justify-content:center;text-align:center;
   font-size:13px;line-height:1.2;border-radius:8px
 }
+
+/* Extraction stays in the existing button; placeholders are not a second message. */
+#view-brief #extract-requirements{box-sizing:border-box;inline-size:10.5rem;min-inline-size:10.5rem;justify-content:center}
+#view-brief #extract-requirements[data-extracting]{
+ display:inline-flex;align-items:center;gap:8px;opacity:1;
+ color:#634719;background:#fff2ce;border-color:#dfc27a;cursor:wait
+}
+#view-brief #extract-requirements[data-extracting]::before{
+ content:"";box-sizing:border-box;width:14px;height:14px;border:1.5px solid currentColor;
+ border-right-color:transparent;border-radius:50%;animation:brief-spinner .9s linear infinite
+}
+@keyframes brief-spinner{to{transform:rotate(360deg)}}
+.requirements-skeleton{padding-top:6px}
+.requirements-skeleton i{display:flex;align-items:center;min-height:44px;border-bottom:1px solid var(--workspace-divider,#deded6)}
+.requirements-skeleton i::before{content:"";width:13px;height:13px;margin-inline-end:11px;border:1px solid var(--workspace-divider,#deded6);border-radius:3px}
+.requirements-skeleton i::after{content:"";height:7px;width:min(43%,21rem);background:var(--workspace-divider,#e5e3da);border-radius:5px}
+.requirements-skeleton i:nth-child(2)::after{width:min(52%,27rem)}
+.requirements-skeleton i:nth-child(3)::after{width:min(35%,18rem)}
+@media(prefers-reduced-motion:reduce){#view-brief #extract-requirements[data-extracting]::before{animation:none}}
+
+html[data-theme] .app-shell.reference-layout #view-people .project-people-list li{
+ grid-template-columns:minmax(0,1fr) auto;column-gap:10px
+}
+#view-people .project-person-role:not(.sr-only){
+ padding:2px 6px;border:1px solid var(--workspace-divider,#d6d8d0);border-radius:4px;color:inherit
+}
+#view-people .people-row-actions button.project-person-message,
+#view-people .people-row-actions .people-row-menu summary{
+ display:grid;place-items:center;box-sizing:border-box;width:36px;height:36px;min-height:36px;
+ padding:0;border:1px solid transparent;border-radius:7px;text-decoration:none;color:inherit
+}
+#view-people .people-row-actions button.project-person-message .ui-icon{width:18px;height:18px;margin:0}
+#view-people .people-row-actions button.project-person-message:hover{border-color:#cdbc88;background:#fff2ce;color:#493814}
+@media(pointer:coarse){
+ #view-people .people-row-actions button.project-person-message,
+ #view-people .people-row-actions .people-row-menu summary{width:44px;height:44px;min-height:44px}
+}
