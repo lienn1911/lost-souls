@@ -3738,3 +3738,10 @@ html[data-theme] .app-shell.reference-layout :is(#view-projects,#view-overview) 
   .app-shell.reference-layout .folder-first :is(.project-folder-sheet,.project-folder-flap){transition:none}
   .app-shell.reference-layout .folder-first:is(:hover,:focus-visible,:active) .project-folder-motion{--lift-main:0px;--lift-edge:0px;--fan-left:-13deg;--fan-right:14deg;--flap-rest:0deg}
 }
+
+/* Keep desktop priorities aligned with the full dashboard grid. */
+@media (min-width: 1040px) {
+  .app-shell.reference-layout #view-overview.active.has-project > .overview-rail {
+    align-self: stretch;
+  }
+}
