@@ -6,7 +6,19 @@ const formatTimestamp = (seconds) => new Date(seconds * 1000).toLocaleString('en
 const localToday = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`; };
 function linkifyText(value) { return String(value ?? '').split(/(https?:\/\/[^\s<>"']+)/gi).map((part) => /^https?:\/\//i.test(part) ? `<a href="${escapeHtml(part)}" target="_blank" rel="noopener noreferrer">${escapeHtml(part)}</a>` : escapeHtml(part)).join(''); }
 let user = null, projects = [], current = null, currentId = null, authMode = 'login', activeView = 'overview';
+let detailRequest = 0, workspaceRequest = 0, switchRequest = 0, pendingSwitch = 0, lastProjectRead = 0, polling = false;
+const projectReads = new Map();
+function readProject(id) {
+  if (!projectReads.has(id)) projectReads.set(id, api('/projects/' + id).finally(() => projectReads.delete(id)));
+  return projectReads.get(id);
+}
+function setStartupMessage(message, retry = false) {
+  $('#startup-state').hidden = !message;
+  $('#startup-message').textContent = message || '';
+  $('#startup-retry').hidden = !retry;
+}
 let workspaceTaskTab = 'today', selectedCalendarDate = '';
+let calendarMonth = null;
 let taskWeekOffset = 0, taskWeekProject;
 let googleAvailable = false, microsoftAvailable = false, ilmuAvailable = false;
 let lastRenderedDay = '';
@@ -90,20 +102,79 @@ function setAuthMode(mode) {
   $('#auth-submit').textContent = signup ? 'Create account' : 'Sign in';
   $('#auth-error').textContent = '';
 }
-async function loadProjects(preferredId) {
-  projects = await api('/projects');
+async function loadProjects(preferredId, {list, deferDetail = false} = {}) {
+  const revision = ++workspaceRequest, signedIn = user;
+  let next = await (list || api('/projects'));
+  if (revision !== workspaceRequest || user !== signedIn) return false;
   const invite = new URLSearchParams(location.search).get('invite');
   let joinedFromLink = false;
   if (invite) {
-    try { const joined = await api(`/join/${encodeURIComponent(invite)}`, {method:'POST'}); preferredId = joined.project_id; joinedFromLink = true; projects = await api('/projects'); history.replaceState(null, '', location.pathname); toast('You joined the project.'); }
+    try { const joined = await api('/join/' + encodeURIComponent(invite), {method:'POST'}); preferredId = joined.project_id; joinedFromLink = true; next = await api('/projects'); history.replaceState(null, '', location.pathname); toast('You joined the project.'); }
     catch (error) { toast(error.message); }
   }
-  const remembered = Number(localStorage.getItem(`threadline-project-${user.id}`));
-  currentId = preferredId && projects.some((p) => p.id === Number(preferredId)) ? Number(preferredId) : projects.some((p) => p.id === remembered) ? remembered : projects[0]?.id || null;
-  await loadCurrent(false);
+  if (revision !== workspaceRequest || user !== signedIn) return false;
+  const remembered = Number(localStorage.getItem('threadline-project-' + user.id));
+  const id = [Number(preferredId), remembered].find(value => next.some(project => project.id === value)) || next[0]?.id || null;
+  ++detailRequest;
+  projects = next;
+  currentId = id;
+  if (current?.id !== id) current = null;
+  renderAll();
+  if (id && deferDetail && !joinedFromLink) {
+    // Workspace cards need summaries, not the entire last-opened project.
+    setTimeout(() => { if (user === signedIn && currentId === id && !pendingSwitch && !current) loadCurrent(false, true).catch(() => {}); }, 0);
+  } else if (id) await loadCurrent(false);
   return joinedFromLink;
 }
-async function loadCurrent(refreshProjects = true) { const requestedId = currentId; const newProjects = refreshProjects ? await api('/projects') : projects; const newCurrent = requestedId ? await api(`/projects/${requestedId}`) : null; if (currentId !== requestedId) return; const changed = JSON.stringify(newProjects) !== JSON.stringify(projects) || JSON.stringify(newCurrent) !== JSON.stringify(current) || lastRenderedDay !== localToday(); projects = newProjects; current = newCurrent; if (user && currentId) localStorage.setItem(`threadline-project-${user.id}`, String(currentId)); if (changed) renderAll(); }
+async function loadCurrent(refreshProjects = true, reuseRead = false) {
+  const requestedId = currentId, signedIn = user, revision = ++detailRequest;
+  const [newProjects, newCurrent] = await Promise.all([
+    refreshProjects ? api('/projects') : Promise.resolve(null),
+    requestedId ? (reuseRead ? readProject(requestedId) : api('/projects/' + requestedId)) : Promise.resolve(null),
+  ]);
+  if (user !== signedIn || currentId !== requestedId || revision !== detailRequest || pendingSwitch) return;
+  const changed = (newProjects && JSON.stringify(newProjects) !== JSON.stringify(projects)) || JSON.stringify(newCurrent) !== JSON.stringify(current) || lastRenderedDay !== localToday();
+  if (newProjects) projects = newProjects;
+  current = newCurrent;
+  lastProjectRead = Date.now();
+  if (user && currentId) localStorage.setItem('threadline-project-' + user.id, String(currentId));
+  if (changed) renderAll();
+}
+async function showProject(id, view) {
+  const project = projects.find(item => item.id === id);
+  if (!project || ((id !== currentId || pendingSwitch) && !allowProjectSwitch())) return;
+  const signedIn = user, revision = ++switchRequest;
+  if (current?.id === id && Date.now() - lastProjectRead < 30000 && !pendingSwitch) {
+    navigate(view);
+    return true;
+  }
+  pendingSwitch = revision;
+  $('#project-opening-status span').textContent = 'Opening ' + project.name + '…';
+  $('#project-opening-status').hidden = false;
+  try {
+    const detail = await readProject(id);
+    if (user !== signedIn || revision !== switchRequest) return;
+    ++detailRequest;
+    if (current?.id !== id || JSON.stringify(current) !== JSON.stringify(detail)) {
+      current = detail;
+      currentId = id;
+      renderAll();
+    }
+    lastProjectRead = Date.now();
+    localStorage.setItem('threadline-project-' + user.id, String(id));
+    navigate(view);
+    return true;
+  } catch (error) {
+    if (user !== signedIn || revision !== switchRequest) return;
+    $('#project-switcher').value = String(currentId ?? '');
+    throw error;
+  } finally {
+    if (revision === switchRequest) {
+      pendingSwitch = 0;
+      $('#project-opening-status').hidden = true;
+    }
+  }
+}
 const projectViews = ['project','brief','tasks','draft','check','people','activity','teacher'];
 function syncNavigationContext() {
   const insideProject = !!current && projectViews.includes(activeView);
@@ -113,7 +184,7 @@ function syncNavigationContext() {
   shell.classList.toggle('sidebar-collapsed', !insideProject && localStorage.getItem('threadline-sidebar-collapsed') === '1');
   localNav.hidden = !insideProject || current?.role === 'teacher';
   localNav.querySelectorAll('[data-go]').forEach((button) => {
-    if (button.dataset.go === activeView) button.setAttribute('aria-current','page');
+    if (button.dataset.go === activeView || (button.hasAttribute('data-report-workspace') && activeView === 'check')) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   });
   const teams = projects.filter(project => !project.archived_at && ['owner','member'].includes(project.role));
@@ -126,11 +197,11 @@ function syncNavigationContext() {
     const selected = insideProject && current?.id === project.id ? ' aria-current="true"' : '';
     return `<button type="button" class="sidebar-team-preview" data-open-project="${project.id}" data-open-team data-project-colour="${projectColour(project)}" title="${name}" aria-label="Open ${name} team${count}"${selected}><span class="sidebar-team-glyph" aria-hidden="true"><svg class="ui-icon"><use href="#icon-folder"/></svg></span><strong>${name}</strong>${avatars ? `<span class="sidebar-team-avatars" aria-hidden="true">${avatars}${extra}</span>` : ''}</button>`;
   }).join('') : '<p class="sidebar-team-empty">No teams to show.</p>';
-  $('#workspace-create').hidden = insideProject || ['overview','projects','profile','workspace-tasks'].includes(activeView);
+  $('#workspace-create').hidden = insideProject || ['overview','projects','profile','workspace-tasks','calendar'].includes(activeView);
   $('#project-switcher').hidden = !insideProject;
   $('#workspace-current').hidden = true;
 }
-function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view && (!el.dataset.taskNav || el.dataset.taskNav === workspaceTaskTab)); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'brief') renderBrief(); for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
+function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view && (!el.dataset.taskNav || el.dataset.taskNav === workspaceTaskTab)); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'calendar') renderOverviewCalendar(); if (view === 'brief') renderBrief(); for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
 function renderAll() { if (!$('#section-plan-disclosure')) { const details = document.createElement('details'); details.id = 'section-plan-disclosure'; details.innerHTML = '<summary id="section-plan-summary">Set up team sections</summary>'; $('#section-plan').before(details); details.append($('#section-plan')); $('#export-calendar').before($('#new-task-button')); } lastRenderedDay = localToday(); renderOverview(); renderWorkspaceTasks(); renderNotifications(); renderMessages(); renderGlobalSearch(); renderProjectOverview(); renderBrief(); renderTasks(); renderCheck(); renderTeacherView(); syncAssistantProject(); document.querySelectorAll('#new-task-button,#save-brief,#save-announcement,#save-report,#add-resource,#add-deliverable').forEach((el) => { el.disabled = !canEdit() || Array.from(savingSources).some((kind) => el.id === `save-${kind}`); }); for (const kind of draftKinds) { $(`#${kind}-input`).readOnly = !canEdit() || savingSources.has(kind); $(`#${kind}-file`).disabled = !canEdit() || savingSources.has(kind); } }
 function renderMessages() {
   const comments = current?.role === 'teacher' ? [] : (current?.comments || []);
@@ -367,14 +438,14 @@ function openAssistantReference(type, id) {
   if (targetId) setTimeout(() => document.getElementById(targetId)?.scrollIntoView({behavior:'smooth', block:'center'}), 120);
 }
 function syncWelcomeScreen() {
-  const show = projects.length === 0 && !['profile', 'projects', 'workspace-tasks'].includes(activeView);
+  const show = projects.length === 0 && !['profile', 'projects', 'workspace-tasks', 'calendar'].includes(activeView);
   $('#app-shell').classList.toggle('is-new-workspace', show);
   $('#welcome-screen').hidden = !show;
 }
 function renderOverview() {
   syncWelcomeScreen();
   $('#welcome-name').textContent = user?.name || '';
-  $('#view-overview').classList.toggle('has-project', !!current);
+  $('#view-overview').classList.toggle('has-project', projects.length > 0);
   $('#overview-role').textContent = current?.role === 'teacher' ? 'Invited teacher' : 'Project member';
   $('#project-switcher').innerHTML = projects.map((p) => `<option value="${p.id}" ${p.id === currentId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('');
   $('#workspace-empty').hidden = projects.length !== 0;
@@ -396,9 +467,9 @@ function renderOverview() {
   $('#archive-project').hidden = current?.role !== 'owner';
   $('#archive-project').textContent = current?.archived_at ? 'Reopen project' : 'Archive project';
   $('#assistant-toggle').hidden = !projects.length;
-  if (!current) { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded', 'false'); if (!['overview','projects','profile','workspace-tasks'].includes(activeView)) navigate('overview'); }
+  if (!current) { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded', 'false'); if (!['overview','projects','profile','workspace-tasks','calendar'].includes(activeView)) navigate('overview'); }
   if (!$('#project-search-dialog').open) $('#project-search-results').replaceChildren();
-  renderOverviewCalendar();
+  if (activeView === 'calendar') renderOverviewCalendar();
 }
 function renderProjectOverview() {
   $('#project-home-title').textContent = current?.name || 'Project';
@@ -410,7 +481,7 @@ function renderProjectOverview() {
   const roleLabel = {owner:'Owner',member:'Member',teacher:'Teacher'};
   $('#project-people-list').innerHTML = [...members]
     .sort((a,b) => Number(b.role === 'owner') - Number(a.role === 'owner') || a.name.localeCompare(b.name))
-    .map((member) => '<li><span class="project-person-avatar" aria-hidden="true">' + escapeHtml((member.name || '?').trim().slice(0,1).toUpperCase()) + '</span><strong>' + escapeHtml(member.name) + (member.id === user?.id ? ' (you)' : '') + '</strong><span class="project-person-role">' + escapeHtml(roleLabel[member.role] || 'Member') + '</span>' + (member.id !== user?.id && ['owner','member'].includes(member.role) ? '<button type="button" class="secondary-button project-person-message" data-direct-peer="' + Number(member.id) + '" aria-label="Message ' + escapeHtml(member.name) + '">Message</button>' : '') + '</li>')
+    .map((member) => '<li><span class="project-person-avatar" aria-hidden="true">' + escapeHtml((member.name || '?').trim().slice(0,1).toUpperCase()) + '</span><div class="project-person-identity"><strong>' + escapeHtml(member.name) + (member.id === user?.id ? ' <span class="project-person-self">You</span>' : '') + '</strong><span class="project-person-role">' + escapeHtml(roleLabel[member.role] || 'Member') + '</span></div>' + (member.id !== user?.id && ['owner','member'].includes(member.role) ? '<button type="button" class="secondary-button project-person-message" data-direct-peer="' + Number(member.id) + '" aria-label="Message ' + escapeHtml(member.name) + '">Message</button>' : '') + '</li>')
     .join('');
   const tasks = current?.tasks || [];
   const requirements = (current?.requirements || []).filter((item) => item.active && !item.submission_logistics);
@@ -486,7 +557,7 @@ function renderOverviewCalendar() {
     ...(project.deadline ? [{date:project.deadline, title:'Project deadline', project}] : []),
     ...(project.upcoming_tasks || []).filter((task) => task.due && task.status !== 'Submitted').map((task) => ({date:task.due, title:task.title, taskId:task.id, project})),
   ]).sort((a,b) => a.date.localeCompare(b.date) || Number(Boolean(a.taskId)) - Number(Boolean(b.taskId)) || a.project.name.localeCompare(b.project.name));
-  const now = new Date(), year = now.getFullYear(), month = now.getMonth(), today = localToday();
+  const now = calendarMonth || new Date(), year = now.getFullYear(), month = now.getMonth(), today = localToday();
   const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
   const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
   const byDay = new Map();
@@ -494,24 +565,23 @@ function renderOverviewCalendar() {
     if (!byDay.has(event.date)) byDay.set(event.date, []);
     byDay.get(event.date).push(event);
   }
-  if (!byDay.has(selectedCalendarDate)) selectedCalendarDate = byDay.has(today) ? today : (byDay.keys().next().value || '');
+  if (!selectedCalendarDate.startsWith(monthPrefix)) selectedCalendarDate = today.startsWith(monthPrefix) && byDay.has(today) ? today : [...byDay.keys()].find(date => date >= today) || (today.startsWith(monthPrefix) ? today : byDay.keys().next().value || monthPrefix + '01');
   $('#calendar-title').textContent = now.toLocaleDateString('en-MY', {month:'long', year:'numeric'});
   $('#calendar-days').innerHTML = Array.from({length:firstWeekday}, () => '<span aria-hidden="true"></span>').join('') + Array.from({length:new Date(year,month+1,0).getDate()}, (_,index) => {
-    const day=index+1, date=monthPrefix+String(day).padStart(2,'0'), entries=byDay.get(date);
-    if (!entries) return `<span${date === today ? ' class="today" aria-current="date"' : ''}>${day}</span>`;
+    const day=index+1, date=monthPrefix+String(day).padStart(2,'0'), entries=byDay.get(date) || [];
+    const dateLabel = formatDate(date) + (entries.length ? ': ' + entries.length + (entries.length === 1 ? ' deadline' : ' deadlines') : '');
     const markers=[...new Map(entries.map(({project}) => [project.id,project])).values()];
     const dots=markers.slice(0,3).map((project) => `<i data-project-colour="${projectColour(project)}"></i>`).join('');
-    return `<button class="calendar-project-day" type="button" data-calendar-date="${date}" aria-pressed="${date === selectedCalendarDate}" ${date === today ? 'aria-current="date"' : ''} aria-label="${escapeHtml(formatDate(date))}: ${escapeHtml(markers.map((project) => project.name).join(', '))}"><b>${day}</b><i class="calendar-project-dots" aria-hidden="true">${dots}${markers.length > 3 ? '<small>+</small>' : ''}</i></button>`;
+    return `<button class="calendar-project-day${entries.length ? ' has-deadline' : ''}" type="button" data-calendar-date="${date}" aria-pressed="${date === selectedCalendarDate}" ${date === today ? 'aria-current="date"' : ''} aria-label="${escapeHtml(dateLabel)}"><b>${day}</b><i class="calendar-project-dots" aria-hidden="true">${dots}${markers.length > 3 ? '<small>+</small>' : ''}</i></button>`;
   }).join('');
   const selected = $('#calendar-date-events');
-  selected.hidden = !selectedCalendarDate;
   const groups = new Map();
   for (const event of byDay.get(selectedCalendarDate) || []) {
     const key = event.project.id;
     if (!groups.has(key)) groups.set(key, {project:event.project, events:[]});
     groups.get(key).events.push(event);
   }
-  selected.innerHTML = selectedCalendarDate ? `<h3>${escapeHtml(formatDate(selectedCalendarDate))}</h3>` +
+  selected.innerHTML = '<h3>' + escapeHtml(formatDate(selectedCalendarDate)) + '</h3>' + (groups.size ?
     [...groups.values()].map(({project,events}) => {
       const due = events.some(event => !event.taskId);
       const tasks = events.filter(event => event.taskId);
@@ -521,7 +591,7 @@ function renderOverviewCalendar() {
         : name;
       const items = tasks.map(event => `<li><button type="button" class="overview-calendar-event" aria-label="${escapeHtml(event.title)}: ${name}" data-open-workspace-task="${event.taskId}" data-task-project="${project.id}">${escapeHtml(event.title)}</button></li>`).join('');
       return `<section class="calendar-agenda-project" data-project-colour="${projectColour(project)}"><h4>${heading}</h4>${items ? `<ul>${items}</ul>` : ''}</section>`;
-    }).join('') : '';
+    }).join('') : '<p class="calendar-empty-day">No deadlines on this day.</p>');
 
 }
 
@@ -761,8 +831,11 @@ function renderSectionPlan(tasks) {
   const pending = (current?.requirements || []).filter((item) => item.active && item.confirmed && !item.submission_logistics && !covered.has(item.id)).slice(0,30);
   const planDisclosure = $('#section-plan-disclosure');
   planDisclosure.hidden = !pending.length && !!tasks.length;
-  if (projectChanged) planDisclosure.open = !tasks.length;
-  $('#section-plan-summary').textContent = tasks.length ? `Assign ${pending.length} remaining ${pending.length === 1 ? 'section' : 'sections'}` : 'Set up team sections';
+  if (projectChanged || !tasks.length) planDisclosure.open = !tasks.length;
+  $('#section-plan-summary').hidden = !tasks.length;
+  $('#section-plan-summary').textContent = `Assign ${pending.length} remaining ${pending.length === 1 ? 'section' : 'sections'}`;
+  $('#section-plan-columns').hidden = !pending.length;
+  $('.section-plan-footer').hidden = !pending.length;
   const members = (current?.members || []).filter((member) => member.role !== 'teacher');
   $('#suggest-sections').disabled = !canEdit() || sectionPlanBusy || !pending.length;
   $('#confirm-sections').disabled = !canEdit() || sectionPlanBusy || !pending.length || !members.length;
@@ -773,7 +846,9 @@ function renderSectionPlan(tasks) {
   $('#section-plan-list').innerHTML = pending.map((item, index) => {
     const draft = sectionPlanDraft.get(item.id) || {title:item.text.slice(0,200),owner_id:members.length === 1 ? members[0].id : ''};
     sectionPlanDraft.set(item.id,draft);
-    return `<div class="section-plan-row" data-plan-row="${item.id}"><span class="section-plan-number">${String(index+1).padStart(2,'0')}</span><div class="section-plan-source"><strong>${escapeHtml(item.text)}</strong>${item.source_quote ? `<small>From the brief: “${escapeHtml(item.source_quote.slice(0,180))}”</small>` : ''}</div><label>Section task<input data-plan-title="${item.id}" maxlength="200" value="${escapeHtml(draft.title)}" /></label><label>Owner<select data-plan-owner="${item.id}"><option value="">Choose a member</option>${members.map((member) => `<option value="${member.id}" ${String(draft.owner_id) === String(member.id) ? 'selected' : ''}>${escapeHtml(member.name)}</option>`).join('')}</select></label></div>`;
+    const source = escapeHtml(item.text);
+    const quote = item.source_quote && item.source_quote !== item.text ? `<small>${escapeHtml(item.source_quote.slice(0,180))}</small>` : '';
+    return `<div class="section-plan-row" data-plan-row="${item.id}"><span class="section-plan-number" aria-hidden="true">${String(index+1).padStart(2,'0')}</span><div class="section-plan-task"><label><span class="sr-only">Task ${index+1}</span><textarea data-plan-title="${item.id}" rows="2" maxlength="200">${escapeHtml(draft.title)}</textarea></label><details class="section-plan-source"><summary>Original requirement</summary><strong>${source}</strong>${quote}</details></div><label class="section-plan-owner"><span class="sr-only">Owner for task ${index+1}</span><select data-plan-owner="${item.id}"><option value="">Choose an owner</option>${members.map((member) => `<option value="${member.id}" ${String(draft.owner_id) === String(member.id) ? 'selected' : ''}>${escapeHtml(member.name)}</option>`).join('')}</select></label></div>`;
   }).join('');
 }
 function openTeamTask(id) {
@@ -845,7 +920,30 @@ function renderTasks() {
   $('#resource-list').innerHTML = (current?.resources || []).map((r) => `<div class="resource-item"><a href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.name)}</a></div>`).join('');
   $('#deliverable-owner').innerHTML = '<option value="">Unassigned</option>' + (current?.members || []).filter((member) => member.role !== 'teacher').map((member) => `<option value="${member.id}">${escapeHtml(member.name)}</option>`).join('');
   $('#deliverable-list').innerHTML = (current?.deliverables || []).length ? current.deliverables.map((item) => `<div class="deliverable-row"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.owner_name || 'Unassigned')} · ${escapeHtml(formatDate(item.due))}</small><input data-deliverable-file="${item.id}" value="${escapeHtml(item.file_ref)}" placeholder="Link to the file (Drive, OneDrive, etc.)" aria-label="File link for ${escapeHtml(item.title)}"/><select data-deliverable-status="${item.id}" aria-label="Status for ${escapeHtml(item.title)}">${['Not started','Ready','Submitted'].map((status) => `<option ${status === item.status ? 'selected' : ''}>${status}</option>`).join('')}</select><button type="button" class="secondary-button" data-save-deliverable="${item.id}">Save</button><div class="deliverable-file-actions"><input type="file" data-deliverable-upload="${item.id}" aria-label="Upload file for ${escapeHtml(item.title)}"/><button type="button" class="secondary-button" data-upload-deliverable="${item.id}">Upload file</button>${item.has_original ? `<button type="button" class="subtle-button" data-download-deliverable="${item.id}">Download ${escapeHtml(item.file_name || 'file')}</button>` : ''}</div></div>`).join('') : '<p class="field-help">No additional files required yet.</p>';
-  $('#activity-list').innerHTML = (current?.activity || []).slice(0,20).map(a => `<li><div><strong>${escapeHtml(a.detail || 'Project updated')}</strong><span>${escapeHtml(a.author)} &middot; ${escapeHtml(a.action.replaceAll('_',' '))}</span></div><time datetime="${new Date(a.created_at*1000).toISOString()}">${escapeHtml(formatTimestamp(a.created_at))}</time></li>`).join('') || '<li class="project-activity-empty">No updates yet.</li>';
+  renderProjectTimeline();
+}
+function renderProjectTimeline() {
+  const timezone = current?.timezone || 'UTC';
+  const dayLabel = new Intl.DateTimeFormat('en-MY',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:timezone});
+  const clock = new Intl.DateTimeFormat('en-MY',{hour:'numeric',minute:'2-digit',timeZone:timezone});
+  const groups = new Map();
+  for (const event of (current?.activity || []).slice(0,20)) {
+    const date = new Date(Number(event.created_at) * 1000);
+    if (!Number.isFinite(date.getTime())) continue;
+    const day = dayLabel.format(date);
+    if (!groups.has(day)) groups.set(day,[]);
+    groups.get(day).push({event,date});
+  }
+  const labels = {project_created:'Project created',brief_saved:'Assignment brief saved',report_saved:'Report version saved',sections_confirmed:'Sections assigned',check_run:'AI check run',submission_status:'Submission status changed',edition_locked:'Report copy frozen'};
+  let latest = true;
+  $('#activity-list').innerHTML = [...groups].map(([day,rows]) => `<li class="timeline-day"><h3>${escapeHtml(day)}</h3><ol>${rows.map(({event,date}) => {
+    const action = String(event.action || 'project_updated');
+    const readable = action.replaceAll('_',' ');
+    const title = labels[action] || (readable[0].toUpperCase() + readable.slice(1));
+    const newest = latest;
+    latest = false;
+    return `<li class="timeline-event${newest ? ' is-latest' : ''}"><div><strong>${escapeHtml(title)}${newest ? ' <span class="timeline-latest">Latest</span>' : ''}</strong><p>${escapeHtml(event.detail || '')}</p><span class="timeline-author">${escapeHtml(event.author || 'Team member')}</span></div><time datetime="${date.toISOString()}">${escapeHtml(clock.format(date))}</time></li>`;
+  }).join('')}</ol></li>`).join('') || '<li class="project-activity-empty">No updates yet.</li>';
 }
 
 let pickerLoading, pickerReady = false, pickerBusy = false;
@@ -1110,7 +1208,7 @@ document.addEventListener('click', (event) => {
     if (sectionPlanBusy || !canEdit()) return;
     const projectId = currentId;
     const rows = [...document.querySelectorAll('[data-plan-row]')];
-    const items = rows.map((row) => ({requirement_id:Number(row.dataset.planRow),title:row.querySelector('[data-plan-title]').value.trim(),owner_id:Number(row.querySelector('[data-plan-owner]').value)}));
+    const items = rows.map((row) => ({requirement_id:Number(row.dataset.planRow),title:row.querySelector('[data-plan-title]').value.trim().replace(/\s+/g, ' '),owner_id:Number(row.querySelector('[data-plan-owner]').value)}));
     if (items.some((item) => item.title.length < 2 || !item.owner_id)) { $('#section-plan-status').textContent = 'Give every section a task name and owner.'; return; }
     sectionPlanBusy = true; $('#section-plan-status').textContent = 'Saving the confirmed plan…'; renderSectionPlan(current?.tasks || []);
     try { await api(`/projects/${projectId}/sections/confirm`,{method:'POST',body:json({items})}); if (projectId !== currentId) return; sectionPlanDraft = new Map(); await loadCurrent(); toast('Assignments confirmed. Each member can now update their section.'); }
@@ -1136,8 +1234,14 @@ document.addEventListener('click', (event) => {
   const saveDeliverable = event.target.closest('[data-save-deliverable]'); if (saveDeliverable) handle(async () => { const id = Number(saveDeliverable.dataset.saveDeliverable), item = current.deliverables.find((entry) => entry.id === id); await api(`/projects/${currentId}/deliverables/${id}`, {method:'PATCH',body:json({title:item.title,owner_id:item.owner_id,due:item.due,file_ref:item.has_original ? item.file_ref : document.querySelector(`[data-deliverable-file="${id}"]`).value.trim(),status:document.querySelector(`[data-deliverable-status="${id}"]`).value})}); await loadCurrent(); toast('Deliverable updated.'); });
   const uploadDeliverable = event.target.closest('[data-upload-deliverable]'); if (uploadDeliverable) handle(async () => { const id = Number(uploadDeliverable.dataset.uploadDeliverable), file = document.querySelector(`[data-deliverable-upload="${id}"]`).files[0]; if (!file) return toast('Choose a file first.'); const body = new FormData(); body.append('file', file); await api(`/projects/${currentId}/deliverables/${id}/file`, {method:'POST',body}); await loadCurrent(); toast('Deliverable file uploaded. Mark it ready when checked.'); });
   const downloadDeliverable = event.target.closest('[data-download-deliverable]'); if (downloadDeliverable) handle(async () => { const id = Number(downloadDeliverable.dataset.downloadDeliverable), item = current.deliverables.find((entry) => entry.id === id); const response = await fetch(`/api/projects/${currentId}/deliverables/${id}/file`, {credentials:'same-origin'}); if (!response.ok) throw new Error('Could not download the deliverable file.'); const url = URL.createObjectURL(await response.blob()); const link = document.createElement('a'); link.href = url; link.download = item.file_name || `deliverable-${id}`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
-  const menuTarget = event.target.closest('[data-nav-target]');
-  if (menuTarget) { navigate('overview'); renderOverviewCalendar(); document.querySelectorAll('.main-nav .nav-item').forEach((item) => { item.classList.toggle('active',item === menuTarget); if (item === menuTarget) item.setAttribute('aria-current','page'); else item.removeAttribute('aria-current'); }); const anchor = $('.overview-calendar'); setTimeout(() => anchor?.scrollIntoView({block:'start',behavior:'smooth'}), 120); return; }
+  const monthControl = event.target.closest('[data-calendar-month]');
+  if (monthControl) {
+    const action = monthControl.dataset.calendarMonth, base = calendarMonth || new Date();
+    calendarMonth = action === 'today' ? null : new Date(base.getFullYear(), base.getMonth() + Number(action), 1, 12);
+    selectedCalendarDate = action === 'today' ? localToday() : '';
+    renderOverviewCalendar();
+    return;
+  }
   const calendarDay = event.target.closest('[data-calendar-date]');
   if (calendarDay) {
     selectedCalendarDate = calendarDay.dataset.calendarDate;
@@ -1149,11 +1253,8 @@ document.addEventListener('click', (event) => {
   if (workspaceTask) {
     handle(async () => {
       const id = Number(workspaceTask.dataset.taskProject), taskId = Number(workspaceTask.dataset.openWorkspaceTask);
-      if (!projects.some((project) => project.id === id && project.role !== 'teacher' && !project.archived_at) || (id !== currentId && !allowProjectSwitch())) return;
-      const sourceView = activeView;
-      currentId = id;
-      await loadCurrent();
-      if (activeView !== sourceView || currentId !== id || current?.id !== id) return;
+      if (!projects.some((project) => project.id === id && project.role !== 'teacher' && !project.archived_at)) return;
+      if (!await showProject(id, 'tasks') || current?.id !== id) return;
       if (!current.tasks?.some((task) => task.id === taskId)) { toast('This task is no longer available.'); return; }
       $('#task-search').value = '';
       renderTasks();
@@ -1173,7 +1274,12 @@ document.addEventListener('click', (event) => {
   const requirementTask = event.target.closest('[data-requirement-task]');
   if (requirementTask) { openTaskForm(Number(requirementTask.dataset.requirementTask)); return; }
   const nav = event.target.closest('[data-view],[data-go]'); if (nav) navigate(nav.dataset.view || nav.dataset.go);
-  const projectLink = event.target.closest('[data-open-project],[data-open-upcoming-project]'); if (projectLink) handle(async () => { $('#global-search-results').hidden = true; $('#global-search-input').setAttribute('aria-expanded','false'); const id = Number(projectLink.dataset.openProject || projectLink.dataset.openUpcomingProject); if (!projects.some((project) => project.id === id) || (id !== currentId && !allowProjectSwitch())) return; currentId = id; await loadCurrent(); navigate(projectLink.hasAttribute('data-open-team') ? 'people' : projectLink.dataset.openUpcomingProject ? 'tasks' : 'project'); });
+  const projectLink = event.target.closest('[data-open-project],[data-open-upcoming-project]');
+  if (projectLink) handle(async () => {
+    $('#global-search-results').hidden = true;
+    $('#global-search-input').setAttribute('aria-expanded','false');
+    await showProject(Number(projectLink.dataset.openProject || projectLink.dataset.openUpcomingProject), projectLink.hasAttribute('data-open-team') ? 'people' : projectLink.dataset.openUpcomingProject ? 'tasks' : 'project');
+  });
   const close = event.target.closest('[data-close]'); if (close) { document.getElementById(close.dataset.close).close(); return; }
   const remove = event.target.closest('[data-remove-requirement]'); if (remove) handle(async () => { await api(`/projects/${currentId}/requirements/${remove.dataset.removeRequirement}`,{method:'DELETE'}); await loadCurrent(); });
   const edit = event.target.closest('[data-edit-requirement]'); if (edit) { const r = current.requirements.find((x) => x.id === Number(edit.dataset.editRequirement)); const content = edit.closest('.requirement-item')?.querySelector('div'); if (r && content && !content.querySelector('.requirement-inline-edit')) { const form = document.createElement('form'); form.className = 'requirement-inline-edit'; form.dataset.requirementId = String(r.id); form.innerHTML = '<textarea aria-label="Edit requirement text" rows="3"></textarea><div><button type="submit" class="primary-button">Save change</button><button type="button" class="secondary-button" data-cancel-requirement-edit>Cancel</button></div>'; form.querySelector('textarea').value = r.text; content.prepend(form); content.classList.add('is-editing'); form.querySelector('textarea').focus(); } return; }
@@ -1200,7 +1306,11 @@ document.addEventListener('change', (event) => {
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !$('#notification-panel').hidden) { closeNotifications(); $('#notification-toggle').focus(); } });
 document.addEventListener('change', (event) => {
   if (event.target.id === 'requirement-source') event.target.dataset.touched = 'true';
-  if (event.target.id === 'project-switcher') handle(async () => { if (!allowProjectSwitch()) { event.target.value = String(currentId); return; } currentId = Number(event.target.value); await loadCurrent(); navigate('project'); });
+  if (event.target.id === 'project-switcher') {
+    const id = Number(event.target.value);
+    event.target.value = String(currentId ?? '');
+    handle(() => showProject(id, 'project'));
+  }
   if (event.target.dataset.confirm) handle(async () => { const r = current.requirements.find((x) => x.id === Number(event.target.dataset.confirm)); const checkbox = event.target; pendingRequirementSaves.add(r.id); checkbox.disabled = true; $('#requirements-count').textContent = 'Saving requirement choices…'; try { await api(`/projects/${currentId}/requirements/${r.id}`,{method:'PATCH',body:json({text:r.text,confirmed:checkbox.checked})}); await loadCurrent(); } finally { pendingRequirementSaves.delete(r.id); checkbox.disabled = false; renderAll(); } });
   if (event.target.dataset.status) handle(async () => { const id = Number(event.target.dataset.status), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({status:event.target.value,expected_updated_at:task.updated_at})}); await loadCurrent(); });
   if (event.target.dataset.merged) handle(async () => { const id = Number(event.target.dataset.merged), task = current.tasks.find((entry) => entry.id === id); await api(`/projects/${currentId}/tasks/${id}`,{method:'PATCH',body:json({merged_to_report:event.target.checked,expected_updated_at:task.updated_at})}); await loadCurrent(); toast(event.target.checked ? 'Marked as merged into the main report.' : 'Marked as not yet merged.'); });
@@ -1254,9 +1364,9 @@ window.addEventListener('beforeunload', (event) => { if (draftKinds.some((kind) 
 $('#login-tab').addEventListener('click', () => { setAuthMode('login'); $('#auth-heading').focus(); });
 $('#register-tab').addEventListener('click', () => { setAuthMode('register'); $('#auth-heading').focus(); });
 $('#auth-password-toggle').addEventListener('click', () => setAuthPasswordVisibility($('#auth-password').type === 'password'));
-$('#auth-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const data = new FormData(event.currentTarget); $('#auth-error').textContent = ''; try { await api(`/auth/${authMode}`,{method:'POST',body:json({name:data.get('name') || '',email:data.get('email'),password:data.get('password')})}); user = await api('/auth/me'); showApp(); navigate(await loadProjects() ? 'people' : 'overview'); maybeOpenTour(); } catch (error) { $('#auth-error').textContent = error.message; } }); });
+$('#auth-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const data = new FormData(event.currentTarget); $('#auth-error').textContent = ''; try { await api(`/auth/${authMode}`,{method:'POST',body:json({name:data.get('name') || '',email:data.get('email'),password:data.get('password')})}); await enterWorkspace(true); } catch (error) { $('#auth-error').textContent = error.message; } }); });
 $('#google-login').addEventListener('click', (event) => { if (!googleAvailable) { event.preventDefault(); $('#auth-error').textContent = 'Google login is not configured yet. Use your email and password for now.'; } });
-const signOut = () => handle(async () => { await api('/auth/logout',{method:'POST'}); user = null; projects = []; current = null; currentId = null; workspaceTaskTab = 'today'; selectedCalendarDate = ''; $('#workspace-task-project').value = ''; showAuth(); });
+const signOut = () => handle(async () => { await api('/auth/logout',{method:'POST'}); ++workspaceRequest; ++detailRequest; ++switchRequest; pendingSwitch = 0; projectReads.clear(); $('#project-opening-status').hidden = true; user = null; projects = []; current = null; currentId = null; workspaceTaskTab = 'today'; selectedCalendarDate = ''; calendarMonth = null; $('#workspace-task-project').value = ''; showAuth(); });
 const closeAccountMenu = () => { $('#sidebar-account-menu').hidden = true; $('#sidebar-profile-top').setAttribute('aria-expanded','false'); };
 $('#sidebar-profile-top').addEventListener('click', () => { const menu = $('#sidebar-account-menu'); menu.hidden = !menu.hidden; $('#sidebar-profile-top').setAttribute('aria-expanded',String(!menu.hidden)); if (!menu.hidden) menu.querySelector('button')?.focus(); });
 $('#sidebar-account-menu').addEventListener('click', (event) => { if (event.target.closest('button')) closeAccountMenu(); });
@@ -1475,6 +1585,7 @@ $('#project-form').addEventListener('submit', async event => {
     projects = nextProjects;
     current = nextProject;
     currentId = result.id;
+    lastProjectRead = Date.now();
     localStorage.setItem('threadline-project-' + user.id, String(currentId));
     renderAll();
     navigate('brief');
@@ -1629,7 +1740,7 @@ document.querySelectorAll('[data-workspace-task-tab]').forEach((button) => butto
 $('#workspace-task-project').addEventListener('change', renderWorkspaceTasks);
 $('#export-calendar').addEventListener('click', () => { if (!requireProject()) return; const esc = (s) => String(s || '').replaceAll('\\','\\\\').replaceAll('\n','\\n').replaceAll(',','\\,').replaceAll(';','\\;'); const events = current.tasks.filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.due)).map((t) => { const start = t.due.replaceAll('-',''); const end = new Date(`${t.due}T12:00:00`); end.setDate(end.getDate()+1); const finish = `${end.getFullYear()}${String(end.getMonth()+1).padStart(2,'0')}${String(end.getDate()).padStart(2,'0')}`; return `BEGIN:VEVENT\r\nUID:threadline-task-${t.id}@local\r\nDTSTART;VALUE=DATE:${start}\r\nDTEND;VALUE=DATE:${finish}\r\nSUMMARY:${esc(t.title)}\r\nEND:VEVENT`; }).join('\r\n'); const content = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Threadline//Group Project//EN\r\n${events}\r\nEND:VCALENDAR\r\n`; const url = URL.createObjectURL(new Blob([content],{type:'text/calendar'})); const a = document.createElement('a'); a.href = url; a.download = `threadline-${currentId}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(url),1000); });
 async function start() {
-  try { const health = await api('/health'); googleAvailable = !!health.google_login_configured; microsoftAvailable = !!health.microsoft_login_configured; ilmuAvailable = !!health.ilmu_configured; $('#microsoft-login').hidden = !microsoftAvailable; $('#google-login').setAttribute('aria-disabled', String(!googleAvailable)); $('#google-login-note').hidden = googleAvailable; $('#ai-status').textContent = health.ilmu_configured ? '✦ ILMUcode connected' : '✦ ILMUcode setup needed'; } catch { googleAvailable = false; ilmuAvailable = false; }
+  void (async () => { try { const health = await api('/health'); googleAvailable = !!health.google_login_configured; microsoftAvailable = !!health.microsoft_login_configured; ilmuAvailable = !!health.ilmu_configured; $('#microsoft-login').hidden = !microsoftAvailable; $('#google-login').setAttribute('aria-disabled', String(!googleAvailable)); $('#google-login-note').hidden = googleAvailable; $('#ai-status').textContent = health.ilmu_configured ? '✦ ILMUcode connected' : '✦ ILMUcode setup needed'; if (user) renderProfile(); } catch { googleAvailable = false; ilmuAvailable = false; } })();
   const params = new URLSearchParams(location.search);
   const authMessage = () => {
     const error = params.get('auth_error');
@@ -1639,9 +1750,42 @@ async function start() {
     if (error === 'microsoft_cancelled') return 'Microsoft sign-in did not finish. Your school may require admin approval.';
     return params.get('auth_error') === 'google_link_required' ? 'This email already has a Threadline account. Sign in with its password, then choose Connect Google in your profile.' : params.get('auth_error') === 'google_failed' ? 'Google sign-in could not be verified. Please try again.' : 'Google sign-in was cancelled. Please try again.';
   };
-  try { user = await api('/auth/me'); showApp(); const joinedFromLink = await loadProjects(); const savedView = sessionStorage.getItem(`threadline-view-${user.id}`); if (joinedFromLink) navigate('people'); else if ((params.has('google_linked') || params.has('microsoft_linked')) || savedView === 'profile') navigate('profile'); else if (['workspace-tasks','projects'].includes(savedView)) navigate(savedView); else if (current && projectViews.includes(savedView)) navigate(savedView); if (!joinedFromLink && !params.has('invite') && !params.has('auth_error') && !params.has('google_linked') && !params.has('microsoft_linked')) maybeOpenTour(); if ((params.has('google_linked') || params.has('microsoft_linked')) || params.has('auth_error')) { toast((params.has('google_linked') || params.has('microsoft_linked')) ? 'Account connected. You can use it to sign in next time.' : authMessage()); history.replaceState(null, '', location.pathname); } }
-  catch { showAuth(); if (params.has('auth_error')) { $('#auth-error').textContent = authMessage(); params.delete('auth_error'); history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : '')); } }
+  try { await enterWorkspace(); if (params.has('google_linked') || params.has('microsoft_linked') || params.has('auth_error')) { toast(params.has('auth_error') ? authMessage() : 'Account connected. You can use it to sign in next time.'); history.replaceState(null, '', location.pathname); } }
+  catch (error) {
+    if (error.status === 401) {
+      setStartupMessage('');
+      showAuth();
+      if (params.has('auth_error')) { $('#auth-error').textContent = authMessage(); params.delete('auth_error'); history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '')); }
+    } else setStartupMessage('Could not load your workspace. Try again.', true);
+  }
 }
+
+async function enterWorkspace(fromLogin = false) {
+  setStartupMessage('Loading your projects…');
+  $('#app-shell').hidden = true;
+  $('#auth-screen').hidden = true;
+  activeView = 'overview';
+  // Both requests use the same existing session cookie; neither depends on the other.
+  const list = api('/projects');
+  try {
+    [user] = await Promise.all([api('/auth/me'), list]);
+    const params = new URLSearchParams(location.search);
+    const savedView = fromLogin ? 'overview' : sessionStorage.getItem('threadline-view-' + user.id);
+    const view = params.has('google_linked') || params.has('microsoft_linked') ? 'profile' : savedView;
+    const joined = await loadProjects(undefined, {list, deferDetail: !projectViews.includes(view)});
+    navigate(joined ? 'people' : current && projectViews.includes(view) ? view : ['overview','projects','profile','workspace-tasks','calendar'].includes(view) ? view : 'overview');
+    showApp();
+    setStartupMessage('');
+    if (!joined && !params.has('auth_error') && !params.has('google_linked') && !params.has('microsoft_linked')) maybeOpenTour();
+  } catch (error) {
+    if (fromLogin) {
+      if (error.status === 401) { setStartupMessage(''); showAuth(authMode); }
+      else setStartupMessage('Could not load your workspace. Try again.', true);
+    }
+    throw error;
+  }
+}
+$('#startup-retry').addEventListener('click', () => location.reload());
 
 function renderTeacherRows(data, tasksEl, linksEl, empty) {
   tasksEl.innerHTML = (data?.tasks || []).map((entry) => `<div class="resource-item"><span><strong>${escapeHtml(entry.title)}</strong><small>${escapeHtml(entry.status)} · ${escapeHtml(entry.owner_name || 'Unassigned')} · ${escapeHtml(formatDate(entry.due))}</small></span></div>`).join('') || `<p class="field-help">${escapeHtml(empty)}</p>`;
@@ -1733,4 +1877,11 @@ $('#project-search-results').addEventListener('click', (event) => {
 });
 
 start();
-setInterval(() => { if (!user || document.visibilityState !== 'visible' || document.querySelector('dialog[open]') || (document.activeElement?.closest('#app-shell') && document.activeElement?.matches('input,textarea,select'))) return; loadCurrent().catch(() => loadProjects().then(() => navigate('overview')).catch(() => {})); }, 15000);
+setInterval(async () => {
+  if (polling || pendingSwitch || !user || $('#app-shell').hidden || document.visibilityState !== 'visible' || document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select')) return;
+  polling = true;
+  try { await loadCurrent(); }
+  catch (error) {
+    if (error.status === 403 || error.status === 404) await loadProjects().catch(() => {});
+  } finally { polling = false; }
+}, 30000);

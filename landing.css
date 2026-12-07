@@ -3506,7 +3506,7 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #proje
 .app-shell.reference-layout.project-mode #view-project .share-strip summary:hover{background:#f7f8f5}
 @media(max-width:760px){.app-shell.reference-layout.project-mode #view-project .project-home-stats button{min-height:80px;padding:12px}.app-shell.reference-layout.project-mode #view-project .project-home-stats strong{font-size:23px}}
 
-/* Dashboard: let one project and its calendar share the working area. */
+/* Keep the workspace navigation and project strip compact. */
 .app-shell.reference-layout .sidebar,
 .app-shell.reference-layout .sidebar .main-nav,
 .app-shell.reference-layout .sidebar #sidebar-team-list{min-width:0;overflow-x:hidden!important}
@@ -3521,16 +3521,7 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #proje
 .app-shell.reference-layout #view-overview .deadline-row[data-project-colour]:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgb(39 48 39 / 10%)}
 .app-shell.reference-layout #view-overview .dashboard-calendar .calendar-project-day[aria-current="date"]:not([aria-pressed="true"]){background:#f0f2ee!important;border-color:#d8ddd6!important;color:#2b342e!important}
 .app-shell.reference-layout #view-overview .dashboard-calendar .calendar-project-day[aria-current="date"]:not([aria-pressed="true"]) b{color:#2b342e!important}
-@media(min-width:1320px){
- .app-shell.reference-layout #view-overview.active.has-project:has(#all-deadlines-list>.deadline-row:only-child){grid-template-columns:minmax(285px,1fr) minmax(300px,1.05fr) minmax(235px,290px);column-gap:22px;row-gap:16px;align-items:start}
- .app-shell.reference-layout #view-overview.active.has-project:has(#all-deadlines-list>.deadline-row:only-child)>.page-head{grid-column:1/3;grid-row:1}
- .app-shell.reference-layout #view-overview.active.has-project:has(#all-deadlines-list>.deadline-row:only-child)>.all-deadlines{grid-column:1;grid-row:2;min-width:0}
- .app-shell.reference-layout #view-overview.active.has-project:has(#all-deadlines-list>.deadline-row:only-child) #all-deadlines-list{display:grid;grid-auto-columns:100%;max-width:none;overflow:visible}
- .app-shell.reference-layout #view-overview.active.has-project:has(#all-deadlines-list>.deadline-row:only-child) .deadline-row[data-project-colour]{min-height:clamp(210px,25vh,250px);max-width:none}
- .app-shell.reference-layout #view-overview.active.has-project:has(#all-deadlines-list>.deadline-row:only-child)>.dashboard-calendar{grid-column:2;grid-row:2;display:block;min-width:0;margin-top:0!important;padding:8px 0 0!important}
- .app-shell.reference-layout #view-overview.active.has-project:has(#all-deadlines-list>.deadline-row:only-child)>.overview-rail{grid-column:3;grid-row:1/3;min-width:0}
- .app-shell.reference-layout #view-overview.active.has-project:has(#all-deadlines-list>.deadline-row:only-child) .calendar-days>button{height:clamp(42px,5.5vh,54px)!important;min-height:42px!important}
-}
+
 @media(max-width:780px){.app-shell.reference-layout #view-overview #all-deadlines-list{grid-auto-columns:minmax(245px,82%)}}
 html[data-theme="dark"] .app-shell.reference-layout #view-overview .dashboard-calendar button.calendar-project-day[aria-current="date"][aria-pressed="true"] b{color:#fff!important}
 html[data-theme="dark"] .app-shell.reference-layout #view-overview .dashboard-calendar .calendar-days span.today{background:#edf0eb!important;color:#29312b!important;border:1px solid #cdd4cb!important;border-radius:7px}
@@ -3566,3 +3557,131 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode #view-project .
  .app-shell #view-brief #new-requirement{grid-column:1/-1}
  .app-shell #view-brief #cancel-requirement-row{grid-column:2}
 }
+
+/* A task and its owner are the two things to scan on the planner. */
+.app-shell.reference-layout #view-tasks .team-progress-head{margin:0 0 22px}
+.app-shell.reference-layout #view-tasks #section-plan-disclosure{padding:0;border:0;border-radius:0;background:none;margin:0 0 24px}
+.app-shell.reference-layout #view-tasks #section-plan-disclosure>summary:not([hidden]){border-block:1px solid var(--separator);padding:12px 0}
+.app-shell.reference-layout #view-tasks #section-plan-disclosure>.section-plan{padding:0;border:0;background:none}
+.app-shell.reference-layout #view-tasks #section-plan-disclosure>summary:not([hidden])+.section-plan{padding-top:16px}
+.app-shell.reference-layout #view-tasks .section-plan-head{margin-bottom:16px}
+.app-shell.reference-layout #view-tasks .section-plan-columns,
+.app-shell.reference-layout #view-tasks .section-plan-row{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(125px,26%);align-items:start;gap:12px}
+.app-shell.reference-layout #view-tasks .section-plan-columns{padding:0 0 8px;color:var(--muted);font-size:12px;font-weight:700}
+.app-shell.reference-layout #view-tasks :is(.section-plan-columns,.section-plan-footer)[hidden]{display:none}
+.app-shell.reference-layout #view-tasks .section-plan-row{padding:11px 0;border-top-color:var(--separator)}
+.app-shell.reference-layout #view-tasks .section-plan-number{padding-top:12px}
+.app-shell.reference-layout #view-tasks .section-plan-row label{grid-column:auto;display:block;min-width:0}
+html[data-theme="dark"] .app-shell.reference-layout #view-tasks .section-plan-row :is(textarea,select){box-sizing:border-box;width:100%;min-height:44px;padding:8px 10px;border-radius:7px;border-color:#aeb9af!important;font:inherit;font-size:14px}
+.app-shell.reference-layout #view-tasks .section-plan-row textarea{display:block;min-width:0;line-height:1.35;field-sizing:content;resize:vertical;max-height:140px}
+.app-shell.reference-layout #view-tasks .section-plan-source{margin:3px 0 0;color:var(--muted);font-size:12px}
+.app-shell.reference-layout #view-tasks .section-plan-source summary{display:inline-block;padding:2px 0;font-size:11px;color:#58665c!important;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.app-shell.reference-layout #view-tasks .section-plan-source strong{margin-top:4px;font-weight:600}
+.app-shell.reference-layout #view-tasks .section-plan-footer{border-color:var(--separator);padding-top:12px}
+@media(max-width:600px){
+ .app-shell.reference-layout #view-tasks .section-plan-columns{display:none}
+ .app-shell.reference-layout #view-tasks .section-plan-row{grid-template-columns:22px minmax(0,1fr);gap:8px}
+ .app-shell.reference-layout #view-tasks .section-plan-owner{grid-column:2!important}
+ .app-shell.reference-layout #view-tasks .section-plan-row :is(textarea,select){font-size:16px!important}
+}
+
+/* One roster, with a clear identity and an optional message action. */
+.app-shell.reference-layout #view-people .people-page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 18px}
+.app-shell.reference-layout #view-people .people-page-head h2{margin-bottom:4px}
+.app-shell.reference-layout #view-people .project-people-list{border:0;border-radius:0;background:none}
+.app-shell.reference-layout #view-people .project-people-list li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:68px;padding:10px 0;border-top:1px solid var(--separator)}
+.app-shell.reference-layout #view-people .project-people-list li:last-child{border-bottom:1px solid var(--separator)}
+.app-shell.reference-layout #view-people .project-person-avatar{width:42px;height:42px}
+.app-shell.reference-layout #view-people .project-person-identity{display:grid;gap:3px;min-width:0}
+.app-shell.reference-layout #view-people .project-person-role{margin:0;color:var(--muted);font-size:12px}
+.app-shell.reference-layout #view-people .project-person-self{margin-left:6px;color:var(--muted);font-size:11px;font-weight:600}
+html[data-theme="dark"] .app-shell.reference-layout #view-people .project-person-message{min-height:44px;padding:4px 8px;border:0!important;background:transparent!important;color:#3b4940!important;text-decoration:underline;text-underline-offset:3px}
+html[data-theme="dark"] .app-shell.reference-layout #view-people .project-person-message:hover{background:#eef1ec!important}
+@media(max-width:480px){
+ .app-shell.reference-layout #view-people .people-page-head{align-items:flex-start}
+ .app-shell.reference-layout #view-people #project-people-invite{font-size:12px;padding-inline:10px;white-space:nowrap}
+ .app-shell.reference-layout #view-people .project-people-list li{column-gap:8px}
+}
+
+/* The report uses one sidebar entry and two views within the same workspace. */
+.app-shell.reference-layout :is(#view-draft,#view-check)>.page-head{margin:0 0 14px}
+.app-shell.reference-layout .report-section-nav{display:flex;gap:5px;border-bottom:1px solid var(--separator);margin:0 0 22px}
+.app-shell.reference-layout .report-section-nav button{min-height:44px;padding:7px 15px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font-weight:700}
+.app-shell.reference-layout .report-section-nav button:hover{background:#f8f2e3;color:#302b22}
+.app-shell.reference-layout .report-section-nav button[aria-current="page"]{border-bottom-color:#a4864e;color:#282a26}
+html[data-theme="dark"] .app-shell.reference-layout #view-draft .report-draft-panel{padding:0;border:0!important;background:transparent!important;box-shadow:none}
+.app-shell.reference-layout #view-draft .report-draft-panel #report-input{min-height:184px}
+.app-shell.reference-layout #view-draft .report-draft-panel>details:last-child{margin-top:20px}
+
+/* Tracking timeline: most recent event first, grouped by project-local date. */
+.app-shell.reference-layout #view-activity .project-activity-list{max-width:920px;border:0}
+.app-shell.reference-layout #view-activity .project-activity-list :is(.timeline-day,.project-activity-empty){display:block;padding:0;border:0}
+.app-shell.reference-layout #view-activity .timeline-day+.timeline-day{margin-top:24px}
+.app-shell.reference-layout #view-activity .timeline-day h3{margin:0 0 10px;color:#59635b;font-size:13px}
+.app-shell.reference-layout #view-activity .timeline-day>ol{list-style:none;margin:0;padding:0}
+.app-shell.reference-layout #view-activity .timeline-event{display:grid;position:relative;grid-template-columns:minmax(0,1fr) auto;gap:8px 18px;padding:3px 0 17px 26px;margin:0 0 0 5px;border:0;border-inline-start:1px solid #d6d9d3}
+.app-shell.reference-layout #view-activity .timeline-event:last-child{border-inline-start-color:transparent;padding-bottom:0}
+.app-shell.reference-layout #view-activity .timeline-event::before{content:"";position:absolute;width:9px;height:9px;border:1px solid #707b72;border-radius:50%;inset-inline-start:-5px;top:8px;background:var(--surface)}
+.app-shell.reference-layout #view-activity .timeline-event.is-latest::before{background:#ac8543;border-color:#ac8543;box-shadow:0 0 0 3px #f1e7d1}
+.app-shell.reference-layout #view-activity .timeline-event p{margin:2px 0;color:var(--text);font-size:13px}
+.app-shell.reference-layout #view-activity .timeline-event p:empty{display:none}
+.app-shell.reference-layout #view-activity .timeline-event .timeline-author{margin-top:4px;color:var(--muted);font-size:12px}
+.app-shell.reference-layout #view-activity .timeline-event .timeline-latest{display:inline-flex;margin-left:5px;padding:2px 6px;border-radius:4px;background:#f6edd7;color:#61451e;font-size:10px}
+.app-shell.reference-layout #view-activity .timeline-event time{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:440px){.app-shell.reference-layout #view-activity .timeline-event{padding-inline-start:18px;column-gap:8px}.app-shell.reference-layout #view-activity .timeline-event time{font-size:11px}}
+
+/* A muted warm highlight distinguishes navigation hover from the current page. */
+html[data-theme="dark"] .app-shell.reference-layout .sidebar .main-nav .nav-item:not(.active):not([aria-current="page"]):is(:hover,:focus-visible),
+html[data-theme="dark"] .app-shell.reference-layout.sidebar-collapsed .sidebar .main-nav .nav-item:not(.active):not([aria-current="page"]):is(:hover,:focus-visible),
+html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #project-detail-nav button:not([aria-current="page"]):is(:hover,:focus-visible){background:#f8f0dc!important;color:#342d22!important}
+html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #project-detail-nav button[aria-current="page"]{background:#f1e6cb!important;color:#30281d!important;box-shadow:inset 3px 0 #a4864e}
+
+/* Keep the loading state separate from a genuinely empty workspace. */
+.workspace-startup{min-height:100svh;display:grid;align-content:center;justify-items:center;gap:14px;padding:24px;color:var(--ink,#292822);text-align:center}
+.workspace-startup[hidden],.project-opening-status[hidden]{display:none}
+.project-opening-status{position:fixed;z-index:200;top:66px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 28px);padding:10px 16px;border:1px solid #e1d4b6;border-radius:8px;background:#fbf5e7;color:#453a23;box-shadow:0 4px 14px #25231a14;overflow-wrap:anywhere}
+.app-shell.reference-layout #view-overview.active.has-project .deadline-row[data-project-colour],
+.app-shell.reference-layout #view-projects .project-classroom-card[data-project-colour]{min-height:clamp(112px,16vh,148px);padding:14px 16px;gap:9px}
+
+/* Explicit regions prevent cards and calendar from sharing a grid row. */
+.app-shell.reference-layout #view-overview.active.has-project{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"heading" "folders" "priorities";gap:18px;align-items:start}
+.app-shell.reference-layout #view-overview.active.has-project>.page-head{grid-area:heading;min-width:0}
+.app-shell.reference-layout #view-overview.active.has-project>.all-deadlines{grid-area:folders;min-width:0}
+.app-shell.reference-layout #view-overview.active.has-project>.overview-rail{grid-area:priorities;min-width:0}
+.app-shell.reference-layout #view-overview.active.has-project>.dashboard-calendar{grid-area:dates;min-width:0}
+.app-shell.reference-layout #view-projects .project-library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),344px));gap:22px 18px}
+@media(min-width:1040px){
+ .app-shell.reference-layout #view-overview.active.has-project{grid-template-columns:minmax(0,1fr) minmax(215px,280px);grid-template-areas:"heading priorities" "folders priorities";column-gap:22px}
+}
+
+/* Workspace Calendar is a separate view; dashboard and date grid never overlap. */
+.app-shell.reference-layout #view-calendar{max-width:none}
+.workspace-calendar-layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(220px,1fr);gap:24px;align-items:start}
+.workspace-month,.workspace-day-agenda{min-width:0;border:1px solid #deded6;border-radius:12px;background:#fff;color:#282823;padding:18px}
+.workspace-month-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.workspace-month-toolbar h2,.workspace-day-agenda h3{font-size:17px;margin:0;color:#282823;line-height:1.25}
+.workspace-month-controls{display:flex;gap:5px;align-items:center}
+.workspace-month-controls button{display:inline-grid;place-items:center;min-height:40px;min-width:40px;padding:4px 8px;background:#fff;border:1px solid #deded6;border-radius:7px;color:#282823;cursor:pointer;font:600 13px inherit}
+.workspace-month-controls button:hover{background:#f8f0dc}
+.workspace-month-controls .ui-icon{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.workspace-month .calendar-weekdays,.workspace-month .calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.workspace-month .calendar-weekdays{margin:0 0 8px;color:#64645b;font-size:12px}
+.workspace-month .calendar-days>button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;height:auto;min-height:48px;padding:3px;aspect-ratio:auto;background:#fafaf7;color:#34342f;border:1px solid transparent;border-radius:7px;font:inherit;cursor:pointer}
+.workspace-month .calendar-days>button.has-deadline{background:#faf5e8;border-color:#e8dcc2}
+.workspace-month .calendar-days>button:hover{border-color:#867653}
+.workspace-month .calendar-days>button[aria-current=date]{text-decoration:underline;text-underline-offset:3px}
+.workspace-month .calendar-days>button[aria-pressed=true]{border-color:#887344;background:#f0e5c6;color:#24221c}
+.workspace-month .calendar-days>button:focus-visible,.workspace-month-controls button:focus-visible,.workspace-day-agenda button:focus-visible{outline:2px solid #6f5825;outline-offset:2px}
+.workspace-month .calendar-project-dots{display:flex;gap:3px;min-height:6px;align-items:center}
+.workspace-month .calendar-project-dots i{width:5px;height:5px;border-radius:50%;background:var(--project-soft-accent,#a18d58)}
+.workspace-month .calendar-project-dots small{font-size:9px;font-style:normal;line-height:1}
+.workspace-day-agenda .calendar-agenda-project{margin-top:14px;border-top:1px solid #e8e5dd;padding:10px 0 0}
+.workspace-day-agenda h4{margin:0;overflow-wrap:anywhere;font-size:14px;color:#282823}
+.workspace-day-agenda h4::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--project-soft-accent,#a18d58)}
+.workspace-day-agenda ul{list-style:none;padding:0;margin:4px 0 0}
+.workspace-day-agenda button{min-height:40px;background:transparent;color:#363225;text-align:left;border:0;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.workspace-day-agenda button:hover{text-decoration:underline}
+.workspace-day-agenda .calendar-agenda-due small{margin-left:6px;color:#62522c}
+.calendar-empty-day{color:#62605a;font-size:14px;margin:14px 0 2px}
+@media(max-width:990px){.workspace-calendar-layout{grid-template-columns:minmax(0,1fr);gap:14px}}
+@media(max-width:520px){.workspace-month,.workspace-day-agenda{padding:12px}.workspace-month .calendar-days>button{min-height:43px}.workspace-month-toolbar h2{font-size:15px}.workspace-month-controls button{min-width:38px;min-height:38px}}

@@ -1003,13 +1003,41 @@ def list_projects(threadline_session: str | None = Cookie(None)):
             team["count"] += 1
             if len(team["initials"]) < 3:
                 team["initials"].append((member["name"].strip() or "?")[0].upper())
+        # Fetch workspace summaries in bulk rather than issuing queries per project.
+        tasks_by_project = {}
+        for task in db.execute("""
+            SELECT t.project_id,t.id,t.title,t.status,t.due
+            FROM tasks t JOIN members m ON m.project_id=t.project_id
+            WHERE m.user_id=? AND m.role<>'teacher' ORDER BY t.id DESC
+        """, (user["id"],)):
+            data = row_dict(task)
+            tasks_by_project.setdefault(data.pop("project_id"), []).append(data)
+        issue_counts = {row["project_id"]: row["n"] for row in db.execute("""
+            SELECT t.project_id,COUNT(*) n
+            FROM issues i JOIN tasks t ON t.id=i.task_id JOIN members m ON m.project_id=t.project_id
+            WHERE m.user_id=? AND m.role<>'teacher' AND i.resolved=0 GROUP BY t.project_id
+        """, (user["id"],))}
+        unmerged_counts = {row["project_id"]: row["n"] for row in db.execute("""
+            WITH reports AS (
+              SELECT s.project_id, MAX(s.id) id
+              FROM sources s JOIN members m ON m.project_id=s.project_id
+              WHERE m.user_id=? AND m.role<>'teacher' AND s.kind='report' GROUP BY s.project_id
+            )
+            SELECT t.project_id,COUNT(*) n FROM tasks t
+            JOIN members m ON m.project_id=t.project_id LEFT JOIN reports r ON r.project_id=t.project_id
+            WHERE m.user_id=? AND m.role<>'teacher' AND t.status='Submitted'
+              AND (t.merged_to_report=0 OR t.merged_report_source_id IS NULL OR t.merged_report_source_id!=COALESCE(r.id,0))
+            GROUP BY t.project_id
+        """, (user["id"], user["id"]))}
+        teacher_shares = {row["project_id"]: row_dict(row) for row in db.execute("""
+            SELECT ts.project_id,ts.snapshot,ts.shared_at FROM teacher_shares ts
+            JOIN members m ON m.project_id=ts.project_id WHERE m.user_id=? AND m.role='teacher'
+        """, (user["id"],))}
         projects = []
         for row in rows:
             project = row_dict(row)
             if project["role"] == "teacher":
-                project["submission_status"] = "Not shared"
-            if project["role"] == "teacher":
-                shared = teacher_project(db, project)
+                shared = teacher_snapshot(project, teacher_shares.get(project["id"]))
                 tasks = shared["tasks"]
                 projects.append(dict(shared, tasks=[], resources=[], all_tasks=[], task_total=len(tasks),
                     task_submitted=sum(t["status"] == "Submitted" for t in tasks),
@@ -1017,20 +1045,16 @@ def list_projects(threadline_session: str | None = Cookie(None)):
                     upcoming_tasks=[t for t in tasks if t["due"] and t["status"] != "Submitted"],
                     open_issues=0, unmerged_tasks=0))
                 continue
-            visibility = " AND teacher_visible=1" if project["role"] == "teacher" else ""
-            tasks = [row_dict(task) for task in db.execute(
-                f"SELECT id,title,status,due FROM tasks WHERE project_id=?{visibility} ORDER BY id DESC",
-                (project["id"],),
-            )]
-            project["team_preview"] = team_previews.get(project["id"])
+            pid = project["id"]
+            tasks = tasks_by_project.get(pid, [])
+            project["team_preview"] = team_previews.get(pid)
             project["task_total"] = len(tasks)
             project["all_tasks"] = tasks
             project["task_submitted"] = sum(task["status"] == "Submitted" for task in tasks)
             project["task_in_progress"] = sum(task["status"] == "In progress" for task in tasks)
             project["upcoming_tasks"] = [task for task in tasks if task["due"] and task["status"] != "Submitted"]
-            project["open_issues"] = db.execute("SELECT COUNT(*) n FROM issues i JOIN tasks t ON t.id=i.task_id WHERE t.project_id=? AND i.resolved=0" + (" AND t.teacher_visible=1" if project["role"] == "teacher" else ""), (project["id"],)).fetchone()["n"]
-            latest_report = db.execute("SELECT id FROM sources WHERE project_id=? AND kind='report' ORDER BY id DESC LIMIT 1", (project["id"],)).fetchone()
-            project["unmerged_tasks"] = db.execute("SELECT COUNT(*) n FROM tasks WHERE project_id=? AND status='Submitted' AND (merged_to_report=0 OR merged_report_source_id IS NULL OR merged_report_source_id!=?)" + visibility, (project["id"], latest_report["id"] if latest_report else 0)).fetchone()["n"]
+            project["open_issues"] = issue_counts.get(pid, 0)
+            project["unmerged_tasks"] = unmerged_counts.get(pid, 0)
             projects.append(project)
     return projects
 
@@ -1050,6 +1074,10 @@ def create_project(payload: ProjectInput, request: Request, threadline_session: 
 
 def teacher_project(db, project):
     row = db.execute("SELECT snapshot,shared_at FROM teacher_shares WHERE project_id=?", (project["id"],)).fetchone()
+    return teacher_snapshot(project, row)
+
+
+def teacher_snapshot(project, row):
     snapshot = json.loads(row["snapshot"]) if row else {}
     overview = snapshot.get("project") or {"name": "Invited project", "course": "", "deadline": "", "timezone": "UTC"}
     return {"id": project["id"], **overview, "role": "teacher", "invite_code": None, "members": [],
@@ -1128,13 +1156,20 @@ def get_project(project_id: int, threadline_session: str | None = Cookie(None)):
         latest_report_id = next((s["id"] for s in p["sources"] if s["kind"] == "report"), None)
         for task in p["tasks"]:
             task["merged_to_report"] = int(bool(task["merged_to_report"] and task["merged_report_source_id"] == latest_report_id))
-        participants = [row_dict(r) for r in db.execute("SELECT tp.task_id,tp.user_id,u.name FROM task_participants tp JOIN users u ON u.id=tp.user_id JOIN tasks t ON t.id=tp.task_id WHERE t.project_id=? ORDER BY u.name", (project_id,))]
+        participants_by_task = {}
+        for r in db.execute("SELECT tp.task_id,tp.user_id,u.name FROM task_participants tp JOIN users u ON u.id=tp.user_id JOIN tasks t ON t.id=tp.task_id WHERE t.project_id=? ORDER BY u.name", (project_id,)):
+            participants_by_task.setdefault(r["task_id"], []).append({"id": r["user_id"], "name": r["name"]})
+        attachments_by_task = {}
+        for r in db.execute("SELECT a.id,a.task_id,a.filename,a.extraction_status,a.created_at FROM task_attachments a JOIN tasks t ON t.id=a.task_id WHERE t.project_id=? ORDER BY a.id DESC", (project_id,)):
+            attachments_by_task.setdefault(r["task_id"], []).append(row_dict(r))
+        requirements_by_task = {}
+        for r in db.execute("SELECT tr.task_id,tr.requirement_id FROM task_requirements tr JOIN requirements r ON r.id=tr.requirement_id JOIN tasks t ON t.id=tr.task_id WHERE t.project_id=? AND r.project_id=? ORDER BY tr.requirement_id", (project_id, project_id)):
+            requirements_by_task.setdefault(r["task_id"], []).append(r["requirement_id"])
         for task in p["tasks"]:
-            task["participants"] = [{"id": x["user_id"], "name": x["name"]} for x in participants if x["task_id"] == task["id"]]
-        attachments = [row_dict(r) for r in db.execute("SELECT a.id,a.task_id,a.filename,a.extraction_status,a.created_at FROM task_attachments a JOIN tasks t ON t.id=a.task_id WHERE t.project_id=? ORDER BY a.id DESC", (project_id,))]
-        for task in p["tasks"]:
-            task["attachments"] = [a for a in attachments if a["task_id"] == task["id"]]
-            task["requirement_ids"] = task_requirements(db, task, project_id)
+            tid = task["id"]
+            task["participants"] = participants_by_task.get(tid, [])
+            task["attachments"] = attachments_by_task.get(tid, [])
+            task["requirement_ids"] = requirements_by_task.get(tid) or ([task["requirement_id"]] if task["requirement_id"] else [])
         p["comments"] = [row_dict(r) for r in db.execute("SELECT c.id,c.task_id,c.content,c.created_at,c.attachment_id,a.filename attachment_name,u.name author FROM comments c LEFT JOIN task_attachments a ON a.id=c.attachment_id JOIN users u ON u.id=c.user_id JOIN tasks t ON t.id=c.task_id WHERE t.project_id=? ORDER BY c.id", (project_id,))]
         p["issues"] = [row_dict(r) for r in db.execute("SELECT i.id,i.task_id,i.content,i.resolved,i.created_at,i.resolved_at,i.attachment_id,a.filename attachment_name,u.name author FROM issues i LEFT JOIN task_attachments a ON a.id=i.attachment_id JOIN users u ON u.id=i.user_id JOIN tasks t ON t.id=i.task_id WHERE t.project_id=? ORDER BY i.id DESC", (project_id,))]
         p["activity"] = [row_dict(r) for r in db.execute("SELECT a.action,a.detail,a.created_at,u.name author FROM activity a JOIN users u ON u.id=a.user_id WHERE a.project_id=? ORDER BY a.id DESC LIMIT 30", (project_id,))]
