@@ -3715,46 +3715,44 @@ html[data-theme] .app-shell.reference-layout :is(#view-projects,#view-overview) 
 .app-shell.reference-layout #view-projects .project-library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,154px),210px));gap:12px}
 .app-shell.reference-layout #view-overview .all-deadlines #all-deadlines-list:has(> .folder-first){
   --folder-column:190px;
-  display:grid;grid-auto-flow:row;grid-auto-columns:auto;
-  inline-size:100%;min-inline-size:0;grid-template-columns:repeat(auto-fill,minmax(0,var(--folder-column)));
+  display:flex;flex-wrap:wrap;
+  inline-size:100%;min-inline-size:0;
   max-width:none;justify-content:start;align-items:start;gap:14px 10px;margin-block-start:0;padding-block-start:6px;
 }
+.app-shell.reference-layout #view-overview .all-deadlines #all-deadlines-list > .folder-first{flex:0 0 min(100%,var(--folder-column));inline-size:min(100%,var(--folder-column))}
 @media(max-width:540px){
   .app-shell.reference-layout #view-overview .all-deadlines #all-deadlines-list:has(> .folder-first){--folder-column:170px}
 }
-/* One closed folder in the saved project colour. Reveal one sheet on hover or focus. */
+/* Original 3D pocket motion, with one sheet and the project's own glass tint. */
 .app-shell.reference-layout .folder-first .project-folder-motion{
   position:relative;display:block;flex:0 0 auto;width:144px;height:126px;isolation:isolate;pointer-events:none;
-  --folder-colour:var(--project-bg,#a8baf6);--folder-crease:var(--project-dot,#3858b1);
-  --lid-angle:0deg;--paper-lift:0px;--paper-opacity:0;
-  --folder-shape:polygon(0 15%,2% 8%,5% 5%,36% 5%,41% 8%,49% 20%,93% 20%,98% 24%,100% 31%,100% 88%,98% 96%,93% 100%,7% 100%,2% 96%,0 88%);
-  filter:drop-shadow(0 4px 5px #242b241f);
-}
-.project-folder-back,.project-folder-flap{
-  position:absolute;inset:28px 3px 4px;border-radius:11px;clip-path:var(--folder-shape);
+  --glass:var(--project-bg,#a8baf6);--glass-deep:var(--project-dot,#3858b1);
+  --flap-top:28px;--flap-angle:0deg;--paper-lift:0px;
+  filter:drop-shadow(0 5px 5px #211d1b24);
 }
 .project-folder-back{
-  background:linear-gradient(150deg,color-mix(in srgb,var(--folder-colour) 84%,white),color-mix(in srgb,var(--folder-colour) 64%,var(--folder-crease)));
+  position:absolute;inset:34px 12px 7px;border-radius:13px;
+  background:linear-gradient(155deg,color-mix(in srgb,var(--glass) 70%,white) 0%,color-mix(in srgb,var(--glass-deep) 68%,var(--glass)) 62%,color-mix(in srgb,var(--glass-deep) 70%,#252529));
+  box-shadow:inset 0 1px 1px #fff8;
 }
 .project-folder-sheet{
-  position:absolute;left:calc(50% - 29px);bottom:15px;width:58px;height:76px;border:1px solid #dddeda;border-radius:6px;
-  background:#fbfbf8;box-shadow:0 2px 4px #20272030;
-  opacity:var(--paper-opacity);transform:translateY(var(--paper-lift)) rotate(-5deg);
-  transition:transform 240ms ease,opacity 150ms ease;
-}
-.project-folder-sheet::after{
-  content:"";position:absolute;inset:11px 8px 14px;
-  background:linear-gradient(#aaaead,#aaaead) top/66% 3px no-repeat,repeating-linear-gradient(to bottom,#c0c4c0 0 2px,transparent 2px 6px) bottom/100% calc(100% - 10px) no-repeat;
+  position:absolute;left:calc(50% - 30px);bottom:14px;width:60px;height:48px;border:1px solid #fff;border-radius:6px;
+  background:#f8faf6;opacity:.78;mask-image:linear-gradient(#000 20%,#0009 44%,transparent 72%);
+  transform:translateY(var(--paper-lift)) rotate(-5deg);transform-origin:50% 90%;
+  transition:transform 240ms cubic-bezier(.2,.8,.25,1);
 }
 .project-folder-flap{
-  background:linear-gradient(150deg,color-mix(in srgb,var(--folder-colour) 84%,white),var(--folder-colour) 52%,color-mix(in srgb,var(--folder-colour) 79%,var(--folder-crease)));
-  box-shadow:inset 0 -2px 0 #20272021;
-  transform-origin:50% 100%;transform:perspective(160px) rotateX(var(--lid-angle));transition:transform 230ms ease;
+  position:absolute;inset:var(--flap-top) 3px 4px;border-radius:13px;
+  background:linear-gradient(110deg,color-mix(in srgb,var(--glass-deep) 63%,transparent),color-mix(in srgb,var(--glass) 64%,transparent) 28%,#fff6 46%,color-mix(in srgb,var(--glass) 68%,transparent) 60%,color-mix(in srgb,var(--glass-deep) 78%,transparent));
+  box-shadow:inset 0 1px 0 #fff9,inset 0 -2px 4px #1115;
+  clip-path:polygon(0 8%,2% 2%,5% 0,39% 0,44% 6%,51% 18%,94% 18%,98% 22%,100% 29%,94% 87%,90% 98%,85% 100%,15% 100%,9% 98%,5% 89%);
+  transform-origin:50% 100%;transform:perspective(230px) rotateX(var(--flap-angle));
+  transition:transform 230ms ease-out,inset-block-start 230ms ease-out;
 }
 @media(hover:hover) and (pointer:fine){
-  .app-shell.reference-layout .folder-first:hover .project-folder-motion{--lid-angle:-47deg;--paper-lift:-31px;--paper-opacity:1}
+  .app-shell.reference-layout .folder-first:hover .project-folder-motion{--flap-top:61px;--flap-angle:-25deg;--paper-lift:-10px}
 }
-.app-shell.reference-layout .folder-first:is(:focus-visible,:active) .project-folder-motion{--lid-angle:-47deg;--paper-lift:-31px;--paper-opacity:1}
+.app-shell.reference-layout .folder-first:is(:focus-visible,:active) .project-folder-motion{--flap-top:61px;--flap-angle:-25deg;--paper-lift:-10px}
 @media(max-width:430px){.app-shell.reference-layout .folder-first .project-folder-motion{zoom:.86}}
 @media(prefers-reduced-motion:reduce){
   .app-shell.reference-layout .folder-first :is(.project-folder-sheet,.project-folder-flap){transition:none}
