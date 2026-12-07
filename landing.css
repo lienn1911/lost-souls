@@ -1110,10 +1110,11 @@ body{background:var(--background)}
 
 /* One rounded shell with flush artwork and sign-in panels. */
 #auth-screen.tl-auth {
+  --auth-gutter: clamp(8px, 1vw, 16px);
   min-height: 100svh;
   grid-template-rows: auto;
   align-content: center;
-  padding: clamp(14px, 2.6vh, 30px) clamp(12px, 2.25vw, 38px);
+  padding: var(--auth-gutter);
 }
 #auth-screen.tl-auth .tl-auth-form-side {
   width: 100%;
@@ -1212,18 +1213,19 @@ html[data-theme="dark"] #auth-screen.tl-auth #auth-form #auth-password { padding
   #auth-screen.tl-auth .tl-auth-form-side {
     grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
     align-content: stretch;
-    min-height: min(82svh, 840px);
+    min-height: calc(100svh - var(--auth-gutter) * 2);
     padding: 0;
     column-gap: 0;
   }
-  #auth-screen.tl-auth .tl-auth-character { width: min(100%, clamp(295px, 31vw, 450px), max(285px, 64svh)); }
+  #auth-screen.tl-auth .tl-auth-character { width: min(100%, clamp(285px, 34vw, 510px), 67svh); }
   #auth-screen.tl-auth .tl-auth-wordmark { margin-block-start: -18px; font-size: 31px; }
   #auth-screen.tl-auth .tl-auth-divider { width: 1px; height: auto; margin: 0; }
-  #auth-screen.tl-auth .auth-card { width: min(calc(100% - 64px), clamp(365px, 35vw, 540px)); padding: 36px 0; }
+  #auth-screen.tl-auth .auth-card { width: min(calc(100% - clamp(40px, 6vw, 96px)), 640px); padding: clamp(18px, 4svh, 32px) 0; }
 }
 @media (max-width: 819px) {
   #auth-screen.tl-auth { align-content: start; }
-  #auth-screen.tl-auth .tl-auth-form-side { width: min(100%, 470px); }
+  #auth-screen.tl-auth .tl-auth-form-side { width: min(100%, 580px); }
+  #auth-screen.tl-auth .auth-card { width: min(calc(100% - 32px), 480px); }
 }
 
 /* Dark dashboard: readable headline and a clear secondary assistant action. */
