@@ -3690,3 +3690,31 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode .sidebar #proje
 .app-shell .assistant-message.assistant p+p{margin-top:8px}
 .app-shell .assistant-message .assistant-answer-points{margin:7px 0 1px;padding-inline-start:1.25em;list-style:disc;line-height:1.55}
 .app-shell .assistant-message .assistant-answer-points li+li{margin-top:4px}
+
+/* A small folder opens on interaction without delaying navigation or moving card text. */
+.app-shell.reference-layout :is(.project-classroom-card,.deadline-row) .project-folder-motion{
+  position:relative;display:block;flex:0 0 61px;width:61px;height:39px;isolation:isolate;pointer-events:none;
+  --folder-paper:#fffcf5;--folder-ink:#b8a988;--folder-base:color-mix(in srgb,var(--project-dot,#b39556) 48%,#554634);
+  --flap-rest:0deg;--lift-main:0px;--lift-edge:0px;--fan-left:-8deg;--fan-right:9deg
+}
+.app-shell.reference-layout .deadline-row .deadline-main{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px}
+.app-shell.reference-layout .deadline-row .deadline-main>:is(strong,small){grid-column:1;min-width:0}
+.app-shell.reference-layout .deadline-row .deadline-main .project-folder-motion{grid-column:2;grid-row:1/3;align-self:center}
+.project-folder-back{position:absolute;inset:9px 6px 2px;border-radius:6px;background:linear-gradient(152deg,#d7c49a,var(--folder-base));box-shadow:inset 0 1px 0 #fff8}
+.project-folder-sheet{position:absolute;left:19px;bottom:6px;width:24px;height:25px;border:1px solid #fff;border-radius:3px;background:var(--folder-paper);box-shadow:0 1px 3px #44321d26;transform-origin:50% 90%;transition:transform 230ms cubic-bezier(.2,.8,.25,1)}
+.project-folder-sheet::after{content:"";position:absolute;inset:5px 4px 6px;background:repeating-linear-gradient(to bottom,var(--folder-ink) 0 1px,transparent 1px 4px);opacity:.55}
+.project-folder-sheet-left{transform:translate(-7px,var(--lift-edge)) rotate(var(--fan-left))}
+.project-folder-sheet-right{transform:translate(8px,var(--lift-edge)) rotate(var(--fan-right))}
+.project-folder-sheet-main{transform:translateY(var(--lift-main)) rotate(-4deg)}
+.project-folder-flap{position:absolute;inset:15px 2px 1px;border-radius:5px 6px 8px 8px;background:linear-gradient(148deg,#ecddb9 3%,#c7ac72 57%,#a48853);clip-path:polygon(0 0,40% 0,54% 20%,100% 20%,93% 100%,7% 100%);transform-origin:50% 100%;transform:perspective(82px) rotateX(var(--flap-rest));transition:transform 190ms ease-out;box-shadow:inset 0 -1px 0 #69522e66}
+@media(hover:hover) and (pointer:fine){
+  .app-shell.reference-layout :is(.project-classroom-card,.deadline-row):hover .project-folder-motion{--lift-main:-10px;--lift-edge:-7px;--fan-left:-19deg;--fan-right:20deg;--flap-rest:-25deg}
+}
+.app-shell.reference-layout :is(.project-classroom-card,.deadline-row):is(:focus-visible,:active) .project-folder-motion{--lift-main:-10px;--lift-edge:-7px;--fan-left:-19deg;--fan-right:20deg;--flap-rest:-25deg}
+@media(max-width:430px){
+  .app-shell.reference-layout :is(.project-classroom-card,.deadline-row) .project-folder-motion{transform:scale(.86);transform-origin:right center;margin-inline-start:-7px;margin-inline-end:-1px}
+}
+@media(prefers-reduced-motion:reduce){
+  .app-shell.reference-layout :is(.project-classroom-card,.deadline-row) :is(.project-folder-sheet,.project-folder-flap){transition:none}
+  .app-shell.reference-layout :is(.project-classroom-card,.deadline-row):is(:hover,:focus-visible,:active) .project-folder-motion{--lift-main:0px;--lift-edge:0px;--fan-left:-8deg;--fan-right:9deg;--flap-rest:0deg}
+}
