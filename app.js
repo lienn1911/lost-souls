@@ -6,7 +6,7 @@ const formatTimestamp = (seconds) => new Date(seconds * 1000).toLocaleString('en
 const localToday = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`; };
 function linkifyText(value) { return String(value ?? '').split(/(https?:\/\/[^\s<>"']+)/gi).map((part) => /^https?:\/\//i.test(part) ? `<a href="${escapeHtml(part)}" target="_blank" rel="noopener noreferrer">${escapeHtml(part)}</a>` : escapeHtml(part)).join(''); }
 const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-const scheduleFields = '#project-form [name="deadline"],#manage-form [name="deadline"],#task-form [name="due"],[data-plan-due],[data-task-due],#deliverable-due';
+const scheduleFields = '#project-form [name="deadline"],#manage-form [name="deadline"],#task-form [name="due"],[data-plan-due],[data-task-due]';
 const scheduleDateFormatters = new Map();
 function scheduleMin(input) {
   const zone = input.closest('#project-form') ? deviceZone() :
@@ -64,7 +64,7 @@ function setStartupMessage(message, retry = false) {
 }
 let selectedCalendarDate = '';
 let calendarMonth = null;
-let taskWeekOffset = 0, taskTimelineOffset = 0, taskWeekProject, teamView = 'timeline', teamCalendarScale = 'timeline';
+let taskWeekOffset = 0, taskTimelineOffset = 0, taskWeekProject, teamView = 'month', teamCalendarScale = 'month';
 let googleAvailable = false, microsoftAvailable = false, ilmuAvailable = false;
 let lastRenderedDay = '';
 let assistantProjectId = undefined, assistantRequest = 0;
@@ -1203,29 +1203,6 @@ function renderBrief() {
   if ((current?.members || []).filter((m) => m.role !== 'teacher').length === 1) $('#task-owner').value = String(user?.id || '');
   $('#task-participants').innerHTML = (current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
 }
-function renderTaskCharts(tasks) {
-  const statusRows = [
-    {label:'Not started', key:'not-started'},
-    {label:'In progress', key:'in-progress'},
-    {label:'Blocked', key:'blocked'},
-    {label:'Submitted', key:'submitted'},
-  ].map((row) => ({...row, count:tasks.filter((task) => task.status === row.label).length}));
-  const submitted = statusRows[3].count;
-  const distribution = statusRows.map((row) => `${row.count} ${row.label.toLowerCase()}`).join(', ');
-  const statusChart = tasks.length
-    ? `<div class="task-status-bar" role="img" aria-label="Task status: ${distribution}">${statusRows.filter((row) => row.count).map((row) => `<span class="task-status-segment is-${row.key}" style="flex:${row.count}"></span>`).join('')}</div><div class="task-status-legend">${statusRows.map((row) => `<span><i class="is-${row.key}" aria-hidden="true"></i>${row.label}<strong>${row.count}</strong></span>`).join('')}</div>`
-    : '<p class="task-chart-empty">Add tasks to see the status breakdown.</p>';
-  const owners = (current?.members || []).filter((member) => member.role !== 'teacher').map((member) => ({
-    name:member.name, tasks:tasks.filter((task) => task.owner_id === member.id),
-  })).filter((row) => row.tasks.length);
-  const unassigned = tasks.filter((task) => !task.owner_id);
-  if (unassigned.length) owners.push({name:'Unassigned', tasks:unassigned});
-  const ownerChart = owners.length ? owners.map((row) => {
-    const done = row.tasks.filter((task) => task.status === 'Submitted').length;
-    return `<div class="task-owner-row"><div class="task-owner-label"><strong>${escapeHtml(row.name)}</strong><span>${done} / ${row.tasks.length} submitted</span></div><div class="task-owner-track" role="progressbar" aria-label="${escapeHtml(row.name)}: submitted tasks" aria-valuemin="0" aria-valuemax="${row.tasks.length}" aria-valuenow="${done}"><span style="width:${(done / row.tasks.length * 100).toFixed(1)}%"></span></div></div>`;
-  }).join('') : '<p class="task-chart-empty">Assign an owner to see each person’s progress.</p>';
-  $('#task-visuals').innerHTML = '<div class="task-chart task-owner-chart">' + ownerChart + '</div>';
-}
 function taskEstimate(task) {
   const tracking = current?.report_tracking;
   const estimate = ['checked','partial'].includes(tracking?.status) ? tracking.items?.find(item => item.task_id === task.id)?.percent : null;
@@ -1302,7 +1279,7 @@ function showTeamTaskScreen(launcher) {
 }
 function renderTaskWeek(tasks) {
   const today = scheduleMin($('#task-week-grid'));
-  if (taskWeekProject !== currentId) { taskWeekProject = currentId; taskWeekOffset = 0; taskTimelineOffset = 0; teamView = 'timeline'; teamCalendarScale = 'timeline'; }
+  if (taskWeekProject !== currentId) { taskWeekProject = currentId; taskWeekOffset = 0; taskTimelineOffset = 0; teamView = 'month'; teamCalendarScale = 'month'; }
   const reference = new Date(today + 'T12:00:00');
   const reviews = recentTaskReviews();
   const possibleGap = tasks.find(task => reviews.get(task.id)?.label === 'AI: possible gap');
@@ -1357,7 +1334,7 @@ function renderTaskWeek(tasks) {
     }).join('') + '</div>';
 
 }
-let selectedTaskOwner = '', selectedTaskProject = null;
+let showUndatedTasks = false, selectedTaskProject = null;
 let sectionPlanDraft = new Map(), sectionPlanProject = null, sectionPlanBusy = false, sectionPlanOpen = false;
 function renderSectionPlan(tasks) {
   const panel = $('#section-plan');
@@ -1393,7 +1370,7 @@ function openTeamTask(id) {
   const task = current?.tasks?.find(task => task.id === Number(id));
   if (!task) return;
   selectedTaskProject = currentId;
-  selectedTaskOwner = task.due ? '' : 'undated';
+  showUndatedTasks = !task.due;
   taskCalendarDate = task.due || '';
   selectedTeamTaskId = task.id;
   showTeamTaskScreen(teamView !== 'month' ? `.team-work-row[data-team-work-task="${task.id}"]` : task.due ? `[data-task-calendar-date="${task.due}"]` : '#task-unscheduled');
@@ -1489,7 +1466,7 @@ function renderTasks() {
   const tasks = current?.tasks || [];
 
   renderSectionPlan(tasks);
-  if (selectedTaskProject !== currentId) { selectedTaskProject = currentId; selectedTaskOwner = ''; taskCalendarDate = ''; taskReturnSelector = ''; selectedTeamTaskId = null; }
+  if (selectedTaskProject !== currentId) { selectedTaskProject = currentId; showUndatedTasks = false; taskCalendarDate = ''; taskReturnSelector = ''; selectedTeamTaskId = null; }
   const today = scheduleMin($('#task-week-grid'));
   const byTask = items => {
     const index = new Map();
@@ -1503,27 +1480,16 @@ function renderTasks() {
   const issuesByTask = byTask(current?.issues || []);
   const checkByTask = byTask((current?.checks || []).filter(check => check.kind === 'task'));
   const requirementById = new Map((current?.requirements || []).map(requirement => [requirement.id, requirement]));
-  const ownerCounts = new Map();
-  for (const task of tasks) ownerCounts.set(task.owner_id, 1 + (ownerCounts.get(task.owner_id) || 0));
-  const members = (current?.members || []).filter(member => member.role !== 'teacher');
-  const ownerChoices = members.map(member => ({id:String(member.id),name:member.name,count:ownerCounts.get(member.id) || 0}));
-  const unassigned = tasks.filter(task => !task.owner_id).length;
-  if (unassigned) ownerChoices.push({id:'unassigned',name:'Unassigned',count:unassigned});
-  if (selectedTaskOwner && selectedTaskOwner !== 'undated' && !ownerChoices.some(member => member.id === selectedTaskOwner)) selectedTaskOwner = '';
-  $('#task-owner-filters').innerHTML = ownerChoices.map(member => {
-    const initials = member.name.trim().split(/\s+/).slice(0,2).map(word => [...word][0] || '').join('').toUpperCase();
-    return `<button type="button" class="task-teammate" data-team-owner="${member.id}" aria-label="${escapeHtml(member.name)}, ${member.count} tasks"><span class="task-teammate-avatar" aria-hidden="true">${escapeHtml(initials || '?')}</span><span>${escapeHtml(member.name)}</span><small>${member.count} ${member.count === 1 ? 'task' : 'tasks'}</small></button>`;
-  }).join('');
-  const detailOpen = Boolean(taskCalendarDate || selectedTaskOwner);
+  const detailOpen = Boolean(taskCalendarDate || showUndatedTasks || selectedTeamTaskId);
   $('#team-calendar-screen').hidden = detailOpen;
   $('#team-task-screen').hidden = !detailOpen;
-  const selectedOwner = ownerChoices.find(member => member.id === selectedTaskOwner);
-  $('#team-task-heading').textContent = taskCalendarDate ? formatDate(taskCalendarDate) : selectedTaskOwner === 'undated' ? 'Tasks without a due date' : selectedOwner?.name || 'Tasks';
-  renderTaskCharts(tasks);
+  const heading = $('#team-task-heading');
+  heading.textContent = selectedTeamTaskId ? 'Task details' : taskCalendarDate ? formatDate(taskCalendarDate) : 'Tasks without a due date';
+  heading.classList.toggle('sr-only', Boolean(selectedTeamTaskId));
+  const teacherSharing = Boolean(current?.members?.some(member => member.role === 'teacher') || current?.teacher_shared_at);
   renderTaskWeek(tasks);
-  const matching = detailOpen ? tasks.filter(task => selectedTeamTaskId ? task.id === selectedTeamTaskId : taskCalendarDate ? task.due === taskCalendarDate :
-    selectedTaskOwner === 'undated' ? !task.due :
-    selectedTaskOwner === 'unassigned' ? !task.owner_id : String(task.owner_id) === selectedTaskOwner) : [];
+  const matching = detailOpen ? tasks.filter(task => selectedTeamTaskId ? task.id === selectedTeamTaskId :
+    taskCalendarDate ? task.due === taskCalendarDate : showUndatedTasks && !task.due) : [];
   $('#task-search').hidden = matching.length < 6;
   const query = $('#task-search').hidden ? '' : $('#task-search').value.trim().toLowerCase();
   const visible = matching.filter(task => !query || `${task.title} ${task.evidence || ''} ${task.owner_name || ''}`.toLowerCase().includes(query))
@@ -1544,7 +1510,7 @@ function renderTasks() {
     const options = ['Not started','In progress','Blocked',...(t.status === 'Submitted' || canSubmit ? ['Submitted'] : [])];
     return `<article class="task-card" id="task-${t.id}">
       <div class="task-card-top"><div><h3>${escapeHtml(t.title)}</h3>${linked.some(requirement => requirement.text !== t.title) ? `<small>${escapeHtml(linked[0].text.slice(0,130))}${linked[0].text.length > 130 ? '…' : ''}</small>` : ''}</div></div>
-      <div class="task-card-body"><span class="due-pill">${escapeHtml(taskCalendarDate ? t.owner_name || 'Unassigned' : formatDate(t.due))}</span>${dueLabel ? `<span class="status-pill ${dueLabel === 'Overdue' ? 'blocked' : 'unowned'}">${dueLabel}</span>` : ''}${canEdit() ? `<select data-status="${t.id}" aria-label="Task status">${options.map(status => `<option ${status === t.status ? 'selected' : ''}>${status}</option>`).join('')}</select>` : `<span class="status-pill">${escapeHtml(t.status)}</span>`}</div>
+      <div class="task-card-body"><span class="due-pill">${escapeHtml(taskCalendarDate && !selectedTeamTaskId ? t.owner_name || 'Unassigned' : t.due ? formatDate(t.due) : 'No due date')}</span>${dueLabel ? `<span class="status-pill ${dueLabel === 'Overdue' ? 'blocked' : 'unowned'}">${dueLabel}</span>` : ''}${canEdit() ? `<select data-status="${t.id}" aria-label="Task status">${options.map(status => `<option ${status === t.status ? 'selected' : ''}>${status}</option>`).join('')}</select>` : `<span class="status-pill">${escapeHtml(t.status)}</span>`}</div>
       ${current?.role !== 'teacher' ? `<div class="task-work">
         <div class="task-visible-progress">${taskProgress(t,true)}</div>
         ${lastUpdate ? `<p class="task-last-update">${escapeHtml(lastUpdate.slice(0,160))}${lastUpdate.length > 160 ? '…' : ''}</p>` : ''}
@@ -1553,14 +1519,20 @@ function renderTasks() {
         <p class="field-help task-save-feedback" role="status" data-task-update-status></p><button class="subtle-button" type="button" data-task-key-settings data-go="api-settings" hidden>API key settings</button>
       </div>
       ${canEdit() ? `<details class="task-edit-disclosure" data-task-extra="update"><summary>Add update</summary><div class="task-update"><textarea data-evidence-input="${t.id}" aria-label="Task update" placeholder="Paste a document link or write an update…">${escapeHtml(updateDraft.text || '')}</textarea><div class="task-update-actions"><input id="task-upload-${t.id}" type="file" data-evidence-file="${t.id}" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp" hidden/><button type="button" class="subtle-button task-attach-button" data-task-attach data-pick-file="task-upload-${t.id}"><svg class="ui-icon" aria-hidden="true"><use href="#icon-file"></use></svg>Attach file</button><span data-task-file-name></span><button type="button" class="subtle-button" data-remove-task-file="${t.id}" title="Remove selected file" aria-label="Remove selected file" hidden>×</button><button type="button" class="primary-button" data-save-evidence="${t.id}" disabled>Save update</button></div></div></details>` : ''}
-      ${canEdit() || hasWork || comments.length || issues.length ? `<details class="task-more" data-task-extra="more"><summary>More${comments.length || issues.length ? ` · ${comments.length + issues.length} in discussion` : ''}</summary>
-        ${t.evidence ? `<p class="evidence-text">${linkifyText(t.evidence.replace(/^\[Uploaded: [^\r\n]*\]\s*/gm,''))}</p>` : ''}
-        ${!taskCheck?.stale ? checkRows(taskItems.slice(2)) + taskItems.map(renderEvidenceCitation).join('') + renderTeamTaskEvidence(t.id) : ''}
-        ${canEdit() ? `<div class="task-more-settings"><label>Owner <select data-task-owner="${t.id}" aria-label="Task owner"><option value="">Unassigned</option>${(current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}" ${m.id === t.owner_id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select></label><label class="task-date-edit">Due date <input type="date" required data-task-due="${t.id}" value="${escapeHtml(t.due || '')}"></label></div>
+      ${canEdit() ? `<details class="task-more" data-task-extra="edit"><summary>Edit task</summary>
+        <div class="task-more-settings"><label>Owner <select data-task-owner="${t.id}" aria-label="Task owner"><option value="">Unassigned</option>${(current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}" ${m.id === t.owner_id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select></label><label class="task-date-edit">Due date <input type="date" required data-task-due="${t.id}" value="${escapeHtml(t.due || '')}"></label></div>
         ${t.status === 'Submitted' ? `<label class="check-label"><input type="checkbox" data-merged="${t.id}" ${t.merged_to_report ? 'checked' : ''}/> Merged into the current main report</label>` : ''}
         ${t.status === 'Blocked' || t.blocker_note ? `<div class="add-line"><input data-blocker-input="${t.id}" value="${escapeHtml(t.blocker_note || '')}" placeholder="Blocker note (optional)"/><button data-save-blocker="${t.id}" aria-label="Save blocker note">✓</button></div>` : ''}
-        <label class="check-label"><input type="checkbox" data-teacher-visible="${t.id}" ${t.teacher_visible ? 'checked' : ''}/>Include progress in the next teacher snapshot</label>` : ''}
-        <div class="comment-list">${comments.map((c) => `<p><strong>${escapeHtml(c.author)}</strong>${c.attachment_id ? ` <small>${escapeHtml(c.attachment_name)} · #${c.attachment_id}</small>` : ''} ${escapeHtml(c.content)}</p>`).join('')}</div>${canEdit() ? `${attachmentOptions ? `<label class="field-label">Discussion relates to<select data-discussion-attachment="${t.id}"><option value="">Whole task</option>${attachmentOptions}</select></label>` : ''}<div class="add-line"><input data-comment-input="${t.id}" placeholder="Add a comment"/><button data-add-comment="${t.id}" aria-label="Add comment">＋</button></div>` : ''}<div class="comment-list">${issues.map((i) => `<p><strong>${escapeHtml(i.author)} · ${i.resolved ? 'Resolved' : 'Open issue'}</strong>${i.attachment_id ? ` <small>${escapeHtml(i.attachment_name)} · #${i.attachment_id}</small>` : ''} ${escapeHtml(i.content)} ${canEdit() ? `<button class="subtle-button" data-resolve-issue="${i.id}" data-resolved="${i.resolved ? 0 : 1}">${i.resolved ? 'Reopen' : 'Resolve'}</button>` : ''}</p>`).join('')}</div>${canEdit() ? `<div class="add-line"><input data-issue-input="${t.id}" placeholder="Raise a specific issue"/><button data-add-issue="${t.id}" aria-label="Raise issue">＋</button></div>` : ''}
+
+        ${teacherSharing ? `<label class="check-label"><input type="checkbox" data-teacher-visible="${t.id}" ${t.teacher_visible ? 'checked' : ''}/>Include progress in the next teacher snapshot</label>` : ''}
+      </details>` : ''}
+      ${hasWork || taskItems.length > 2 || taskEstimate(t) !== null ? `<details class="task-more" data-task-extra="evidence"><summary>Work and AI evidence</summary>
+        ${workText ? `<p class="evidence-text">${linkifyText(workText)}</p>` : ''}
+        ${!taskCheck?.stale ? checkRows(taskItems.slice(2)) + taskItems.map(renderEvidenceCitation).join('') : ''}
+        ${renderTeamTaskEvidence(t.id)}
+      </details>` : ''}
+      ${canEdit() || comments.length || issues.length ? `<details class="task-more task-discussion" data-task-extra="discussion"><summary>Discussion${comments.length + issues.length ? ` (${comments.length + issues.length})` : ''}</summary>
+        <div class="comment-list">${comments.map((c) => `<p><strong>${escapeHtml(c.author)}</strong>${c.attachment_id ? ` <small>${escapeHtml(c.attachment_name)} · #${c.attachment_id}</small>` : ''} ${escapeHtml(c.content)}</p>`).join('')}</div>${canEdit() ? `${attachmentOptions ? `<label class="field-label">Discussion relates to<select data-discussion-attachment="${t.id}"><option value="">Whole task</option>${attachmentOptions}</select></label>` : ''}<div class="add-line"><input data-comment-input="${t.id}" placeholder="Add a comment"/><button data-add-comment="${t.id}" aria-label="Add comment">Post</button></div>` : ''}<div class="comment-list">${issues.map((i) => `<p><strong>${escapeHtml(i.author)} · ${i.resolved ? 'Resolved' : 'Open issue'}</strong>${i.attachment_id ? ` <small>${escapeHtml(i.attachment_name)} · #${i.attachment_id}</small>` : ''} ${escapeHtml(i.content)} ${canEdit() ? `<button class="subtle-button" data-resolve-issue="${i.id}" data-resolved="${i.resolved ? 0 : 1}">${i.resolved ? 'Reopen' : 'Resolve'}</button>` : ''}</p>`).join('')}</div>
       </details>` : ''}` : ''}
     </article>`;
   }).join('') : detailOpen ? `<div class="empty-state"><p>${query ? 'No tasks match your search.' : 'No tasks to show.'}</p></div>` : '';
@@ -1569,9 +1541,6 @@ function renderTasks() {
     if (detail) detail.open = true;
   }
   visible.forEach(task => updateTaskComposer(task.id));
-  $('#resource-list').innerHTML = (current?.resources || []).map((r) => `<div class="resource-item"><a href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.name)}</a></div>`).join('');
-  $('#deliverable-owner').innerHTML = '<option value="">Unassigned</option>' + (current?.members || []).filter((member) => member.role !== 'teacher').map((member) => `<option value="${member.id}">${escapeHtml(member.name)}</option>`).join('');
-  $('#deliverable-list').innerHTML = (current?.deliverables || []).length ? current.deliverables.map((item) => `<div class="deliverable-row"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.owner_name || 'Unassigned')} · ${escapeHtml(formatDate(item.due))}</small><input data-deliverable-file="${item.id}" value="${escapeHtml(item.file_ref)}" placeholder="Link to the file (Drive, OneDrive, etc.)" aria-label="File link for ${escapeHtml(item.title)}"/><select data-deliverable-status="${item.id}" aria-label="Status for ${escapeHtml(item.title)}">${['Not started','Ready','Submitted'].map((status) => `<option ${status === item.status ? 'selected' : ''}>${status}</option>`).join('')}</select><button type="button" class="secondary-button" data-save-deliverable="${item.id}">Save</button><div class="deliverable-file-actions"><input type="file" data-deliverable-upload="${item.id}" aria-label="Upload file for ${escapeHtml(item.title)}"/><button type="button" class="secondary-button" data-upload-deliverable="${item.id}">Upload file</button>${item.has_original ? `<button type="button" class="subtle-button" data-download-deliverable="${item.id}">Download ${escapeHtml(item.file_name || 'file')}</button>` : ''}</div></div>`).join('') : '<p class="field-help">No additional files required yet.</p>';
   renderProjectTimeline();
   refreshScheduleFields($('#view-tasks'));
 }
@@ -1732,13 +1701,13 @@ $('#shared-google-report-form').onsubmit = async (event) => {
     if (currentId === projectId) void refreshTeamReport();
   }
 };
-let reportConnectProject, reportConnectOpen = false;
+let reportConnectProject, reportConnectOpen = false, teamReportPanelOpen = false;
 $('#toggle-google-report').addEventListener('click', () => {
   reportConnectOpen = !reportConnectOpen;
   renderGoogleReportImport();
 });
 function renderGoogleReportImport() {
-  if (reportConnectProject !== currentId) { reportConnectProject = currentId; reportConnectOpen = false; }
+  if (reportConnectProject !== currentId) { reportConnectProject = currentId; reportConnectOpen = false; teamReportPanelOpen = false; }
   const panel = $('#google-report-import');
   panel.hidden = !(current?.google_docs_picker && canImportGoogleReport());
   $('#pick-google-report').disabled = pickerBusy || sharedImportBusy;
@@ -1751,7 +1720,13 @@ function renderGoogleReportImport() {
   toggle.textContent = expanded ? 'Close connection options' : current?.report_tracking ? 'Connection options' : 'Connect Google Docs';
   $('#report-google-methods').hidden = !expanded;
   $('.team-report-connection').hidden = !(available || current?.report_tracking || latestSource('report')?.connected_google_doc);
-  $('#team-ai-connect').hidden = !available || Boolean(current?.report_tracking);
+  const linkedReport = Boolean(current?.report_tracking || latestSource('report')?.connected_google_doc);
+  const reportAction = $('#team-ai-connect');
+  reportAction.hidden = !available && !linkedReport;
+  reportAction.textContent = teamReportPanelOpen ? 'Close report settings' : linkedReport ? 'Report settings' : 'Connect Google Docs for AI progress';
+  reportAction.setAttribute('aria-expanded',String(teamReportPanelOpen && !reportAction.hidden));
+  $('#team-report-settings').hidden = !teamReportPanelOpen || reportAction.hidden;
+  toggle.hidden = !available || !linkedReport;
   renderTeamReportProgress();
 }
 function loadGooglePicker() {
@@ -1997,11 +1972,9 @@ document.addEventListener('click', (event) => {
   const teamWork = event.target.closest('[data-team-work-task]');
   if (teamWork) { openTeamTask(teamWork.dataset.teamWorkTask); if (teamWork.id === 'team-ai-gap') taskReturnSelector = '#team-ai-gap'; return; }
   if (event.target.closest('#team-ai-connect')) {
-    $('#team-project-tools').open = true;
-    const button = $('#toggle-google-report');
-    if (button.getAttribute('aria-expanded') !== 'true') button.click();
-    button.focus({preventScroll:true});
-    button.scrollIntoView({block:'center'});
+    teamReportPanelOpen = !teamReportPanelOpen;
+    if (!current?.report_tracking) reportConnectOpen = teamReportPanelOpen;
+    renderGoogleReportImport();
     return;
   }
   const weekMove = event.target.closest('[data-task-week]');
@@ -2014,7 +1987,7 @@ document.addEventListener('click', (event) => {
   }
   if (event.target.closest('#team-task-back')) {
     const launcher = taskReturnSelector;
-    selectedTaskOwner = ''; taskCalendarDate = ''; taskReturnSelector = ''; selectedTeamTaskId = null;
+    showUndatedTasks = false; taskCalendarDate = ''; taskReturnSelector = ''; selectedTeamTaskId = null;
     renderTasks();
     const prior = launcher && $(launcher);
     const target = prior?.getClientRects().length ? prior : $('#task-week-heading');
@@ -2023,20 +1996,14 @@ document.addEventListener('click', (event) => {
     return;
   }
   if (event.target.closest('#task-unscheduled')) {
-    selectedTaskOwner = 'undated'; taskCalendarDate = '';
+    showUndatedTasks = true; taskCalendarDate = '';
     showTeamTaskScreen('#task-unscheduled');
     return;
   }
   const day = event.target.closest('[data-task-calendar-date]');
   if (day) {
-    taskCalendarDate = day.dataset.taskCalendarDate; selectedTaskOwner = '';
+    taskCalendarDate = day.dataset.taskCalendarDate; showUndatedTasks = false;
     showTeamTaskScreen(`[data-task-calendar-date="${taskCalendarDate}"]`);
-    return;
-  }
-  const teammate = event.target.closest('[data-team-owner]');
-  if (teammate) {
-    selectedTaskOwner = teammate.dataset.teamOwner; taskCalendarDate = '';
-    showTeamTaskScreen(`[data-team-owner="${selectedTaskOwner}"]`);
     return;
   }
   if (event.target.closest('#close-section-plan')) { sectionPlanOpen = false; renderSectionPlan(current?.tasks || []); $('#suggest-sections').focus(); return; }
@@ -2093,8 +2060,6 @@ document.addEventListener('click', (event) => {
     return;
   }
   const reviewButton = event.target.closest('[data-review-item]'); if (reviewButton) { const form = $('#review-form'); form.reset(); form.elements.decision.value = ''; form.dataset.projectId = String(currentId); form.dataset.checkId = reviewButton.dataset.checkId; form.dataset.requirementId = reviewButton.dataset.reviewItem; $('#review-dialog').showModal(); return; }
-  const saveDeliverable = event.target.closest('[data-save-deliverable]'); if (saveDeliverable) handle(async () => { const id = Number(saveDeliverable.dataset.saveDeliverable), item = current.deliverables.find((entry) => entry.id === id); await api(`/projects/${currentId}/deliverables/${id}`, {method:'PATCH',body:json({title:item.title,owner_id:item.owner_id,due:item.due,file_ref:item.has_original ? item.file_ref : document.querySelector(`[data-deliverable-file="${id}"]`).value.trim(),status:document.querySelector(`[data-deliverable-status="${id}"]`).value})}); await loadCurrent(); toast('Deliverable updated.'); });
-  const uploadDeliverable = event.target.closest('[data-upload-deliverable]'); if (uploadDeliverable) handle(async () => { const id = Number(uploadDeliverable.dataset.uploadDeliverable), file = document.querySelector(`[data-deliverable-upload="${id}"]`).files[0]; if (!file) return toast('Choose a file first.'); const body = new FormData(); body.append('file', file); await api(`/projects/${currentId}/deliverables/${id}/file`, {method:'POST',body}); await loadCurrent(); toast('Deliverable file uploaded. Mark it ready when checked.'); });
   const downloadDeliverable = event.target.closest('[data-download-deliverable]'); if (downloadDeliverable) handle(async () => { const id = Number(downloadDeliverable.dataset.downloadDeliverable), item = current.deliverables.find((entry) => entry.id === id); const response = await fetch(`/api/projects/${currentId}/deliverables/${id}/file`, {credentials:'same-origin'}); if (!response.ok) throw new Error('Could not download the deliverable file.'); const url = URL.createObjectURL(await response.blob()); const link = document.createElement('a'); link.href = url; link.download = item.file_name || `deliverable-${id}`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
   const monthControl = event.target.closest('[data-calendar-month]');
   if (monthControl) {
@@ -2342,12 +2307,12 @@ const tourByRole = {
     {view:'project', target:'#project-next-action, .project-next-step', title:'Start with a project', copy:'Keep the assignment, teammates and deadline together.'},
     {view:'brief', target:'#brief-input, #extract-requirements, #brief-edit-label', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.'},
     {view:'brief', target:'[data-requirement-task], #suggest-sections, #open-requirement-row', title:'Give each task an owner', copy:'Assign confirmed requirements here. The team follows the assigned work in Team progress.'},
-    {view:'tasks', target:'#task-owner-filters, #task-week-heading, #team-task-back', title:'Share a task update', copy:'Open a date or choose a teammate, then select Add update. Paste a link, upload a file, or write a note. Saving starts the AI review automatically.'},
+    {view:'tasks', target:'#task-week-heading, #team-task-back', title:'Share a task update', copy:'Open a task from the calendar or list, then select Add update. Paste a link, upload a file, or write a note. Saving starts the AI review automatically.'},
     {view:'check', target:'#run-check', title:'Check before submitting', copy:'Save the report you plan to submit, then check it for gaps. Submit in your course portal.'},
   ],
   member:[
     {view:'people',target:'.people-page-head',title:'Meet your team',copy:'See who is in the project and message a teammate.'},
-    {view:'tasks',target:'#task-owner-filters, #task-week-heading, #team-task-back',title:'Find and update your tasks',copy:'Choose your avatar, then select Add update. Saving starts the AI review automatically. Set the status to Submitted when your part is ready.'},
+    {view:'tasks',target:'#task-week-heading, #team-task-back',title:'Find and update your tasks',copy:'Open your task from the calendar or list, then select Add update. Saving starts the AI review automatically. Set the status to Submitted when your part is ready.'},
     {view:'brief',target:'#brief-page-title',title:'Check the assignment requirements',copy:'Open the original instructions when you need more context.'},
   ],
   teacher:[
@@ -2843,8 +2808,6 @@ $('#requirement-add-row').addEventListener('submit', async (event) => {
     }
   } finally { save.disabled = cancel.disabled = false; }
 });
-$('#add-deliverable').addEventListener('click', () => handle(async () => { if (!requireProject()) return; const title = $('#deliverable-title').value.trim(); if (!title) return toast('Name the deliverable first.'); if (!checkScheduleField($('#deliverable-due'))) return; await api(`/projects/${currentId}/deliverables`,{method:'POST',body:json({title,owner_id:$('#deliverable-owner').value ? Number($('#deliverable-owner').value) : null,due:$('#deliverable-due').value})}); $('#deliverable-title').value = ''; $('#deliverable-due').value = ''; await loadCurrent(); toast('Deliverable added.'); }));
-$('#add-resource').addEventListener('click', () => handle(async () => { if (!requireProject()) return; const name = $('#resource-name').value.trim(), url = $('#resource-url').value.trim(); if (!name || !/^https?:\/\//i.test(url)) return toast('Enter a name and an http(s) link.'); await api(`/projects/${currentId}/resources`,{method:'POST',body:json({name,url,teacher_visible:$('#resource-teacher-visible').checked})}); $('#resource-name').value = ''; $('#resource-url').value = ''; $('#resource-teacher-visible').checked = false; await loadCurrent(); toast('Document link shared with your team.'); }));
 $('#run-check').addEventListener('click', () => {
   if (!requireProject() || !canEdit()) return;
   if (pendingRequirementSaves.size) return toast('Wait for the checklist changes to finish saving.');
@@ -2914,7 +2877,6 @@ $('#transfer-owner-button').addEventListener('click', () => handle(async () => {
 $('#leave-project').addEventListener('click', () => handle(async () => { if (!requireProject()) return; if (current.role === 'owner') return toast('Transfer ownership to a team member before leaving.'); if (!confirm(`Leave ${current.name}? Your assigned tasks will become unassigned.`)) return; await api(`/projects/${currentId}/leave`,{method:'POST'}); await loadProjects(); navigate('overview'); toast('You left the project.'); }));
 $('#task-search').addEventListener('input', renderTasks);
 $('#workspace-task-project').addEventListener('change', renderWorkspaceTasks);
-$('#export-calendar').addEventListener('click', () => { if (!requireProject()) return; const esc = (s) => String(s || '').replaceAll('\\','\\\\').replaceAll('\n','\\n').replaceAll(',','\\,').replaceAll(';','\\;'); const events = current.tasks.filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t.due)).map((t) => { const start = t.due.replaceAll('-',''); const end = new Date(`${t.due}T12:00:00`); end.setDate(end.getDate()+1); const finish = `${end.getFullYear()}${String(end.getMonth()+1).padStart(2,'0')}${String(end.getDate()).padStart(2,'0')}`; return `BEGIN:VEVENT\r\nUID:threadline-task-${t.id}@local\r\nDTSTART;VALUE=DATE:${start}\r\nDTEND;VALUE=DATE:${finish}\r\nSUMMARY:${esc(t.title)}\r\nEND:VEVENT`; }).join('\r\n'); const content = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Threadline//Group Project//EN\r\n${events}\r\nEND:VCALENDAR\r\n`; const url = URL.createObjectURL(new Blob([content],{type:'text/calendar'})); const a = document.createElement('a'); a.href = url; a.download = `threadline-${currentId}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(url),1000); });
 async function start() {
   void (async () => { try { const health = await api('/health'); googleAvailable = !!health.google_login_configured; microsoftAvailable = !!health.microsoft_login_configured; ilmuAvailable = !!health.ilmu_configured; $('#microsoft-login').hidden = !microsoftAvailable; $('#google-login').setAttribute('aria-disabled', String(!googleAvailable)); $('#google-login-note').hidden = googleAvailable; $('#ai-status').textContent = health.ilmu_configured ? '✦ ILMUcode connected' : '✦ ILMUcode setup needed'; if (user) renderProfile(); } catch { googleAvailable = false; ilmuAvailable = false; } })();
   const params = new URLSearchParams(location.search);
@@ -3096,7 +3058,7 @@ $('#project-search-results').addEventListener('click', (event) => {
   navigate(view === 'brief' ? 'brief' : 'tasks');
   if (view === 'tasks') { openTeamTask(id); return; }
   if (view === 'brief') revealBriefRequirement(id);
-  const node = view === 'brief' ? $(`#requirement-${id}`) : view === 'tasks' ? $(`#task-${id}`) : view === 'resources' ? $('#resource-list') : $('#deliverable-list');
+  const node = view === 'brief' ? $(`#requirement-${id}`) : null;
   requestAnimationFrame(() => { if (node) { node.tabIndex = -1; node.focus({preventScroll:true}); node.scrollIntoView({block:'center'}); } });
 });
 
