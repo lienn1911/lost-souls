@@ -4275,6 +4275,32 @@ html[data-theme] .app-shell.reference-layout #view-workspace-tasks .workspace-ta
  #threadline-tour .tour-link{min-height:29px}
 }
 
+/* Team progress: show the available document paths without nested disclosures. */
+.app-shell.reference-layout #view-tasks .team-report-connection{display:block;margin:4px 0 24px;padding:18px 0 24px;border:0;border-bottom:1px solid #dde2db}
+.app-shell.reference-layout #view-tasks .team-report-heading h2{font-size:18px}
+.app-shell.reference-layout #view-tasks #team-report-status{margin:4px 0 0;color:#5d675f;font-size:13px}
+.app-shell.reference-layout #view-tasks #report-google-methods:not([hidden]){display:block;margin:18px 0 0;padding:0;border:1px solid #dfe4dc;border-radius:10px;background:#fafbf8}
+.app-shell.reference-layout #view-tasks .report-google-methods-body{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.app-shell.reference-layout #view-tasks .report-google-methods-body:has(#google-report-import:not([hidden])):has(#shared-google-report:not([hidden])){grid-template-columns:minmax(230px,.8fr) minmax(0,1.5fr)}
+.app-shell.reference-layout #view-tasks :is(.report-method-private,.report-method-shared){min-width:0;padding:22px 24px}
+.app-shell.reference-layout #view-tasks .report-method-private{border-right:1px solid #dfe4dc}
+.app-shell.reference-layout #view-tasks :is(.report-method-private,.report-method-shared) h3{margin:0 0 5px;color:#29312b;font-size:15px;font-weight:700}
+.app-shell.reference-layout #view-tasks :is(.report-method-private,.report-method-shared)>p{margin:0 0 18px;color:#5d675f;font-size:13px;line-height:1.45}
+.app-shell.reference-layout #view-tasks .report-method-private .field-help{max-width:30ch;margin:12px 0 0;color:#5d675f;font-size:12px;line-height:1.45}
+.app-shell.reference-layout #view-tasks #shared-google-report-form{display:grid;gap:10px;max-width:720px}
+.app-shell.reference-layout #view-tasks #shared-google-report-form>.field-label{margin:2px 0 -5px;font-size:12px;font-weight:650}
+.app-shell.reference-layout #view-tasks #shared-google-report-url{box-sizing:border-box;width:100%;min-height:44px;padding:9px 12px;border:1px solid #cbd3c9;border-radius:7px;background:#fff;color:#29312b;font-size:14px}
+.app-shell.reference-layout #view-tasks #shared-google-report-url:focus-visible{outline:2px solid #353b38;outline-offset:2px}
+.app-shell.reference-layout #view-tasks #shared-google-report-form>.field-help{margin:0 0 3px;color:#68726a;font-size:12px;line-height:1.4}
+.app-shell.reference-layout #view-tasks #shared-google-report-form .report-method-check{display:flex;align-items:flex-start;gap:10px;margin:0;color:#38423a;font-size:13px;line-height:1.45;cursor:pointer}
+.app-shell.reference-layout #view-tasks .report-method-check input{flex:none;width:17px;height:17px;margin:1px 0 0;accent-color:#353b38}
+.app-shell.reference-layout #view-tasks #shared-google-report-button{justify-self:start;margin-top:4px}
+@media(max-width:800px){
+ .app-shell.reference-layout #view-tasks .report-google-methods-body:has(#google-report-import:not([hidden])):has(#shared-google-report:not([hidden])){grid-template-columns:minmax(0,1fr)}
+ .app-shell.reference-layout #view-tasks .report-method-private{border-right:0;border-bottom:1px solid #dfe4dc}
+ .app-shell.reference-layout #view-tasks :is(.report-method-private,.report-method-shared){padding:18px}
+}
+
 /* Project dashboard: put the next action first and keep progress proportional. */
 .app-shell.reference-layout.project-mode #view-project.active{display:flex;flex-direction:column;gap:0}
 .app-shell.reference-layout.project-mode #view-project .project-home-head{order:0;margin-bottom:22px}

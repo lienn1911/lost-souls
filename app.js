@@ -1386,8 +1386,6 @@ function renderSharedGoogleReport() {
     sharedImportProject = currentId;
     $('#shared-google-report-form').reset();
     $('#shared-google-report-status').textContent = '';
-    panel.open = false;
-    $('#report-google-methods').open = false;
   }
   panel.hidden = !canImportGoogleReport();
   $('#shared-google-report-button').disabled = sharedImportBusy || pickerBusy;
@@ -1949,7 +1947,7 @@ const tourByRole = {
     {view:'project', target:'#project-next-action, .project-next-step', title:'Start with a project', copy:'Keep the assignment, teammates and deadline together.'},
     {view:'brief', target:'#brief-input, #extract-requirements, #brief-edit-label', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.'},
     {view:'tasks', target:'#new-task-button', title:'Give each task an owner', copy:'Assign a teammate and a due date so everyone knows what to do next.'},
-    {view:'tasks', target:'#report-google-methods>summary, #team-report-title', title:'Connect the team report', copy:'Connect a shared Google Doc here for AI estimates and next steps.'},
+    {view:'tasks', target:'#report-google-methods, #team-report-title', title:'Connect the team report', copy:'Connect a shared Google Doc here for AI estimates and next steps.'},
     {view:'check', target:'#run-check', title:'Check before submitting', copy:'Save the report you plan to submit, then check it for gaps. Submit in your course portal.'},
   ],
   member:[
