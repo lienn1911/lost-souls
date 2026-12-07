@@ -780,7 +780,8 @@ function renderAIAction(kind, disabled) {
   const status = $(final ? '#report-ai-status' : '#brief-ai-status'), state = aiStates.get(aiKey(kind));
   button.disabled = disabled || !!state?.busy;
   button.textContent = state?.busy ? (final ? 'Checking…' : 'Extracting…') : (final ? 'Check report' : 'Extract requirements');
-  status.textContent = state?.message || '';
+  status.classList.toggle('sr-only', !final && Boolean(state?.busy));
+  status.textContent = !final && state?.busy ? 'Extracting requirements.' : state?.message || '';
   $(final ? '#final-connect-ilmu' : '#brief-connect-ilmu').hidden = !state?.showKeySettings;
   status.classList.toggle('is-error', !!state?.error);
 }
@@ -932,6 +933,7 @@ $('#brief-preview').addEventListener('click', (event) => {
 });
 const requirementIcons = {
   source: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7m-7 4h7"/>',
+  add: '<path d="M5 12h14m-7-7v14"/>',
   edit: '<path d="m15 5 4 4M4 20l4-1L20 7l-4-4L4 15z"/>',
   remove: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>'
 };
@@ -965,8 +967,30 @@ $('#requirements-list').addEventListener('click', (event) => {
   else download.removeAttribute('href');
   $('#requirement-source-dialog').showModal();
 });
+let briefPaneProject = null, briefPane = 'original', briefPaneCanReview = false;
+function setBriefPane(pane, focus = false) {
+  briefPane = pane === 'requirements' && briefPaneCanReview ? 'requirements' : 'original';
+  const reviewing = briefPane === 'requirements';
+  $('#view-brief').dataset.pane = briefPane;
+  $('#brief-page-title').textContent = reviewing ? 'Requirements' : 'Assignment brief';
+  $('#brief-pane-back').hidden = !reviewing;
+  $('#brief-pane-requirements').hidden = reviewing || !briefPaneCanReview;
+  if (focus) {
+    $('#brief-page-title').focus({preventScroll:true});
+    $('#view-brief').scrollIntoView({block:'start'});
+  }
+}
+$('#brief-pane-back').addEventListener('click', () => setBriefPane('original', true));
+$('#brief-pane-requirements').addEventListener('click', () => setBriefPane('requirements', true));
 function renderBrief() {
   const brief = current?.sources?.find((s) => s.kind === 'brief');
+  briefPaneCanReview = Boolean(brief || current?.requirements?.length);
+  if (briefPaneProject !== (current?.id ?? null)) {
+    briefPaneProject = current?.id ?? null;
+    briefPane = briefPaneCanReview && !readDraft('brief') && brief?.extraction_status !== 'unavailable' ? 'requirements' : 'original';
+  }
+  if (briefPane === 'original' && brief && !readDraft('brief') && briefPaneProject !== currentId) briefPane = 'requirements';
+  setBriefPane(briefPane);
   $('#view-brief').classList.toggle('has-brief', !!brief || !!current?.requirements?.length);
   $('#brief-section-help').textContent = brief ? 'Read the saved brief, then edit the text or replace the file.' : 'Upload a file or paste the instructions.';
   renderDraftEditor('brief', brief);
@@ -1028,7 +1052,7 @@ function renderBrief() {
   $('#announcement-history').innerHTML = history('announcement');
   const requirements = current?.requirements || [];
   if (!requirements.length && activeView === 'brief') queueBriefRequirements(currentId, brief);
-  $('#jump-to-brief-preview').hidden = !brief;
+  $('#jump-to-brief-preview').hidden = true;
   const activeRequirements = requirements.filter((r) => r.active && !r.submission_logistics);
   const submissionTiming = requirements.filter((r) => r.active && r.submission_logistics);
   let timingNote = $('#submission-timing-note');
@@ -1049,15 +1073,19 @@ function renderBrief() {
       ? requirementIcon('edit','data-edit-requirement','Correct checklist item',r.id) + requirementIcon('remove','data-remove-requirement','Remove item',r.id)
       : '';
     const match = requirementSourceMatch(r);
-    const source = r.source_quote ? '<small>' + (match ? 'Source: ' : 'Saved quote (not located): ') + escapeHtml(r.source_quote) + '</small>' : !r.source_id ? '<small>Added manually</small>' : '';
+    const unmatched = r.source_quote && !match ? '<small>Saved quote (not located): '+escapeHtml(r.source_quote)+'</small>' : '';
     const sourceAction = match ? requirementIcon('source','data-brief-source','View source passage',r.id) : '';
+    const taskAction = canEdit() && r.active && r.confirmed && !r.submission_logistics && !taskUsed.has(r.id) ?
+      requirementIcon('add','data-requirement-task','Create task',r.id) : '';
+    const tools = sourceAction + actions + taskAction;
+    const extra = (labels ? '<small>'+escapeHtml(labels)+'</small>' : '') + unmatched;
     return '<div class="requirement-item' + (r.active ? '' : ' superseded') + '" id="' + id + '">' +
       (r.submission_logistics ? '<span class="submission-tag">Timing</span>' : '<input type="checkbox" data-confirm="' + r.id + '" ' + (effectiveRequirementState(r) ? 'checked ' : '') + (!canEdit() || !r.active ? 'disabled ' : '') + 'aria-labelledby="' + id + '-text"/>') +
-      '<div class="brief-checklist-body"><strong id="' + id + '-text">' + escapeHtml(r.text) + '</strong><details class="brief-checklist-details"' + (openDetails.has(id) ? ' open' : '') + '><summary aria-label="Requirement details">Details</summary>' +
-      (labels ? '<small>' + labels + '</small>' : '') + source +
-      (canEdit() && r.active && r.confirmed && !r.submission_logistics && !taskUsed.has(r.id) ? '<button type="button" class="secondary-button requirement-create-task" data-requirement-task="' + r.id + '">Create task</button>' : '') +
-      (sourceAction || actions ? '<div class="brief-requirement-icons">' + sourceAction + actions + '</div>' : '') + '</details></div></div>';
-  }).join('') : '<div class="empty-state"><strong>' + (aiStates.get(aiKey('extract'))?.busy ? 'Analyzing the brief.' : 'No requirements yet.') + '</strong><p>' + (brief ? 'Let AI draft a checklist, or add an item.' : 'Add the original brief to begin.') + '</p></div>';
+      '<div class="brief-checklist-body"><div class="brief-checklist-line"><strong id="' + id + '-text">' + escapeHtml(r.text) + '</strong>' +
+      (tools ? '<div class="brief-requirement-icons">' + tools + '</div>' : '') + '</div>' +
+      (extra ? '<details class="brief-checklist-details"'+(openDetails.has(id)?' open':'')+'><summary>Details</summary>'+extra+'</details>' : '') +
+      '</div></div>';
+  }).join('') : '<div class="empty-state"><strong>' + 'No requirements yet.' + '</strong><p>' + (brief ? 'Let AI draft a checklist, or add an item.' : 'Add the original brief to begin.') + '</p></div>';
   updateBriefList();
   syncBriefSelection();
   $('#task-requirement').innerHTML = activeRequirements.filter((r) => r.confirmed).map((r) => `<label class="check-label"><input type="checkbox" name="requirement_ids" value="${r.id}"/>${escapeHtml(r.text)}</label>`).join('') || '<p class="field-help">No confirmed report requirements yet.</p>';
@@ -1623,7 +1651,7 @@ async function saveSource(kind) {
     if (kind === 'brief') $('#brief-dropzone').classList.remove('has-file');
     clearDraft(kind);
     await loadCurrent();
-    if (kind === 'brief') $('#brief-edit').open = false;
+    if (kind === 'brief' && result.extraction_status !== 'unavailable') { $('#brief-edit').open = false; setBriefPane('requirements', activeView === 'brief'); }
     toast(result.extraction_status === 'unavailable' ? `Original saved as version #${result.id}. Paste readable text to continue.` : kind === 'brief' ? `Brief submitted as version #${result.id}.` : `${kind === 'report' ? 'Report' : 'Teacher update'} saved as version #${result.id}.`);
     if (kind === 'brief' && latestSource('brief')?.id === result.id) queueBriefRequirements(currentId, latestSource('brief'));
   } catch (error) {
@@ -1685,7 +1713,7 @@ document.addEventListener('click', (event) => {
   const draftAction = event.target.closest('[data-draft-action]');
   if (draftAction && canEdit()) { const {draftAction:action,draftKind:kind} = draftAction.dataset; const source = latestSource(kind); if (!source) return; if (action === 'compare') { document.querySelector(`[data-open-source="${source.id}"]`)?.click(); return; } const draft = readDraft(kind); if (draft) writeDraft(kind,draft.value,source.id); const file = $(`#${kind}-file`); if (file.files.length) file.dataset.baseId = String(source.id); draftStatus(kind,source); toast('Draft kept. Save to create a new version; the previous team version remains in history.'); return; }
   const filePicker = event.target.closest('[data-pick-file]'); if (filePicker && canEdit()) { document.getElementById(filePicker.dataset.pickFile)?.click(); return; }
-  const sourceButton = event.target.closest('[data-open-source]'); if (sourceButton) { const source = current?.sources?.find((item) => item.id === Number(sourceButton.dataset.openSource)); if (source && activeView === 'brief' && source.id === latestSource('brief')?.id && sourceButton.closest('#requirements-list')) { $('#brief-preview').focus({preventScroll:true}); $('#brief-preview').scrollIntoView({block:'nearest'}); return; } if (source) { $('#source-history-title').textContent = `${source.kind === 'report' ? 'Report' : source.kind === 'announcement' ? 'Teacher update' : 'Brief'} version #${source.id}${source.filename ? ` · ${source.filename}` : ''}`; $('#source-history-content').value = source.content; $('#download-source').hidden = !source.has_original; $('#download-source').dataset.sourceId = source.id; $('#source-history-dialog').showModal(); if (sourceButton.dataset.evidencePosition !== undefined) { const input = $('#source-history-content'); const start = Number(sourceButton.dataset.evidencePosition), end = Number(sourceButton.dataset.evidenceEnd); input.focus(); input.setSelectionRange(start,end); } } return; }
+  const sourceButton = event.target.closest('[data-open-source]'); if (sourceButton) { const source = current?.sources?.find((item) => item.id === Number(sourceButton.dataset.openSource)); if (source && activeView === 'brief' && source.id === latestSource('brief')?.id && sourceButton.closest('#requirements-list')) { setBriefPane('original'); $('#brief-preview').focus({preventScroll:true}); $('#brief-preview').scrollIntoView({block:'nearest'}); return; } if (source) { $('#source-history-title').textContent = `${source.kind === 'report' ? 'Report' : source.kind === 'announcement' ? 'Teacher update' : 'Brief'} version #${source.id}${source.filename ? ` · ${source.filename}` : ''}`; $('#source-history-content').value = source.content; $('#download-source').hidden = !source.has_original; $('#download-source').dataset.sourceId = source.id; $('#source-history-dialog').showModal(); if (sourceButton.dataset.evidencePosition !== undefined) { const input = $('#source-history-content'); const start = Number(sourceButton.dataset.evidencePosition), end = Number(sourceButton.dataset.evidenceEnd); input.focus(); input.setSelectionRange(start,end); } } return; }
   const reviewButton = event.target.closest('[data-review-item]'); if (reviewButton) { const form = $('#review-form'); form.reset(); form.elements.decision.value = ''; form.dataset.projectId = String(currentId); form.dataset.checkId = reviewButton.dataset.checkId; form.dataset.requirementId = reviewButton.dataset.reviewItem; $('#review-dialog').showModal(); return; }
   const saveDeliverable = event.target.closest('[data-save-deliverable]'); if (saveDeliverable) handle(async () => { const id = Number(saveDeliverable.dataset.saveDeliverable), item = current.deliverables.find((entry) => entry.id === id); await api(`/projects/${currentId}/deliverables/${id}`, {method:'PATCH',body:json({title:item.title,owner_id:item.owner_id,due:item.due,file_ref:item.has_original ? item.file_ref : document.querySelector(`[data-deliverable-file="${id}"]`).value.trim(),status:document.querySelector(`[data-deliverable-status="${id}"]`).value})}); await loadCurrent(); toast('Deliverable updated.'); });
   const uploadDeliverable = event.target.closest('[data-upload-deliverable]'); if (uploadDeliverable) handle(async () => { const id = Number(uploadDeliverable.dataset.uploadDeliverable), file = document.querySelector(`[data-deliverable-upload="${id}"]`).files[0]; if (!file) return toast('Choose a file first.'); const body = new FormData(); body.append('file', file); await api(`/projects/${currentId}/deliverables/${id}/file`, {method:'POST',body}); await loadCurrent(); toast('Deliverable file uploaded. Mark it ready when checked.'); });
@@ -2251,6 +2279,7 @@ async function suggestBriefRequirements(projectId, sourceId) {
 }
 $('#jump-to-brief-preview').addEventListener('click', () => {
   navigate('brief');
+  setBriefPane('original');
   const preview = $('#brief-preview');
   preview.focus({preventScroll:true});
   preview.scrollIntoView({block:'start',behavior:'smooth'});

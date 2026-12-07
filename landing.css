@@ -4233,3 +4233,29 @@ html[data-theme] .app-shell.reference-layout #view-workspace-tasks .workspace-ta
 #view-overview .dashboard-folder-meta{display:grid;gap:4px;justify-items:center;max-width:100%;font-size:11px;color:var(--muted,#596157);text-align:center}
 #view-overview .dashboard-folder-track{width:min(105px,100%);min-width:55px;height:4px;background:#e4e8e1;border-radius:6px;overflow:hidden}
 #view-overview .dashboard-folder-track i{display:block;height:100%;background:var(--project-dot,#647b64)}
+
+.app-shell.reference-layout #view-brief.has-brief .form-panel{display:block}
+.app-shell.reference-layout #view-brief.has-brief .content-grid{display:block}
+.app-shell.reference-layout #view-brief[data-pane="requirements"] .form-panel>.panel-heading,
+#view-brief[data-pane="requirements"] :is(.brief-source-column,#teacher-updates),
+#view-brief[data-pane="original"] .requirements-panel{display:none!important}
+#view-brief .brief-title-line{display:flex;align-items:center;gap:6px;min-width:0}
+.app-shell.reference-layout #view-brief .brief-page-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#view-brief .brief-back:not([hidden]){display:grid;place-items:center;min-width:40px;height:40px;padding:0}
+#view-brief .brief-back svg{width:18px;height:18px}
+#view-brief :is(#brief-pane-back,#brief-pane-requirements)[hidden]{display:none!important}
+.app-shell.reference-layout #view-brief[data-pane="requirements"] .requirements-panel .panel-h2{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.app-shell #view-brief .brief-checklist-body{padding:0;min-width:0}
+#view-brief .brief-checklist-line{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
+#view-brief .brief-checklist-line>strong{min-width:0;overflow-wrap:anywhere;font-weight:600;line-height:1.45;padding-top:5px}
+#view-brief .brief-checklist-line .brief-requirement-icons{gap:2px;margin:0;flex:none}
+#view-brief .brief-checklist-line .brief-requirement-icon{width:36px;min-height:36px}
+.app-shell #view-brief .brief-checklist-details>summary{position:static;min-height:28px;display:inline-flex}
+.app-shell #view-brief .brief-checklist-details[open]{margin:3px 0 0;padding:4px 0 0}
+#view-brief .is-editing .brief-checklist-line{display:none}
+#view-brief #brief-ai-status:empty{display:none}
+@media(max-width:520px){
+ #view-brief .brief-checklist-line{gap:4px}
+ #view-brief .brief-checklist-line .brief-requirement-icon{width:32px;min-height:38px}
+ #view-brief .brief-checklist-line .brief-requirement-icon .ui-icon{width:15px;height:15px}
+}
