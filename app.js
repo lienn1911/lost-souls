@@ -524,27 +524,12 @@ function renderProjectOverview() {
   action.textContent = next[1];
   $('#project-focus-list').textContent = next[2];
 }
-function taskProgress(project) {
-  const total = Math.max(0, Number(project.task_total) || 0);
-  const done = Math.min(total, Math.max(0, Number(project.task_submitted) || 0));
-  const pct = total ? Math.round(100 * done / total) : 0;
-  const label = project.role === 'teacher' ? 'Shared task progress' : 'Task progress';
-  const track = Array.from({length:5}, (_, index) => '<span><i style="width:' + Math.min(100, Math.max(0, (pct - index * 20) * 5)) + '%"></i></span>').join('');
-  return {label, done, total, html:'<span class="project-task-progress"><span class="project-progress-meta"><span>' + label + '</span><strong>' + pct + '%</strong></span><span class="project-progress-track" aria-hidden="true">' + track + '</span></span>'};
-}
-
 const projectFolderMotion = '<span class="project-folder-motion" aria-hidden="true"><span class="project-folder-back"></span><span class="project-folder-sheet project-folder-sheet-left"></span><span class="project-folder-sheet project-folder-sheet-right"></span><span class="project-folder-sheet project-folder-sheet-main"></span><span class="project-folder-flap"></span></span>';
 function renderProjectLibrary() {
   const list = $('#project-library-grid');
   const sorted = [...projects].sort((a,b) => Number(!!a.archived_at) - Number(!!b.archived_at) || a.name.localeCompare(b.name) || a.id - b.id);
   $('#project-library-count').textContent = sorted.length + (sorted.length === 1 ? ' project' : ' projects');
-  list.innerHTML = sorted.length ? sorted.map((project) => {
-    const {label, done, total, html} = taskProgress(project);
-    const title = escapeHtml(project.name), course = escapeHtml(project.course || 'Group project');
-    const due = project.deadline ? 'Due ' + escapeHtml(formatDate(project.deadline)) : 'No deadline set';
-    const status = project.archived_at ? 'Archived' : project.role === 'teacher' ? 'Teacher view' : escapeHtml(project.submission_status || 'Draft');
-    return '<button type="button" class="project-classroom-card" data-project-colour="' + projectColour(project) + '" data-open-project="' + project.id + '" aria-label="Open ' + title + '; ' + label + ': ' + done + ' of ' + total + ' tasks submitted"><span class="project-classroom-cover"><span><strong>' + title + '</strong><small>' + course + '</small></span>' + projectFolderMotion + '</span><span class="project-classroom-card-body">' + html + '<span class="project-classroom-card-meta"><span>' + due + '</span><span>' + status + '</span></span></span></button>';
-  }).join('') : '<div class="panel project-library-empty"><strong>No projects yet</strong><p>Add a project or join with an invitation.</p><button type="button" class="secondary-button" data-go="overview">Go to workspace home</button></div>';
+  list.innerHTML = sorted.length ? sorted.map((project) => renderFolderTile(project, 'project-classroom-card')).join('') : '<div class="panel project-library-empty"><strong>No projects yet</strong><p>Add a project or join with an invitation.</p><button type="button" class="secondary-button" data-go="overview">Go to workspace home</button></div>';
 }
 
 function renderAllDeadlines() {
@@ -554,13 +539,11 @@ function renderAllDeadlines() {
     list.innerHTML = '<p class="deadlines-empty">Create a project to start your first folder.</p>';
     return;
   }
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  list.innerHTML = sorted.map((project) => {
-    const overdue = project.deadline && project.deadline < today;
-    const {label, done, total, html:progress} = taskProgress(project);
-    return `<button type="button" class="deadline-row" data-project-colour="${projectColour(project)}" data-open-project="${project.id}" aria-label="Open ${escapeHtml(project.name)}; ${label}: ${done} of ${total} tasks submitted"><span class="deadline-main"><strong>${escapeHtml(project.name)}</strong><small>${escapeHtml(project.course || 'Group project')} · ${escapeHtml(project.submission_status || 'Draft')}${project.open_issues ? ` · ${project.open_issues} open issues` : ''}</small>${projectFolderMotion}</span>${progress}<span class="deadline-date${overdue ? ' is-overdue' : ''}">${project.deadline ? `${overdue ? 'Past due · ' : 'Due · '}${escapeHtml(formatDate(project.deadline))}` : 'No deadline set'}</span></button>`;
-  }).join('');
+  list.innerHTML = sorted.map((project) => renderFolderTile(project, 'deadline-row')).join('');
+}
+function renderFolderTile(project, kind) {
+  const title = escapeHtml(project.name);
+  return '<button type="button" class="' + kind + ' folder-first" data-project-colour="' + projectColour(project) + '" data-open-project="' + project.id + '">' + projectFolderMotion + '<span class="folder-title">' + title + '</span></button>';
 }
 const projectPalette = ['blue', 'sage', 'lavender', 'peach', 'gold', 'cocoa'];
 function projectColour(project) {
