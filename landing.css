@@ -3541,15 +3541,12 @@ html[data-theme="dark"] .app-shell.reference-layout.project-mode #view-project .
 
 /* Add a requirement in place rather than opening a second section. */
 .app-shell #view-brief .requirement-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex:none}
-.app-shell #view-brief #open-requirement-row[hidden],.app-shell #view-brief .requirement-add-row[hidden],.app-shell #view-brief #requirement-replaces-wrap[hidden]{display:none!important}
+.app-shell #view-brief #open-requirement-row[hidden],.app-shell #view-brief .requirement-add-row[hidden]{display:none!important}
 .app-shell #view-brief #open-requirement-row{min-height:40px;padding:6px 13px}
 .app-shell #view-brief .requirement-add-row{padding:12px 0;border-block:1px solid var(--separator);margin:0 0 4px}
 .app-shell #view-brief .requirement-add-fields{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px}
 .app-shell #view-brief #new-requirement{width:100%;min-width:0;min-height:42px}
 .app-shell #view-brief .requirement-add-fields button{min-height:40px;white-space:nowrap}
-.app-shell #view-brief .requirement-row-options{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px}
-.app-shell #view-brief .requirement-row-options label{display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;font-size:12px}
-.app-shell #view-brief .requirement-row-options select{min-width:0;max-width:min(240px,60vw);min-height:34px}
 .app-shell #view-brief #requirement-add-error:not(:empty){margin:8px 0 0;color:#912c25!important}
 .app-shell #view-brief #requirement-add-error:empty{display:none}
 @media(max-width:560px){
@@ -3934,6 +3931,11 @@ html[data-theme] .app-shell.reference-layout #view-projects button.folder-first[
 #view-brief #brief-edit[hidden],#view-brief #requirements-list .requirement-item[hidden],#view-brief #more-brief-requirements[hidden]{display:none!important}
 .app-shell.reference-layout #view-brief #requirements-list .requirement-item{padding-block:10px;align-items:start}
 #view-brief .brief-checklist-body:not(:has(details[open]))>strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#view-brief .review-tag,#view-brief .choice-tag{display:inline-block;padding:2px 7px;margin:0 6px 4px 0;border-radius:6px;font-size:11px;font-weight:700}
+#view-brief .review-tag{border:1px solid #b98a3c;color:#8a5c14;background:rgba(185,138,60,.12)}
+#view-brief .choice-tag{border:1px solid rgba(84,110,180,.45);color:#3c549c;background:rgba(84,110,180,.1)}
+html[data-theme="dark"] #view-brief .review-tag{border-color:rgba(214,170,90,.5);color:#e2b96a;background:rgba(214,170,90,.12)}
+html[data-theme="dark"] #view-brief .choice-tag{border-color:rgba(150,175,235,.45);color:#b6c8f2;background:rgba(150,175,235,.12)}
 #view-brief .brief-checklist-details>small{display:block;overflow-wrap:anywhere;margin:4px 0 7px}
 #view-brief .brief-checklist-details>button{min-height:34px;margin:0 5px 5px 0;padding-inline:8px}
 #view-brief #more-brief-requirements{margin-top:12px}
@@ -3983,8 +3985,9 @@ html[data-theme] .app-shell.reference-layout #view-projects button.folder-first[
 #requirement-source-dialog .requirement-source-content{padding:22px}
 #requirement-source-dialog form{position:static;padding:0}
 #requirement-source-dialog h2{margin:0 40px 5px 0}
-#requirement-source-name{color:#555e56;margin-bottom:12px;overflow-wrap:anywhere}
-#requirement-source-context{margin:0 0 12px;padding:12px;border-inline-start:2px solid #d9c899;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+#requirement-source-name{color:var(--muted,#555e56);margin-bottom:12px;overflow-wrap:anywhere}
+html[data-theme="dark"] #requirement-source-name{color:#d6d9d2}
+#requirement-source-context{margin:0 0 12px;padding:12px;border-inline-start:2px solid #d9c899;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
 #requirement-source-context mark{background:#f4e5a9;color:#272522}
 #requirement-source-download:not([hidden]){display:inline-flex;text-decoration:none}
 
@@ -4258,4 +4261,16 @@ html[data-theme] .app-shell.reference-layout #view-workspace-tasks .workspace-ta
  #view-brief .brief-checklist-line{gap:4px}
  #view-brief .brief-checklist-line .brief-requirement-icon{width:32px;min-height:38px}
  #view-brief .brief-checklist-line .brief-requirement-icon .ui-icon{width:15px;height:15px}
+}
+
+.tour-resume:not([hidden]){position:fixed;inset-inline-end:18px;inset-block-end:94px;z-index:39;min-height:40px;background:var(--surface,#fff)}
+.tour-resume[hidden]{display:none!important}
+
+@media(max-height:670px){
+ #threadline-tour{padding:12px 14px}
+ #threadline-tour .tour-meter{margin:3px 0 9px}
+ #threadline-tour h2{font-size:17px}
+ #threadline-tour p{font-size:13px;margin:5px 0}
+ #threadline-tour .tour-controls{margin-top:3px;padding-top:6px}
+ #threadline-tour .tour-link{min-height:29px}
 }

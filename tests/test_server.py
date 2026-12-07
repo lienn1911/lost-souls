@@ -949,6 +949,121 @@ class ApiFlow(unittest.TestCase):
         self.client.post("/api/auth/login", json={"email": email, "password": "long-password-1"}).raise_for_status()
         self.assertEqual(self.client.get("/api/auth/me").status_code, 200)
 
+    def _suggest(self, project_id, brief_text, suggestions):
+        """Save a brief, run suggest with a stubbed model, return (response, state)."""
+        base = f"/api/projects/{project_id}"
+        self.client.post(base + "/sources", data={"kind": "brief", "text": brief_text}).raise_for_status()
+        with patch.object(server, "ilmu", return_value={"requirements": suggestions}):
+            response = self.client.post(base + "/requirements/suggest")
+        return response, self.client.get(base).json()
+
+    def test_quote_mismatch_is_saved_as_needs_review_not_dropped(self):
+        project_id = self.client.post("/api/projects", json={"name": "Quote review"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        brief = "Include a methods section. Support every claim with at least 8 scholarly sources published no earlier than 2020."
+        response, state = self._suggest(project_id, brief, [
+            # Paraphrased quote: not verbatim in the brief. Old code dropped it silently.
+            {"text": "Cite at least 8 scholarly sources published 2020 or later.", "source_quote": "at least 8 scholarly sources (2020 or later)"},
+            {"text": "Include a methods section.", "source_quote": "Include a methods section."},
+        ])
+        response.raise_for_status()
+        body = response.json()
+        self.assertEqual(body["added"], 1)
+        self.assertEqual(body["needs_review"], 1)
+        requirements = state["requirements"]
+        self.assertEqual(len(requirements), 2)
+        flagged = next(r for r in requirements if "8 scholarly sources" in r["text"])
+        self.assertEqual(flagged["review_status"], "needs_review")
+        self.assertFalse(flagged["confirmed"])
+        # A needs-review item keeps a verbatim copy's behaviour: confirmable after human check.
+        solid = next(r for r in requirements if r["text"] == "Include a methods section.")
+        self.assertEqual(solid["review_status"], "verified")
+        # Confirming the flagged item records the human verification.
+        ids = {r["id"]: True for r in requirements}
+        self.client.post(base + "/requirements/confirm", json={"choices": ids}).raise_for_status()
+        for row in self.client.get(base).json()["requirements"]:
+            self.assertEqual(row["review_status"], "verified", row["text"])
+            self.assertTrue(row["confirmed"])
+
+    def test_choice_rule_becomes_one_requirement_and_both_options_are_not_mandatory(self):
+        project_id = self.client.post("/api/projects", json={"name": "Choice rule"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        brief = ("The report must include either a case study of a comparable product or a worked example "
+                 "applying the framework, but not both.")
+        response, state = self._suggest(project_id, brief, [
+            {"text": "Include either a case study or a worked example, but not both.", "source_quote": "either a case study of a comparable product or a worked example", "choice": True},
+        ])
+        response.raise_for_status()
+        requirements = state["requirements"]
+        self.assertEqual(len(requirements), 1)
+        self.assertTrue(requirements[0]["choice_rule"])
+        self.assertEqual(response.json()["added"], 1)
+        # Final check: one item for the choice requirement, not one per option.
+        member_id = self.client.get("/api/auth/me").json()["id"]
+        self.client.patch(f"{base}/requirements/{requirements[0]['id']}", json={"text": requirements[0]["text"], "confirmed": True}).raise_for_status()
+        self.client.post(f"{base}/tasks", json={"title": "Case study", "owner_id": member_id, "requirement_id": requirements[0]["id"]}).raise_for_status()
+        self.client.post(base + "/sources", data={"kind": "report", "text": "Our case study covers a comparable product."}).raise_for_status()
+        with patch.object(server, "ilmu", fake_ilmu):
+            check = self.client.post(base + "/checks", data=final_check_args(self.client, project_id))
+        self.assertEqual(check.status_code, 200)
+        self.assertEqual(len(check.json()["items"]), 1)
+
+    def test_deadline_deliverable_is_kept_while_only_timing_is_excluded(self):
+        project_id = self.client.post("/api/projects", json={"name": "Deadline deliverable"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        brief = "Submit a draft of section 2 by the meeting. The final report is due on the portal in week 10."
+        response, state = self._suggest(project_id, brief, [
+            # The deliverable ("draft of section 2") must survive the timing filter.
+            {"text": "Prepare a draft of section 2 before the meeting.", "source_quote": "Submit a draft of section 2 by the meeting"},
+            {"text": "Submit the final report on the portal in week 10.", "source_quote": "The final report is due on the portal in week 10"},
+        ])
+        response.raise_for_status()
+        texts = [r["text"] for r in state["requirements"]]
+        self.assertTrue(any("section 2" in t for t in texts), texts)
+        self.assertEqual(response.json()["skipped_logistics"], 1)
+        self.assertEqual(response.json()["added"], 1)
+
+    def test_exact_numbers_survive_extraction(self):
+        project_id = self.client.post("/api/projects", json={"name": "Exact numbers"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        brief = ("Support every claim with at least 8 scholarly sources published no earlier than 2020. "
+                 "The report body is limited to 2,500 words (+/- 10%).")
+        response, state = self._suggest(project_id, brief, [
+            {"text": "Cite at least 8 scholarly sources published no earlier than 2020.", "source_quote": "at least 8 scholarly sources published no earlier than 2020"},
+            {"text": "Keep the report body within 2,500 words (+/- 10%).", "source_quote": "limited to 2,500 words (+/- 10%)"},
+        ])
+        response.raise_for_status()
+        joined = " ".join(r["text"] for r in state["requirements"])
+        for number in ("8", "2020", "2,500", "10%"):
+            self.assertIn(number, joined)
+
+    def test_duplicate_extraction_across_sources_and_paraphrase(self):
+        project_id = self.client.post("/api/projects", json={"name": "Duplicate extraction"}).json()["id"]
+        base = f"/api/projects/{project_id}"
+        brief = "Cite at least 8 scholarly sources published no earlier than 2020."
+        response, _ = self._suggest(project_id, brief, [
+            {"text": "Cite at least 8 scholarly sources published no earlier than 2020.", "source_quote": "at least 8 scholarly sources published no earlier than 2020"},
+        ])
+        response.raise_for_status()
+        # Same wording again from the same source: dropped.
+        with patch.object(server, "ilmu", return_value={"requirements": [
+            {"text": "Cite at least 8 scholarly sources published no earlier than 2020.", "source_quote": "at least 8 scholarly sources published no earlier than 2020"},
+        ]}):
+            again = self.client.post(base + "/requirements/suggest")
+        self.assertEqual(again.json()["added"], 0)
+        # Paraphrase of an existing requirement: one row, flagged for human
+        # review instead of a second auto-confirmed copy.
+        with patch.object(server, "ilmu", return_value={"requirements": [
+            {"text": "Use 8 or more recent scholarly sources for every claim.", "source_quote": "at least 8 scholarly sources published no earlier than 2020"},
+        ]}):
+            paraphrase = self.client.post(base + "/requirements/suggest")
+        body = paraphrase.json()
+        self.assertEqual(body["added"], 0)
+        self.assertEqual(body["needs_review"], 1)
+        rows = [r for r in self.client.get(base).json()["requirements"] if r["review_status"] == "needs_review"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["text"], "Use 8 or more recent scholarly sources for every claim.")
+
     def test_postgres_sql_adapter(self):
         class Cursor:
             rowcount = 1

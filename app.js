@@ -233,7 +233,7 @@ function syncNavigationContext() {
   if (!insideProject && $('#project-switcher-panel').matches(':popover-open')) $('#project-switcher-panel').hidePopover();
   $('#workspace-current').hidden = true;
 }
-function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'calendar') renderOverviewCalendar(); if (view === 'brief') renderBrief(); if (view === 'api-settings') { $('#api-settings-title').focus({preventScroll:true}); void loadIlmuSettings(); } for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); }
+function navigate(view) { if (projectViews.includes(view) && !current) view = 'projects'; if (current?.role === 'teacher' && projectViews.includes(view)) view = 'teacher'; if (view === 'teacher' && current?.role !== 'teacher') view = 'overview'; if (activeView === 'draft' && view !== 'draft' && readDraft('report')) toast('Your unsaved report draft is kept on this device. Save it before checking.'); activeView = view; syncWelcomeScreen(); syncNavigationContext(); if (user) sessionStorage.setItem(`threadline-view-${user.id}`, view); document.querySelectorAll('.view').forEach((el) => el.classList.toggle('active', el.id === `view-${view}`)); document.querySelectorAll('.nav-item').forEach((el) => { const selected = projectViews.includes(view) ? el.dataset.view === 'projects' : (view === 'profile' ? el.dataset.go === 'profile' : el.dataset.view === view); el.classList.toggle('active',selected); if (selected) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); if (view === 'workspace-tasks') renderWorkspaceTasks(); if (view === 'calendar') renderOverviewCalendar(); if (view === 'brief') renderBrief(); if (view === 'api-settings') { $('#api-settings-title').focus({preventScroll:true}); void loadIlmuSettings(); } for (const id of ['#top-initial','#sidebar-profile-top']) { if (view === 'profile') $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current'); } if (view === 'profile') { $('#assistant-panel').hidden = true; $('#assistant-toggle').setAttribute('aria-expanded','false'); $('#profile-title').focus({preventScroll:true}); } $('.sidebar').classList.remove('open'); $('#menu-toggle').setAttribute('aria-expanded','false'); scrollTo({top:0,behavior:'smooth'}); if (view === 'teacher' || view === 'people') setTimeout(() => { if (activeView === view) maybeOpenTour(); },0); }
 function renderAll() { if (!$('#section-plan-disclosure')) { const details = document.createElement('details'); details.id = 'section-plan-disclosure'; details.innerHTML = '<summary id="section-plan-summary">Set up team sections</summary>'; $('#section-plan').before(details); details.append($('#section-plan')); $('#export-calendar').before($('#new-task-button')); } lastRenderedDay = localToday(); renderOverview(); renderWorkspaceTasks(); renderNotifications(); renderMessages(); renderGlobalSearch(); renderProjectOverview(); renderBrief(); renderTasks(); renderCheck(); renderTeacherView(); syncAssistantProject(); document.querySelectorAll('#new-task-button,#save-brief,#save-announcement,#save-report,#add-resource,#add-deliverable').forEach((el) => { el.disabled = !canEdit() || Array.from(savingSources).some((kind) => el.id === `save-${kind}`); }); for (const kind of draftKinds) { $(`#${kind}-input`).readOnly = !canEdit() || savingSources.has(kind); $(`#${kind}-file`).disabled = !canEdit() || savingSources.has(kind); } }
 function renderMessages() {
   const comments = current?.role === 'teacher' ? [] : (current?.comments || []);
@@ -954,13 +954,18 @@ $('#requirements-list').addEventListener('click', (event) => {
   const match = requirementSourceMatch(current?.requirements?.find(r => r.id === Number(button.dataset.briefSource)));
   if (!match) return;
   const {source,quote,content,offset} = match;
-  const start = Math.max(0, offset - 140), end = offset + quote.length;
-  const contextEnd = Math.min(content.length, end + 140);
+  const end = offset + quote.length;
+  const before = content.slice(Math.max(0, offset - 240), offset);
+  const after = content.slice(end, Math.min(content.length, end + 240));
+  const clean = (text) => text.replace(/\s+/g, ' ').replace(/([.!?])(?=\d+\.\s|Task\s+\d)/g, '$1\n').trim();
+  const previousBoundary = Math.max(before.lastIndexOf('. '), before.lastIndexOf('? '), before.lastIndexOf('! '), before.lastIndexOf('\n'));
+  const nextBoundary = after.search(/[.!?](?:\s|$)|\n/);
+  const prefix = previousBoundary < 0 ? '' : clean(before.slice(previousBoundary + 1));
+  const suffix = nextBoundary < 0 ? '' : clean(after.slice(0, nextBoundary + 1));
   const mark = document.createElement('mark');
-  mark.textContent = quote;
+  mark.textContent = clean(quote);
   $('#requirement-source-name').textContent = (source.filename || 'Pasted instructions') + (source.has_original ? ' · Saved text' : '');
-  $('#requirement-source-context').replaceChildren((start ? '…' : '') + content.slice(start,offset), mark,
-    content.slice(end, contextEnd) + (contextEnd < content.length ? '…' : ''));
+  $('#requirement-source-context').replaceChildren(prefix ? prefix + ' ' : '', mark, suffix ? ' ' + suffix : '');
   const download = $('#requirement-source-download');
   download.hidden = !source.has_original;
   if (source.has_original) download.href = '/api/projects/' + currentId + '/sources/' + source.id + '/file';
@@ -989,7 +994,6 @@ function renderBrief() {
     briefPaneProject = current?.id ?? null;
     briefPane = briefPaneCanReview && !readDraft('brief') && brief?.extraction_status !== 'unavailable' ? 'requirements' : 'original';
   }
-  if (briefPane === 'original' && brief && !readDraft('brief') && briefPaneProject !== currentId) briefPane = 'requirements';
   setBriefPane(briefPane);
   $('#view-brief').classList.toggle('has-brief', !!brief || !!current?.requirements?.length);
   $('#brief-section-help').textContent = brief ? 'Read the saved brief, then edit the text or replace the file.' : 'Upload a file or paste the instructions.';
@@ -1073,7 +1077,11 @@ function renderBrief() {
       ? requirementIcon('edit','data-edit-requirement','Correct checklist item',r.id) + requirementIcon('remove','data-remove-requirement','Remove item',r.id)
       : '';
     const match = requirementSourceMatch(r);
-    const unmatched = r.source_quote && !match ? '<small>Saved quote (not located): '+escapeHtml(r.source_quote)+'</small>' : '';
+    const needsReview = r.review_status === 'needs_review';
+    const reviewBadge = needsReview ? '<span class="review-tag">Needs review</span>' : '';
+    const choiceBadge = r.choice_rule ? '<span class="choice-tag">Choice</span>' : '';
+    const unmatched = r.source_quote && !match ? '<small>Saved quote (not located): '+escapeHtml(r.source_quote)+'</small>' :
+      needsReview ? '<small>Compare this suggestion with the original brief before confirming.</small>' : '';
     const sourceAction = match ? requirementIcon('source','data-brief-source','View source passage',r.id) : '';
     const taskAction = canEdit() && r.active && r.confirmed && !r.submission_logistics && !taskUsed.has(r.id) ?
       requirementIcon('add','data-requirement-task','Create task',r.id) : '';
@@ -1081,7 +1089,7 @@ function renderBrief() {
     const extra = (labels ? '<small>'+escapeHtml(labels)+'</small>' : '') + unmatched;
     return '<div class="requirement-item' + (r.active ? '' : ' superseded') + '" id="' + id + '">' +
       (r.submission_logistics ? '<span class="submission-tag">Timing</span>' : '<input type="checkbox" data-confirm="' + r.id + '" ' + (effectiveRequirementState(r) ? 'checked ' : '') + (!canEdit() || !r.active ? 'disabled ' : '') + 'aria-labelledby="' + id + '-text"/>') +
-      '<div class="brief-checklist-body"><div class="brief-checklist-line"><strong id="' + id + '-text">' + escapeHtml(r.text) + '</strong>' +
+      '<div class="brief-checklist-body"><div class="brief-checklist-line"><strong id="' + id + '-text">'  + escapeHtml(r.text) + reviewBadge + choiceBadge + '</strong>' +
       (tools ? '<div class="brief-requirement-icons">' + tools + '</div>' : '') + '</div>' +
       (extra ? '<details class="brief-checklist-details"'+(openDetails.has(id)?' open':'')+'><summary>Details</summary>'+extra+'</details>' : '') +
       '</div></div>';
@@ -1089,18 +1097,10 @@ function renderBrief() {
   updateBriefList();
   syncBriefSelection();
   $('#task-requirement').innerHTML = activeRequirements.filter((r) => r.confirmed).map((r) => `<label class="check-label"><input type="checkbox" name="requirement_ids" value="${r.id}"/>${escapeHtml(r.text)}</label>`).join('') || '<p class="field-help">No confirmed report requirements yet.</p>';
-  const sourceSelect = $('#requirement-source'), previousSource = sourceSelect.value, sameProject = sourceSelect.dataset.project === String(currentId);
-  if (!sameProject) delete sourceSelect.dataset.touched;
-  $('#requirement-source').innerHTML = '<option value="">Manual clarification</option>' + (current?.sources || []).filter((source) => ['brief','announcement'].includes(source.kind)).map((source) => `<option value="${source.id}">${escapeHtml(sourceLabel(source))}</option>`).join('');
-  sourceSelect.value = sameProject && sourceSelect.dataset.touched === 'true' && [...sourceSelect.options].some((option) => option.value === previousSource) ? previousSource : String(brief?.id || '');
-  sourceSelect.dataset.project = String(currentId);
   $('#open-requirement-row').hidden = !canEdit();
   const requirementRow = $('#requirement-add-row');
-  if (!canEdit() || (!sameProject && !requirementRow.hidden)) closeRequirementRow();
-  const priorReplacement = sameProject ? $('#requirement-supersedes').value : '';
-  $('#requirement-replaces-wrap').hidden = !requirements.some((r) => r.active);
-  $('#requirement-supersedes').innerHTML = '<option value="">None</option>' + requirements.filter((r) => r.active).map((r) => `<option value="${r.id}">#${r.id} ${escapeHtml(r.text.slice(0,65))}</option>`).join('');
-  $('#requirement-supersedes').value = requirements.some((r) => r.active && String(r.id) === priorReplacement) ? priorReplacement : '';
+  if (!canEdit() || (requirementRow.dataset.project && requirementRow.dataset.project !== String(currentId))) closeRequirementRow();
+  requirementRow.dataset.project = String(currentId);
   $('#task-owner').innerHTML = '<option value="">Unassigned</option>' + (current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
   if ((current?.members || []).filter((m) => m.role !== 'teacher').length === 1) $('#task-owner').value = String(user?.id || '');
   $('#task-participants').innerHTML = (current?.members || []).filter((m) => m.role !== 'teacher').map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`).join('');
@@ -1791,7 +1791,6 @@ document.addEventListener('change', (event) => {
 });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !$('#notification-panel').hidden) { closeNotifications(); $('#notification-toggle').focus(); } });
 document.addEventListener('change', (event) => {
-  if (event.target.id === 'requirement-source') event.target.dataset.touched = 'true';
 
   if (event.target.dataset.confirm) {
     const r = editableBriefItems().find(item => item.id === Number(event.target.dataset.confirm));
@@ -1898,7 +1897,7 @@ $('#register-tab').addEventListener('click', () => { setAuthMode('register'); $(
 $('#auth-password-toggle').addEventListener('click', () => setAuthPasswordVisibility($('#auth-password').type === 'password'));
 $('#auth-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => { const data = new FormData(event.currentTarget); $('#auth-error').textContent = ''; try { await api(`/auth/${authMode}`,{method:'POST',body:json({name:data.get('name') || '',email:data.get('email'),password:data.get('password')})}); await enterWorkspace(true); } catch (error) { $('#auth-error').textContent = error.message; } }); });
 $('#google-login').addEventListener('click', (event) => { if (!googleAvailable) { event.preventDefault(); $('#auth-error').textContent = 'Google login is not configured yet. Use your email and password for now.'; } });
-const signOut = () => handle(async () => { await api('/auth/logout',{method:'POST'}); ++ilmuSettingsRequest; $('#ilmu-key').value = ''; showIlmuConnection(false); ++workspaceRequest; ++detailRequest; ++switchRequest; pendingSwitch = 0; projectReads.clear(); $('#project-opening-status').hidden = true; user = null; projects = []; current = null; currentId = null; selectedCalendarDate = ''; calendarMonth = null; $('#workspace-task-project').value = ''; showAuth(); });
+const signOut = () => handle(async () => { await api('/auth/logout',{method:'POST'}); clearTourPause(); ++ilmuSettingsRequest; $('#ilmu-key').value = ''; showIlmuConnection(false); ++workspaceRequest; ++detailRequest; ++switchRequest; pendingSwitch = 0; projectReads.clear(); $('#project-opening-status').hidden = true; user = null; projects = []; current = null; currentId = null; selectedCalendarDate = ''; calendarMonth = null; $('#workspace-task-project').value = ''; showAuth(); });
 let ilmuSettingsRequest = 0;
 function showIlmuConnection(connected, workspaceKey = false) {
   $('#ilmu-key-disconnect').hidden = !connected;
@@ -1944,26 +1943,43 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && 
 $('#logout-button').addEventListener('click', signOut);
 $('#sidebar-collapse').addEventListener('click', () => setSidebarCollapsed(!$('#app-shell').classList.contains('sidebar-collapsed')));
 $('#welcome-signout').addEventListener('click', signOut);
-const tourSteps = [
-  {view:'project', target:'.project-next-step', title:'Start with a project', copy:'Keep the assignment, teammates and deadline together.', open:'Open project overview'},
-  {view:'brief', target:'#brief-edit-label, #extract-requirements', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.', open:'Open assignment brief'},
-  {view:'tasks', target:'#new-task-button', title:'Give each task an owner', copy:'Assign a teammate and a due date so everyone knows what to do next.', open:'Open team progress'},
-  {view:'tasks', target:'#team-report-title', title:'Connect the team report', copy:'Connect a shared Google Doc here for AI estimates and next steps.', open:'Open team progress'},
-  {view:'check', target:'#run-check', title:'Check before submitting', copy:'Pick a saved version and review possible gaps before submitting in your course portal.', open:'Open final check'}
-];
+const tourByRole = {
+  owner:[
+    {view:'project', target:'#project-next-action, .project-next-step', title:'Start with a project', copy:'Keep the assignment, teammates and deadline together.'},
+    {view:'brief', target:'#brief-edit-label, #extract-requirements', title:'Add the assignment brief', copy:'Upload the original instructions, then review the requirements AI suggests.'},
+    {view:'tasks', target:'#new-task-button', title:'Give each task an owner', copy:'Assign a teammate and a due date so everyone knows what to do next.'},
+    {view:'tasks', target:'#report-google-methods>summary, #team-report-title', title:'Connect the team report', copy:'Connect a shared Google Doc here for AI estimates and next steps.'},
+    {view:'check', target:'#run-check', title:'Check before submitting', copy:'Save the report you plan to submit, then check it for gaps. Submit in your course portal.'},
+  ],
+  member:[
+    {view:'people',target:'.people-page-head',title:'Meet your team',copy:'See who is in the project and message a teammate.'},
+    {view:'tasks',target:'.task-card,.task-list-heading',title:'Find your tasks',copy:'Open your task to add evidence, report a blocker or submit your contribution.'},
+    {view:'brief',target:'#brief-page-title',title:'Check the assignment requirements',copy:'Open the original instructions when you need more context.'},
+  ],
+  teacher:[
+    {view:'teacher',target:'#teacher-project-title',title:'Open the shared project',copy:'This read-only view shows what the team chooses to share.'},
+    {view:'teacher',target:'#teacher-tasks',title:'Review shared progress',copy:'See the published task updates, without opening private team discussions.'},
+    {view:'teacher',target:'#teacher-links',title:'Open shared materials',copy:'Use the published links to inspect the work the team has made available.'},
+  ],
+};
 const tourDialog = $('#threadline-tour');
-let tourStep = 0, tourAfterCreate = false;
-const tourSeenKey = () => `threadline-tour-v1-${user?.id}`;
-function tourCanNavigate() { return !!current && current.role !== 'teacher'; }
-function placeTourSpotlight(scroll = false) {
+let tourRole = 'owner', tourStep = 0, tourAfterCreate = false, tourPaused = null;
+const tourSeenKey = role => 'threadline-tour-v2-' + user?.id + '-' + role;
+const tourSteps = () => tourByRole[tourRole] || tourByRole.owner;
+function tourCanNavigate() { return Boolean(current); }
+function clearTourPause() {
+  tourPaused = null;
+  $('#tour-resume').hidden = true;
+}
+function placeTourSpotlight(scroll = false, alignment = 'center') {
   if (!tourDialog.open) return;
   const target = !projects.length && tourStep === 0 ? $('#welcome-create') :
-    [...document.querySelectorAll(tourSteps[tourStep].target)].find(el => el.getClientRects().length);
+    [...document.querySelectorAll(tourSteps()[tourStep].target)].find(el => el.getClientRects().length);
   const spot = $('.tour-spotlight');
   spot.hidden = true;
   tourDialog.classList.remove('has-spotlight');
   if (!target?.getClientRects().length) return;
-  if (scroll) target.scrollIntoView({block:'center',behavior:'instant'});
+  if (scroll) target.scrollIntoView({block:alignment,behavior:'instant'});
   const box = target.getBoundingClientRect();
   const vw = document.documentElement.clientWidth, vh = window.innerHeight;
   const width = Math.min(365, vw - 24), gap = 14;
@@ -1982,7 +1998,11 @@ function placeTourSpotlight(scroll = false) {
   } else if (x - gap - width >= 12) {
     panelX = x - gap - width;
     panelY = clamp(y, vh - height);
-  } else return;
+  } else {
+    if (scroll && alignment === 'center') placeTourSpotlight(true,'start');
+    else if (scroll && alignment === 'start') placeTourSpotlight(true,'end');
+    return;
+  }
   Object.assign(spot.style, {left:x+'px',top:y+'px',width:(right-x)+'px',height:(bottom-y)+'px'});
   tourDialog.style.setProperty('--tour-x',panelX+'px');
   tourDialog.style.setProperty('--tour-y',panelY+'px');
@@ -1991,47 +2011,58 @@ function placeTourSpotlight(scroll = false) {
 }
 window.addEventListener('resize', () => placeTourSpotlight());
 function renderTour() {
-  const step = tourSteps[tourStep];
-  $('#tour-count').textContent = `Step ${tourStep + 1} of ${tourSteps.length}`;
-  $('#tour-fill').style.width = `${(tourStep + 1) * 100 / tourSteps.length}%`;
+  const steps = tourSteps(), step = steps[tourStep];
+  $('#tour-count').textContent = `Step ${tourStep + 1} of ${steps.length}`;
+  $('#tour-fill').style.width = `${(tourStep + 1) * 100 / steps.length}%`;
   $('#tour-title').textContent = step.title;
   $('#tour-copy').textContent = step.copy;
   const canCreate = !projects.length && tourStep === 0;
   const open = $('#tour-open');
   open.hidden = !canCreate && !tourCanNavigate();
-  open.textContent = canCreate ? 'Create a project now' : step.open;
+  open.textContent = canCreate ? 'Create a project now' : 'Pause to try';
   $('#tour-back').hidden = tourStep === 0;
   $('#tour-next').hidden = canCreate;
-  $('#tour-next').textContent = tourStep === tourSteps.length - 1 ? 'Done' : 'Next';
+  $('#tour-next').textContent = tourStep === steps.length - 1 ? 'Done' : 'Next';
 }
 function openTour(step = 0) {
   if (!user || tourDialog.open || $('#app-shell').hidden) return;
-  tourStep = step;
-  if (tourCanNavigate() && step === 0) navigate(tourSteps[0].view);
+  clearTourPause();
+  tourRole = current?.role || 'owner';
+  const steps = tourSteps();
+  tourStep = Math.min(step, steps.length - 1);
+  if (current) navigate(steps[tourStep].view);
+  else if (!projects.length) navigate('overview');
   renderTour();
   tourDialog.showModal();
   requestAnimationFrame(() => placeTourSpotlight(true));
   $('#tour-title').focus({preventScroll:true});
 }
-function markTourSeen() { if (user) localStorage.setItem(tourSeenKey(), '1'); }
-function maybeOpenTour() {
-  if (user && !projects.length && !new URLSearchParams(location.search).has('invite') &&
-      activeView === 'overview' && !localStorage.getItem(tourSeenKey())) openTour();
+function markTourSeen() { if (user) localStorage.setItem(tourSeenKey(tourRole), '1'); }
+function maybeOpenTour(joined = false) {
+  if (!user || tourDialog.open || tourPaused || $('#app-shell').hidden) return;
+  const role = current?.role || 'owner';
+  if (localStorage.getItem(tourSeenKey(role))) return;
+  if (!projects.length && activeView === 'overview' && !new URLSearchParams(location.search).has('invite')) {
+    openTour();
+  } else if ((joined && role === 'member') || (role === 'teacher' && activeView === 'teacher') ||
+    (role === 'member' && activeView === 'people')) {
+    openTour();
+  }
 }
 function moveTour(step) {
   tourStep = step;
-  if (tourCanNavigate()) navigate(tourSteps[step].view);
+  if (tourCanNavigate()) navigate(tourSteps()[step].view);
   renderTour();
   requestAnimationFrame(() => placeTourSpotlight(true));
   $('#tour-title').focus({preventScroll:true});
 }
 document.querySelectorAll('[data-start-tour]').forEach(button => button.addEventListener('click', () => openTour()));
-$('#tour-skip').addEventListener('click', () => { markTourSeen(); tourDialog.close(); });
-tourDialog.addEventListener('cancel', () => markTourSeen());
+$('#tour-skip').addEventListener('click', () => { markTourSeen(); clearTourPause(); tourDialog.close(); });
+tourDialog.addEventListener('cancel', () => { markTourSeen(); clearTourPause(); });
 tourDialog.addEventListener('close', () => { tourDialog.classList.remove('has-spotlight'); $('.tour-spotlight').hidden = true; });
 $('#tour-back').addEventListener('click', () => { if (tourStep > 0) moveTour(tourStep - 1); });
 $('#tour-next').addEventListener('click', () => {
-  if (tourStep === tourSteps.length - 1) { markTourSeen(); tourDialog.close(); }
+  if (tourStep === tourSteps().length - 1) { markTourSeen(); clearTourPause(); tourDialog.close(); }
   else moveTour(tourStep + 1);
 });
 $('#tour-open').addEventListener('click', () => {
@@ -2040,16 +2071,20 @@ $('#tour-open').addEventListener('click', () => {
     tourDialog.close();
     $('#project-dialog').showModal();
   } else if (tourCanNavigate()) {
-    markTourSeen();
+    tourPaused = {step:tourStep,projectId:currentId};
     tourDialog.close();
-    navigate(tourSteps[tourStep].view);
+    $('#tour-resume').hidden = false;
   }
+});
+$('#tour-resume').addEventListener('click', () => {
+  const step = tourPaused && tourPaused.projectId === currentId ? tourPaused.step : 0;
+  openTour(step);
 });
 $('#project-dialog').addEventListener('close', () => {
   if (!tourAfterCreate) return;
   tourAfterCreate = false;
   if (current && activeView === 'brief' && tourCanNavigate()) openTour(1);
-  else if (user && !projects.length) openTour();
+  else if (user && !projects.length && activeView === 'overview') openTour();
 });
 $('#welcome-create').addEventListener('click', () => $('#project-dialog').showModal());
 $('#welcome-join-form').addEventListener('submit', (event) => { event.preventDefault(); handle(async () => {
@@ -2275,7 +2310,10 @@ $('#save-report').addEventListener('click', () => handle(() => saveSource('repor
 async function suggestBriefRequirements(projectId, sourceId) {
   const result = await api(`/projects/${projectId}/requirements/suggest?source_id=${encodeURIComponent(sourceId)}`,{method:'POST'});
   const logistics = result.skipped_logistics ? ' Submission dates belong in Manage project, not the report checklist.' : '';
-  return result.added ? `${result.added} suggestions${result.partial ? ' from the readable portion' : ''} are ready to review.${logistics}` : `No new supported suggestions. Review the checklist or add one manually.${logistics}`;
+  const needsReview = Number(result.needs_review) || 0;
+  const saved = Number(result.added) + needsReview;
+  return saved ? saved + ' suggestions added.' + (needsReview ? ' ' + needsReview + ' need a manual source check.' : '') + logistics :
+    'No new suggestions. Review the checklist or add an item.' + logistics;
 }
 $('#jump-to-brief-preview').addEventListener('click', () => {
   navigate('brief');
@@ -2311,7 +2349,6 @@ $('#open-requirement-row').addEventListener('click', () => {
   if (!canEdit()) return;
   const row = $('#requirement-add-row');
   if (row.hidden) {
-    delete $('#requirement-source').dataset.touched;
     renderBrief();
     row.hidden = false;
     $('#open-requirement-row').setAttribute('aria-expanded','true');
@@ -2332,7 +2369,7 @@ $('#requirement-add-row').addEventListener('submit', async (event) => {
   save.disabled = cancel.disabled = true;
   error.textContent = '';
   try {
-    await api(`/projects/${projectId}/requirements`,{method:'POST',body:json({text:value,source_id:Number($('#requirement-source').value) || null,supersedes_id:Number($('#requirement-supersedes').value) || null})});
+    await api(`/projects/${projectId}/requirements`,{method:'POST',body:json({text:value})});
     if (projectId !== currentId) return;
     closeRequirementRow(activeView === 'brief');
     await loadCurrent();
@@ -2439,7 +2476,7 @@ async function enterWorkspace(fromLogin = false) {
     navigate(joined ? 'people' : current && projectViews.includes(view) ? view : ['overview','projects','profile','api-settings','workspace-tasks','calendar'].includes(view) ? view : 'overview');
     showApp();
     setStartupMessage('');
-    if (!joined && !params.has('auth_error') && !params.has('google_linked') && !params.has('microsoft_linked')) maybeOpenTour();
+    if (!params.has('auth_error') && !params.has('google_linked') && !params.has('microsoft_linked')) maybeOpenTour(joined);
   } catch (error) {
     if (fromLogin) {
       if (error.status === 401) { setStartupMessage(''); showAuth(authMode); }
