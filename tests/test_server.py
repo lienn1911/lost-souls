@@ -59,10 +59,20 @@ class ApiFlow(unittest.TestCase):
         self.assertEqual(self.client.get(path).json()["tasks"], [])
         plan = {"items": proposed.json()["items"]}
         self.assertEqual(self.other.post(path + "/sections/confirm", json=plan).status_code, 403)
+        plan["items"][0]["due"] = "2026-12-33"
+        self.assertEqual(self.client.post(path + "/sections/confirm", json=plan).status_code, 400)
+        self.assertEqual(self.client.get(path).json()["tasks"], [])
+        plan["items"][0]["due"] = "2026-12-09"
         confirmed = self.client.post(path + "/sections/confirm", json=plan)
         confirmed.raise_for_status()
         self.assertEqual(self.client.post(path + "/sections/confirm", json=plan).status_code, 409)
         task_id = confirmed.json()["task_ids"][0]
+        self.assertEqual(self.client.get(path).json()["tasks"][0]["due"], "2026-12-09")
+        self.assertEqual(self.client.patch(path + f"/tasks/{task_id}", json={"due":"2026-W50-1"}).status_code, 400)
+        self.client.patch(path + f"/tasks/{task_id}", json={"due":"2026-12-10"}).raise_for_status()
+        self.assertEqual(self.client.get(path).json()["tasks"][0]["due"], "2026-12-10")
+        self.client.patch(path + f"/tasks/{task_id}", json={"due":""}).raise_for_status()
+        self.assertEqual(self.client.get(path).json()["tasks"][0]["due"], "")
         self.client.patch(path + f"/tasks/{task_id}", json={"evidence": "I drafted the sampling method."}).raise_for_status()
         async def nightly(messages, model=server.TEXT_MODEL, json_mode=True):
             return {"sections": [{"task_id": task_id, "stage": "working", "note": "Draft update saved; method still needs review."}]}

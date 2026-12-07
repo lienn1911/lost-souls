@@ -265,7 +265,8 @@ def require_text(value: str, label: str):
 def require_date(value: str):
     if value:
         try:
-            date.fromisoformat(value)
+            if date.fromisoformat(value).isoformat() != value:
+                raise ValueError('Noncanonical date')
         except ValueError as exc:
             raise HTTPException(400, "Use a valid date in YYYY-MM-DD format") from exc
     return value
@@ -699,6 +700,7 @@ class SectionPlanItem(BaseModel):
     requirement_id: int
     title: str = Field(min_length=2, max_length=200)
     owner_id: int
+    due: str = Field(default="", max_length=10)
 
 
 class SectionPlan(BaseModel):
@@ -706,6 +708,7 @@ class SectionPlan(BaseModel):
 
 
 class TaskPatch(BaseModel):
+    due: str | None = Field(default=None, max_length=10)
     status: str | None = None
     evidence: str | None = Field(default=None, max_length=50000)
     owner_id: int | None = None
@@ -2203,7 +2206,7 @@ def confirm_sections(project_id: int, payload: SectionPlan, request: Request, th
             raise HTTPException(409, "A section was already assigned. Refresh the plan")
         created = []
         for item in payload.items:
-            cur = db.execute("INSERT INTO tasks(project_id,requirement_id,title,owner_id,due,status,evidence,updated_at,blocker_note,teacher_visible) VALUES(?,?,?,?,?,'Not started','',?,'',0)", (project_id, item.requirement_id, item.title.strip(), item.owner_id, "", now()))
+            cur = db.execute("INSERT INTO tasks(project_id,requirement_id,title,owner_id,due,status,evidence,updated_at,blocker_note,teacher_visible) VALUES(?,?,?,?,?,'Not started','',?,'',0)", (project_id, item.requirement_id, item.title.strip(), item.owner_id, require_date(item.due), now()))
             db.execute("INSERT INTO task_requirements(task_id,requirement_id) VALUES(?,?)", (cur.lastrowid, item.requirement_id))
             created.append(cur.lastrowid)
         invalidate_submission(db, project_id)
@@ -2279,7 +2282,7 @@ def patch_task(project_id: int, task_id: int, payload: TaskPatch, request: Reque
         merged_source_id = latest_report["id"] if payload.merged_to_report else None if payload.merged_to_report is not None else task["merged_report_source_id"]
         if not merged:
             merged_source_id = None
-        db.execute("UPDATE tasks SET status=?,evidence=?,owner_id=?,updated_at=?,blocker_note=?,teacher_visible=?,merged_to_report=?,merged_report_source_id=? WHERE id=?", (status, payload.evidence if payload.evidence is not None else task["evidence"], owner, max(now(), task["updated_at"] + 1), blocker, teacher_visible, merged, merged_source_id, task_id))
+        db.execute("UPDATE tasks SET status=?,evidence=?,owner_id=?,updated_at=?,blocker_note=?,teacher_visible=?,merged_to_report=?,merged_report_source_id=?,due=? WHERE id=?", (status, payload.evidence if payload.evidence is not None else task["evidence"], owner, max(now(), task["updated_at"] + 1), blocker, teacher_visible, merged, merged_source_id, require_date(payload.due) if payload.due is not None else task["due"], task_id))
         invalidate_submission(db, project_id)
         if payload.participant_ids is not None:
             participants = valid_participants(db, project_id, payload.participant_ids)

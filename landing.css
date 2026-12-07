@@ -4055,3 +4055,34 @@ html[data-theme] .app-shell.reference-layout #view-projects button.folder-first[
   #view-tasks #report-google-methods{grid-column:1;grid-row:auto}
   #view-tasks #report-google-methods>summary{width:max-content;max-width:100%}
 }
+
+#view-tasks.is-planning>.team-progress-layout{display:none}
+#view-tasks .team-progress-layout{margin:10px 0 24px;grid-template-columns:minmax(0,1fr) minmax(135px,175px);gap:14px}
+#view-tasks .task-week{min-width:0}
+#task-week-heading{scroll-margin-top:88px}
+#view-tasks .team-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--separator);border-radius:10px;overflow:hidden}
+#view-tasks .team-calendar-day{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:108px;padding:7px;border-inline-end:1px solid var(--separator)}
+#view-tasks .team-calendar-day:last-child{border-inline-end:0}
+#view-tasks .team-calendar-day h3{display:flex;align-items:center;justify-content:space-between;gap:3px;margin:0 0 3px;font-size:12px;font-weight:600}
+#view-tasks .team-calendar-day.today h3 b{border-radius:50%;background:#dce8db;color:#243d2b;min-width:22px;line-height:22px;text-align:center}
+#view-tasks .team-calendar-task{display:grid;gap:4px;text-align:start;min-width:0;padding:8px;background:#f4f6f3;border:1px solid #d6ded5;border-radius:8px;color:#233129;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+#view-tasks .team-calendar-task:is(:hover,:focus-visible){border-color:#536957;background:#edf2eb}
+#view-tasks .team-calendar-task strong{font-size:12px;line-height:1.35}
+#view-tasks .team-calendar-task small,#view-tasks .team-calendar-task span{font-size:11px}
+#view-tasks .team-calendar-task.working{border-inline-start:3px solid #577ca4}
+#view-tasks .team-calendar-task.blocked{border-inline-start:3px solid #ad614e}
+#view-tasks .team-calendar-task.submitted{border-inline-start:3px solid #638156}
+#view-tasks .team-calendar-none,#view-tasks .team-calendar-empty{font-size:12px;color:#526357}
+#view-tasks .task-unscheduled{margin-top:12px}
+#view-tasks .task-unscheduled h3{font-size:13px;margin:0 0 6px}
+#view-tasks .team-calendar-undated{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:6px}
+#view-tasks .section-plan-assignment{display:grid;gap:6px;min-width:0}
+#view-tasks .section-plan-assignment :is(select,input){width:100%;min-width:0}
+#view-tasks .task-date-edit{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}
+@media(max-width:980px){#view-tasks .team-progress-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:665px){
+  #view-tasks .team-calendar-days{grid-template-columns:1fr}
+  #view-tasks .team-calendar-day:not(.has-tasks):not(.today){display:none}
+  #view-tasks .team-calendar-day{min-height:auto;border-inline-end:0;border-bottom:1px solid var(--separator)}
+  #view-tasks .team-calendar-day:last-child{border-bottom:0}
+}
