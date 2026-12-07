@@ -4428,3 +4428,63 @@ html[data-theme] .app-shell.reference-layout #view-people .project-people-list l
 #view-tasks .task-attach-button{display:inline-flex;align-items:center;gap:6px;min-height:40px}
 #view-tasks .task-extra-controls{margin-top:6px;border-top:1px solid var(--workspace-divider,#d6d8d0)}
 #view-tasks .task-extra-controls>summary{min-height:36px;display:list-item}
+
+/* Team progress: month overview, selected day, then selected teammate. */
+.app-shell #view-tasks .team-progress-layout{grid-template-columns:minmax(0,1fr)}
+#view-tasks .task-week-head #team-progress-caption{margin-top:4px}
+#view-tasks .task-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#view-tasks .task-month-weekday{text-align:center;padding:8px 0;font-size:12px;font-weight:650}
+#view-tasks .task-month-day{display:flex;align-items:center;justify-content:space-between;min-width:0;min-height:44px;padding:4px 8px;border:1px solid var(--separator,#ddd8cf);border-radius:6px;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:13px;font-variant-numeric:tabular-nums}
+#view-tasks .task-month-day small{font-size:10px;font-weight:700;background:#ece7db;color:#3e3527;padding:1px 4px;border-radius:4px}
+#view-tasks .task-month-day:is(:hover,[aria-pressed=true]){background:#fff3cc;color:#322821;border-color:#b59953}
+#view-tasks .task-month-day[aria-current=date]>span{font-weight:800;text-decoration:underline;text-underline-offset:4px}
+#view-tasks .task-day-agenda{margin-top:16px;display:grid;gap:8px}
+#view-tasks .task-day-agenda h3,#view-tasks .task-day-agenda p{margin:0;font-size:13px}
+#view-tasks .task-day-agenda .team-calendar-task{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,140px);align-items:center;gap:12px;background:transparent;color:inherit;border-color:var(--separator,#ddd8cf);min-height:48px}
+#view-tasks .task-day-agenda .team-calendar-task:hover{border-color:#b59953}
+#view-tasks .team-calendar-task>span:first-child{display:grid;gap:2px}
+#view-tasks .month-task-progress{min-width:0;display:grid;gap:4px}
+#view-tasks .month-task-progress progress{width:100%;height:6px;accent-color:#9a732c}
+#view-tasks .task-stage-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#view-tasks .task-stage-track i{height:5px;border-radius:3px;background:var(--separator,#e4e0d8)}
+#view-tasks .task-stage-track i.filled{background:#aa8644}
+#view-tasks .task-owner-filters{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;color:inherit}
+#view-tasks .task-teammate{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 8px;text-align:left;min-width:0;max-width:100%;padding:8px 12px;border:1px solid var(--separator,#ddd8cf);border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+#view-tasks .task-teammate:is(:hover,[aria-pressed=true]){background:#fff3cc;color:#322821;border-color:#b59953}
+#view-tasks .task-teammate-avatar{grid-row:span 2;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#eee6d7;color:#342b20;font-weight:800}
+#view-tasks .task-teammate>span:nth-child(2){font-size:13px;font-weight:650;overflow-wrap:anywhere}
+#view-tasks .task-teammate small{grid-column:2;font-size:11px}
+#view-tasks .task-card :is(.task-work,.task-edit-disclosure,.task-more){grid-column:1/-1;min-width:0}
+#view-tasks .task-card .task-work:has(> [data-task-update-status]:empty):not(:has(.task-review,.task-work-files,.field-help:not(:empty))){display:none}
+#view-tasks .task-save-feedback:empty{display:none}
+#view-tasks .task-review{padding-top:8px;font-size:13px}
+#view-tasks .task-review p{margin:4px 0;overflow-wrap:anywhere}
+#view-tasks .task-more-settings{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+#view-tasks .task-more-settings label{min-width:min(150px,100%);font-size:13px}
+#view-tasks .task-more-settings :is(select,input){width:100%;display:block}
+#view-tasks .task-card .evidence-text{overflow-wrap:anywhere}
+.app-shell #view-tasks .task-card .task-edit-disclosure>summary{min-height:40px;box-sizing:border-box;width:max-content;max-width:100%;padding:9px 13px;border:1px solid #d7bb73;border-radius:8px;background:#fff3cc;color:#30271c!important;font-size:13px;list-style:none}
+.app-shell #view-tasks .task-card .task-edit-disclosure>summary::-webkit-details-marker{display:none}
+.app-shell #view-tasks .task-card .task-more>summary{min-height:36px;padding:8px 0;box-sizing:border-box}
+#view-tasks .task-search[hidden],#view-tasks #task-unscheduled[hidden]{display:none!important}
+#view-tasks .task-list>.empty-state{padding:12px 0;text-align:left}
+#view-tasks .task-list>.empty-state strong{display:none}
+#view-tasks .task-list>.empty-state p{font-size:13px}
+@media(max-width:520px){
+ #view-tasks .task-month-day{position:relative;justify-content:center;padding:4px;align-items:start;min-height:42px}
+ #view-tasks .task-month-day small{position:absolute;bottom:4px;line-height:1.05}
+ #view-tasks .task-day-agenda .team-calendar-task{grid-template-columns:minmax(0,1fr) minmax(65px,90px)}
+}
+#view-tasks .task-work:has(.task-visible-progress){display:block!important}
+#view-tasks .task-visible-progress{max-width:190px;margin-top:8px}
+#view-tasks .task-last-update{margin:8px 0 0;font-size:13px;overflow-wrap:anywhere}
+.app-shell.reference-layout #view-tasks #task-list .task-card .task-edit-disclosure>summary{padding:8px 12px!important;border-radius:8px!important;background:#fff3cc!important;border:1px solid #d7bb73!important;color:#30271c!important}
+.app-shell.reference-layout #view-tasks #task-list .task-card .task-edit-disclosure>summary:hover{background:#f5e5b2!important;border-color:#ac8b47!important}
+.app-shell.reference-layout #view-tasks .team-report-connection:not([hidden]){margin:20px 0 12px;padding:12px 0;border-block:1px solid var(--separator)}
+@media(max-width:760px){
+ .app-shell.reference-layout #view-tasks #task-list .task-card{grid-template-columns:minmax(0,1fr);row-gap:4px}
+ .app-shell.reference-layout #view-tasks #task-list .task-card .task-card-body{justify-content:flex-start;margin:0}
+ .app-shell.reference-layout #view-tasks #task-list .task-card .task-card-top h3{overflow-wrap:break-word}
+}
+#view-tasks .task-calendar-task:focus-visible,#view-tasks :is(.task-month-day,.task-teammate,.task-edit-disclosure>summary):focus-visible{outline:2px solid #816329;outline-offset:2px}
+#view-tasks .task-card .task-card-body .due-pill{padding-inline:0}
